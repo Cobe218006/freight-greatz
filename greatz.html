@@ -2015,6 +2015,7 @@ try{var _ge=localStorage.getItem('fg_sync_email');var _gok=!!((_ge&&localStorage
     </div>
     <div class="gmsg" id="gateMsg" hidden></div>
    </form>
+   <div id="gateSb"></div>
    <div class="gnote">Passkey, two-step verification and Google/GitHub sign-in are set up in Profile → Sign-in security once you are in. Your key vault still opens only with your PIN itself — a saved session can sync, it can never open the vault.</div>
   </div>
  </div>
@@ -5461,7 +5462,9 @@ syncStatRender();
    account data). */
 function gateShow(){document.documentElement.classList.add('fg-gated');gateRender()}
 function gateHide(){document.documentElement.classList.remove('fg-gated');gateRender()}
-function gateRender(){var g=$('gate');if(!g)return;var em=$('syncEmail');if(em&&SYNC.email&&document.activeElement!==em)em.value=SYNC.email;var gt=$('gateTotp');if(gt)gt.hidden=!SYNC.totpStep;var go=$('gateOauth');if(go){go.innerHTML=(typeof OAUTH!=='undefined'&&OAUTH.probed)?(oauthBtnHtml('google')+oauthBtnHtml('github')):''}var gm=$('gateMsg');if(gm){gm.hidden=!SYNC.msg;gm.textContent=SYNC.msg||''}}
+function gateRender(){var g=$('gate');if(!g)return;var em=$('syncEmail');if(em&&SYNC.email&&document.activeElement!==em)em.value=SYNC.email;var gt=$('gateTotp');if(gt)gt.hidden=!SYNC.totpStep;var go=$('gateOauth');if(go){go.innerHTML=(typeof OAUTH!=='undefined'&&OAUTH.probed)?(oauthBtnHtml('google')+oauthBtnHtml('github')):''}var gm=$('gateMsg');if(gm){gm.hidden=!SYNC.msg;gm.textContent=SYNC.msg||''}var gs=$('gateSb');if(gs){if(fgSbOn()){if(gs.innerHTML)gs.innerHTML=''}else if(!gs.innerHTML){gs.innerHTML=fgGateSbHtml()}}}
+function fgGateSbHtml(){return '<div class="h2">First, connect this device</div><div class="card"><div class="t2">This copy of Freight Greatz runs on your own Supabase project — that is its server. Paste the project\u2019s anon (public) key once; it is stored only in this browser, never in the app code or the repo. Then create your account above.</div><label class="fld"><span>Supabase project URL</span><input id="gSbUrl" type="text" autocomplete="off" value="https://mreyqjiurvunmzynyjtf.supabase.co"></label><label class="fld"><span>Supabase anon key (public, RLS-gated)</span><input id="gSbKey" type="password" autocomplete="off" placeholder="eyJ\u2026"></label><div class="acts"><button class="btn sm" type="button" data-act="fgSbSaveGate">Connect this device &amp; reload</button></div><div class="t2" style="margin-top:6px">Find the key in your Supabase dashboard: project freight-greatz \u2192 Settings \u2192 API \u2192 anon public.</div></div>'}
+function fgSbSaveGate(){var u=$('gSbUrl'),k=$('gSbKey');if(!u||!k||!window.FG_SUPABASE)return;var r=FG_SUPABASE.saveDeviceConfig(u.value,k.value);if(!r.ok){toast(r.message);return}toast('Connected on this device. Reloading\u2026');setTimeout(function(){location.reload()},400)}
 /* Refresh/re-entry reconcile — the fix for "refresh resets the app". The old boot
    pulled the server copy over local state on EVERY load. Now: if this device's
    state differs from the last server-confirmed hash, the local work is newer —
@@ -6656,7 +6659,7 @@ Object.assign(A,{
  testConn:function(){loadProviders();toast('Testing the AI connection…')},
  testAll:function(){testEverything()},
  codeTest:function(){runCodeTest()},
- syncCreate:function(){syncCreate()},syncIn:function(){syncIn()},fgSbSave:function(){fgSbSave()},fgSbClear:function(){fgSbClear()},syncNow:function(){syncNow()},syncLoad:function(){syncLoad()},syncOut:function(){syncOut()},bankCodeReset:function(){bankCodeReset()},gateShowAct:function(){gateShow()},
+ syncCreate:function(){syncCreate()},syncIn:function(){syncIn()},fgSbSave:function(){fgSbSave()},fgSbClear:function(){fgSbClear()},fgSbSaveGate:function(){fgSbSaveGate()},syncNow:function(){syncNow()},syncLoad:function(){syncLoad()},syncOut:function(){syncOut()},bankCodeReset:function(){bankCodeReset()},gateShowAct:function(){gateShow()},
  pkSignIn:function(){pkSignIn()},pkAdd:function(){pkAdd()},pkRemove:function(d){pkRemove(d.id)},totpSubmit:function(){totpSubmit()},totpCancel:function(){SYNC.totpStep=false;syncMsg('Two-step sign-in cancelled. Nothing was changed.');render()},totpBegin:function(){totpBegin()},totpConfirm:function(){totpConfirm()},totpDisable:function(){totpDisable()},totpSetupCancel:function(){SEC.pending=null;secMsg('Two-step setup cancelled before it was turned on. The unused secret was thrown away \u2014 start setup again for a fresh one.');render()},secLoadBtn:function(){secLoad()},vaultUnlock:function(){vaultUnlock()},oauthLink:function(d){oauthLink(d.id)},oauthUnlink:function(d){oauthUnlink(d.id)},oauthOff:function(d){toast((d.id==='github'?'GitHub':'Google')+' sign-in is not activated yet \u2014 it needs the owner\u2019s app keys on the server. See Sign-in security in Profile after signing in.')},sessRevokeAll:function(){sessRevokeAll()},
  studio:function(d){openStudio(d.id,d.t)},
  aitab:function(d){AI.tab=d.id;render()},
