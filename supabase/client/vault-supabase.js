@@ -17,10 +17,13 @@
  *   - a digest proves INTEGRITY ONLY — never truth, legality, ownership,
  *     identity, or enforceability. FAIL is data and stays visible.
  *
- * Until FG_SUPABASE.configured() is true (real project values entered per
- * device), every action resolves to the honest not_connected result and
- * nothing is read or written anywhere. The on-device model in
- * modules/vault-client.js remains the working fallback, exactly as in v2.
+ * The project config is baked into supabase-client.js (publishable key,
+ * public by design, RLS-gated), so FG_SUPABASE.configured() is true on
+ * any device once the library loads; a per-device saved config overrides
+ * it. Only if the library itself fails to load does every action resolve
+ * to the honest not_connected result, with nothing read or written
+ * anywhere. The on-device model in modules/vault-client.js remains the
+ * working fallback, exactly as in v2.
  *
  * Row mapping (migration 0001): vault_profiles columns are the v2 profile
  * fields in snake_case (display_name, external_ids, anchor_*, verification,

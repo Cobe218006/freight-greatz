@@ -27,13 +27,17 @@ proof honesty always — a hash proves integrity only, records stay
 - **Nothing is deployed.** This folder has not been pushed to GitHub and is
   not live on GitHub Pages or anywhere else. The live app today is still the
   existing build (see `~/workspace/anchor-merge-v2/REPORT.md`).
-- **No device is connected yet.** The committed client file keeps its
-  placeholders. A device connects itself when the owner enters his project
-  URL + anon key in Profile → "Connect this device to Supabase" (stored in
-  that browser's localStorage `fg_supabase_cfg` only). Until then the app
-  runs in its **on-device mode** exactly as in v2: the Vault center shows
-  the SERVER STORAGE NOT CONNECTED banner, profiles and seals live in the
-  on-device model with the same labels and hash chain, and failed server
+- **The project config is baked in** (owner's order, 2026-12-30). The
+  client ships with the freight-greatz project's URL + publishable key as
+  its default config — publishable keys are public by design and all data
+  is RLS-gated — so a fresh device goes straight to sign-in, with no
+  connect step. A per-device override can still be saved in Profile →
+  "Supabase project — device setup" (localStorage `fg_supabase_cfg`) and
+  wins over the baked defaults. Only if the supabase-js library itself
+  fails to load does the app fall back to its **on-device mode** as in v2:
+  the Vault center shows the SERVER STORAGE NOT CONNECTED banner, profiles
+  and seals live in the on-device model with the same labels and hash
+  chain, and failed server
   writes queue locally. Nothing pretends to be connected.
 - **Still NOT CONNECTED / not done:** the on-his-screen auth round trip
   with his account, the backfill run under his account, file storage,
@@ -58,7 +62,7 @@ proof honesty always — a hash proves integrity only, records stay
 | `lib/vault.js` | **Reference copy** of the v2 server Vault model — the field-model source for the SQL migration and a future Supabase Edge Function. Not loaded by the static front; it depends on the rest of the v2 server lib, which stays in `~/workspace/anchor-merge-v2/`. |
 | `supabase/migrations/0001_vault_core.sql` | Core tables — `vault_profiles`, `vault_records`, `vault_events`, `leads` — carrying the v2 field model (canonical-JSON SHA-256 digest, prevDigest chain, PROSPECT / NOT_ANCHORED / FAIL, `minted_on_chain` CHECK-locked false) + RLS per account. **Ran and verified 2026-12-30** on the owner's project. |
 | `supabase/AUTH-WIRING.md` | How the front gate maps onto Supabase Auth, and the wiring order. |
-| `supabase/client/supabase-client.js` | Auth client — committed placeholders for project URL / anon key; per-device runtime override from localStorage `fg_supabase_cfg` (entered in Profile, never committed real). |
+| `supabase/client/supabase-client.js` | Auth client — the freight-greatz project URL + publishable key baked in as defaults (public by design, RLS-gated; the secret key is never in the app); per-device runtime override from localStorage `fg_supabase_cfg` (entered in Profile → device setup) wins when present. |
 | `supabase/client/vault-supabase.js` | Vault transport, Supabase edition — full implementation of the v2 action surface and digest rules against the migration tables (ensure/get/list/link/seal/verify/recompute). |
 | `supabase/tests/` | Mock supabase-js client + the v2 handler suite ported to the transport (14 cases) + runner (`node supabase/tests/run-tests.js`). |
 | `supabase/backfill-supabase.js` | Backfill: ensures one Vault profile per lead from a leads JSON file, reusing the transport code; env-only credentials; `--dry-run` prints counts only. **Not run against the real project.** |
@@ -74,10 +78,12 @@ those two images are missing upstream too.
    project `freight-greatz`, ref `mreyqjiurvunmzynyjtf`).
 2. **Run the migration** — ✅ DONE 2026-12-30. The four tables and the four
    `*_owner_all` RLS policies were confirmed in the dashboard.
-3. **Enter keys per device** — code done: Profile → "Connect this device
-   to Supabase" stores `{url, anonKey}` in localStorage `fg_supabase_cfg`
-   on that device only; the committed file keeps placeholders. ⏳ The owner
-   still has to do it on each of his devices.
+3. **Project config** — ✅ DONE 2026-12-30: the project URL + publishable
+   key are baked into `supabase/client/supabase-client.js` as the default
+   config, so no device needs a key entered. Profile → "Supabase project —
+   device setup" can still store a per-device override
+   (`{url, anonKey}` in localStorage `fg_supabase_cfg`) for pointing one
+   device at a different project.
 4. **Publish the front** — ⏳ REMAINING: push this folder to his GitHub
    repo and enable GitHub Pages on it. Until then the app is not live from
    this package; opened locally it runs on-device and the Vault banner

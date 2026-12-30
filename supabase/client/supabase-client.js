@@ -1,43 +1,49 @@
 /* Freight Greatz — Supabase client + Auth wiring.
  *
- * STATUS: code-complete locally, NOT CONNECTED on any device yet. The
- * committed values below stay placeholders. A device connects itself at
- * runtime: the owner enters his project URL + anon key once in
- * Profile → "Connect this device to Supabase", and they are kept in
- * localStorage on THAT device only (key `fg_supabase_cfg`, JSON
- * {url, anonKey}) — never committed, never in chat. Until a device has a
- * valid config, every function returns { ok: false, error: 'not_connected' }
- * and makes NO network calls, and the app runs in its on-device mode
- * exactly as before.
+ * CONFIG RESOLUTION (owner's order, 2026-12-30): the app ships with the
+ * freight-greatz project's PUBLISHABLE key baked in as the default config
+ * below, so a fresh device goes straight to the sign-in gate — there is
+ * no "connect this device" step in front of a user. Publishable keys are
+ * public by design (Supabase's own dashboard: "Publishable keys can be
+ * safely shared publicly"); every table is RLS-gated, so the key alone
+ * grants nothing beyond what the policies allow. The SECRET key is
+ * never in this app or this repo — server-side access stays server-side.
+ *
+ * A per-device override still wins: a config saved in Profile → device
+ * setup is kept in localStorage on THAT device only (key
+ * `fg_supabase_cfg`, JSON {url, anonKey}) and takes precedence over the
+ * baked defaults, so the project can be changed per device without a
+ * rebuild. Removing the device config falls back to the baked defaults.
+ * The only way a function returns { ok: false, error: 'not_connected' }
+ * now is if the supabase-js library itself failed to load — no config
+ * state on the device can produce it.
  *
  * HOW IT LOADS (wired into greatz.html):
  *   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
  *   <script src="supabase/client/supabase-client.js"></script>
  *   <script src="supabase/client/vault-supabase.js"></script>
- * The anon key is a PUBLIC, RLS-gated key by design — but it is still
- * entered per device and never committed here with a real value, per the
- * owner's key discipline (keys per device, never in chat, never in the repo).
  */
 (function () {
   'use strict';
 
-  // ==== PLACEHOLDERS — replace per device at setup time, do not commit ====
-  var SUPABASE_URL = 'https://YOUR-PROJECT-REF.supabase.co'; // <-- placeholder
-  var SUPABASE_ANON_KEY = 'YOUR-ANON-KEY'; // <-- placeholder
+  // ==== BAKED DEFAULTS — the freight-greatz project (publishable key) ====
+  var SUPABASE_URL = 'https://mreyqjiurvunmzynyjtf.supabase.co';
+  var SUPABASE_ANON_KEY = 'sb_publishable_PlY52CuS8kOHLnc6rS71rA_Wi5njxQV';
   // =======================================================================
 
   var LS_CFG = 'fg_supabase_cfg';
 
   // Runtime per-device override: localStorage fg_supabase_cfg =
   // {"url": "https://<ref>.supabase.co", "anonKey": "..."}.
-  // Takes precedence over the committed placeholders above.
+  // Takes precedence over the baked defaults above; absent or incomplete
+  // values fall back to the baked defaults.
   function deviceConfig() {
     try {
       var raw = localStorage.getItem(LS_CFG);
       if (!raw) return null;
       var j = JSON.parse(raw);
       if (j && typeof j.url === 'string' && typeof j.anonKey === 'string' &&
-          j.url.indexOf('YOUR-PROJECT-REF') === -1 && j.anonKey && j.anonKey !== 'YOUR-ANON-KEY') {
+          j.url && j.anonKey) {
         return { url: j.url.replace(/\/+$/, ''), anonKey: j.anonKey, source: 'device' };
       }
     } catch (e) {}
@@ -46,13 +52,13 @@
   function getConfig() {
     var d = deviceConfig();
     if (d) return d;
-    return { url: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY, source: 'placeholder' };
+    return { url: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY, source: 'baked' };
   }
   function saveDeviceConfig(url, anonKey) {
     url = String(url || '').trim().replace(/\/+$/, '');
     anonKey = String(anonKey || '').trim();
     if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)) return { ok: false, error: 'bad_url', message: 'Enter the project URL like https://<project-ref>.supabase.co' };
-    if (!anonKey || anonKey === 'YOUR-ANON-KEY') return { ok: false, error: 'bad_key', message: 'Enter the anon (public) key for the project.' };
+    if (!anonKey) return { ok: false, error: 'bad_key', message: 'Enter the anon (public) key for the project.' };
     try { localStorage.setItem(LS_CFG, JSON.stringify({ url: url, anonKey: anonKey })); }
     catch (e) { return { ok: false, error: 'storage', message: 'This device could not save the setting.' }; }
     _client = null;
@@ -66,8 +72,8 @@
 
   function configured() {
     var cfg = getConfig();
-    return cfg.url.indexOf('YOUR-PROJECT-REF') === -1 &&
-           cfg.anonKey !== 'YOUR-ANON-KEY' && !!cfg.anonKey &&
+    return /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(cfg.url) &&
+           !!cfg.anonKey &&
            typeof window !== 'undefined' && !!window.supabase;
   }
 
@@ -79,7 +85,7 @@
   }
 
   function notConnected(what) {
-    return Promise.resolve({ ok: false, error: 'not_connected', message: what + ' is NOT CONNECTED: this device has no Supabase project config yet (Profile → Connect this device to Supabase).' });
+    return Promise.resolve({ ok: false, error: 'not_connected', message: what + ' is NOT CONNECTED: the Supabase library could not be started on this device (the project config is built into the app — check the connection and reload).' });
   }
 
   /* ---- Auth: the front-gate design, mapped onto Supabase Auth ----------

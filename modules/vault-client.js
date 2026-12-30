@@ -36,12 +36,14 @@
   }
   function signedIn() { return !!(window.SYNC && SYNC.email); }
 
-  // ---------- Supabase transport (only when this device is configured) ----------
-  // When Profile → "Connect this device to Supabase" has stored a project
-  // config and supabase-js is loaded, Vault actions go to FGV_SUPABASE
-  // (supabase/client/vault-supabase.js, migration-0001 tables). When it is
-  // NOT configured, vCall delegates to vApi unchanged — the /api attempt and
-  // the on-device fallback behave exactly as they did in v2.
+  // ---------- Supabase transport (project config baked into the app) ----------
+  // The freight-greatz project config (publishable key, public by design,
+  // RLS-gated) is baked into supabase/client/supabase-client.js, and a
+  // per-device saved config in Profile overrides it. Whenever supabase-js
+  // is loaded, Vault actions go to FGV_SUPABASE (supabase/client/
+  // vault-supabase.js, migration-0001 tables). Only if the library itself
+  // fails to load does vCall delegate to vApi unchanged — the /api attempt
+  // and the on-device fallback behave exactly as they did in v2.
   function sbConfigured() { try { return !!(window.FGV_SUPABASE && window.FG_SUPABASE && FG_SUPABASE.configured && FG_SUPABASE.configured()); } catch (e) { return false; } }
   function vCall(action, args) {
     if (sbConfigured() && typeof FGV_SUPABASE[action] === 'function') {

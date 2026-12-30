@@ -777,3 +777,57 @@ against each; two were already satisfied, two had real gaps, patched here.
   + pill title + state key) and the pill's data-state selectors in
   fg-app.css (PROSPECT 0→1, FAIL 0→1). Workbench files' honesty
   counts are byte-for-byte what they were.
+
+## Baked Supabase config — no connect gate (2026-12-30)
+
+Owner's order: a fresh user must never hit the "FIRST, CONNECT THIS
+DEVICE" Supabase card; every connection is plugged in and locked. The
+freight-greatz project's publishable key is public by design (Supabase's
+own dashboard: "Publishable keys can be safely shared publicly"; all
+data is RLS-gated) — the SECRET key is not in the app and never will be
+(repo sweep: `sb_secret` 0, `service_role` 0).
+
+- **`supabase/client/supabase-client.js` — the one resolution point.**
+  The placeholder constants are now the baked defaults: project URL
+  `https://mreyqjiurvunmzynyjtf.supabase.co` + the project's publishable
+  key. `getConfig()` resolves in order: (1) a complete per-device config
+  saved in Profile (localStorage `fg_supabase_cfg` — still wins, so a
+  device can be pointed at another project); (2) the baked defaults,
+  returned with `source: 'baked'`. Absent, partial, empty, or malformed
+  device values all fall back to the baked defaults. `configured()` is
+  therefore true on any fresh device once supabase-js loads; the only
+  remaining `not_connected` path is the library itself failing to load,
+  and its message now says exactly that.
+- **greatz.html — gate + Profile copy.** `gateRender()` only ever
+  rendered the connect card when `fgSbOn()` was false; with the baked
+  config it is true on first load, so the gate presents sign-in and the
+  card slot is cleared. `fgGateSbHtml()` is rewritten as a
+  "Connection trouble" fallback (library-failed case only) with the
+  manual fields kept as a last-resort override — same field ids, same
+  `fgSbSaveGate` handler. `fgSbCfgHtml()` in Profile is now "Supabase
+  project — device setup": it names the effective config (built-in
+  project, or the device's saved override), keeps the save form, and
+  the clear button is "Remove override — use the built-in project"
+  (`fgSbClear` toast updated to match). Stale "never in the app code or
+  the repo" copy removed everywhere it described the publishable key.
+- **Comments aligned** in `supabase/client/vault-supabase.js` and
+  `modules/vault-client.js` (transport selection itself unchanged — both
+  already delegate to `FG_SUPABASE.configured()`), and README's three
+  setup passages updated. Vault semantics, hashing, and every honesty
+  string are untouched.
+- **Verification:** all 5 inline JS blocks of greatz.html `node --check`
+  clean; JSON-LD ×2 and the application/json block parse; the three
+  client files + vault-client.js `node --check` clean. NEW fresh-state
+  harness (real supabase-client.js in a vm, empty localStorage, stub
+  supabase-js): **31/31** — fresh device resolves the baked config and
+  `fgSbOn()` (extracted verbatim from greatz.html) returns true, so the
+  gate shows sign-in, not the card; incomplete device configs (5 shapes)
+  fall back to baked; a complete saved config wins and builds the
+  client; save/clear round trip returns to baked; library-missing is
+  the only `not_connected` path. Existing suites still green: vault
+  transport **15/15**, profile directory **5/5**. Shared-lead jsdom
+  harness **21/21**. Dead-tap differential vs the pre-change tree:
+  data-act multiset, onclick function multiset, and handler-key
+  multiset all IDENTICAL — 0 new dead. Honesty counts in greatz.html
+  unchanged (PROSPECT 29, NOT_ANCHORED 6, NOT ANCHORED 74, NOT MINTED
+  31, FAIL 46 — before and after).
