@@ -131,13 +131,15 @@ body.mapfs #tr>*:not(#fsbtn){display:none!important}
 .dash{animation:dfade .35s ease both}
 @keyframes dfade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.dash{animation:none}}
-/* ---------- Home video surface — living video, working buttons ----------
-   A real looping video (assets/home-loop.webm/.mp4, poster fallback) with
-   the app's real actions riding on it — every button dispatches to the
-   same handlers the rest of Home uses. Reduced motion: the video hides,
-   the poster frame carries the surface, the buttons still work. */
+/* ---------- Home video surface — living surface, working buttons ----------
+   The video-with-functional-buttons surface: an animated route-network
+   scene (canvas, drawn by hvStart — the generated home-loop video files
+   cannot ride the repo's text-only push transport, so the same scene
+   renders live on canvas instead) with the app's real actions riding on
+   it — every button dispatches to the same handlers the rest of Home
+   uses. Reduced motion: one still frame, buttons still work. */
 .hv{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:0 0 12px;background:#070D1D;aspect-ratio:16/9}
-.hv-v{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.hv-v{position:absolute;inset:0;width:100%;height:100%;display:block}
 .hv-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,13,29,.05) 34%,rgba(7,13,29,.8));pointer-events:none}
 .hv-in{position:absolute;left:0;right:0;bottom:0;padding:12px 14px 13px}
 .hv-k{font-size:10.5px;letter-spacing:.22em;color:var(--accent);font-weight:700}
@@ -146,7 +148,6 @@ body.mapfs #tr>*:not(#fsbtn){display:none!important}
 .hv-acts{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
 .hv-acts .btn{background:color-mix(in srgb,var(--panel) 84%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .hv-acts .btn.p{background:var(--accent);color:var(--accent-ink)}
-@media (prefers-reduced-motion:reduce){.hv-v{display:none}}
 @media (max-width:560px){.hv{aspect-ratio:auto;min-height:308px}.hv-t{font-size:18px}}
 .dtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin:8px 0 4px}
 .dtile{background:var(--panel);border:1px solid var(--line);border-top:2px solid var(--accent);border-radius:10px;padding:10px 12px;text-align:left;color:var(--ink);width:100%}
@@ -3063,7 +3064,7 @@ function vInvoices(){
 var VR=null;
 var TOOLS=[['VIEW:site','Website pages','Home, platform, capital, blog, journal'],['VIEW:verify','Carrier Verify','FMCSA lookup'],['VIEW:leads','Daily Leads','Leads Bank'],['VIEW:invoices','Invoices','Invoice tool'],['VIEW:calculator','AI Invisibility Calculator','AI visibility quiz'],['VIEW:registry','Trust Registry','Cryptographic profiles registry'],['VIEW:doclib','Document Library','Specs, notes, research'],['VIEW:capital','Capital','Factoring and capital'],['VIEW:blog','Futuristic Logistics','Articles from the road and the record'],['VIEW:journal','Journal','The Intelligence Journal'],['VIEW:sith','Cloud9','The workbench surface: Deep Dive, Cloud9 (role-play preparation + AI ISR), Proof Vault (Quantum · TEHRI · OEIP combined), app-sealed records']];
 function render(){
- var v=VIEWS[CUR]||VIEWS.explore;title(v[0]);var b=$('pbody'),st=b.scrollTop;b.innerHTML=v[1]();b.scrollTop=st;rail();chips()
+ var v=VIEWS[CUR]||VIEWS.explore;title(v[0]);var b=$('pbody'),st=b.scrollTop;b.innerHTML=v[1]();b.scrollTop=st;rail();chips();if(CUR==='explore')setTimeout(function(){try{hvStart()}catch(e){}},30)
 }
 var HIST=[],HISTSKIP=false;
 function panelClose(){var p=$('panel');if(p)p.classList.add('closed');var pc=$('pcollapse');if(pc){pc.setAttribute('aria-label','Collapse panel');pc.innerHTML='<svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>'}var sr=$('sres');if(sr)sr.hidden=true}
@@ -3408,13 +3409,17 @@ function dashHtml(){
  return h;
 }
 function homeVideoHtml(){
- /* The living video surface: a real looping video with the app's real
+ /* The living video surface: an animated scene with the app's real
     actions inside it. Every button below dispatches to an existing
     handler — nav (loads / leads / post / gai) and vidCall (the Cloud9
-    Call System deep link). Poster carries it when the video can't play
-    or the user prefers reduced motion. */
+    Call System deep link). The scene is drawn live on canvas by
+    hvStart() — a generated video loop of this same scene exists
+    (home-loop.mp4/.webm, rendered for this app) but the repo push
+    transport carries text only, so the canvas carries the surface;
+    swapping the canvas for the video files later is a one-line change
+    once they are in the repo. */
  return '<div class="hv" role="region" aria-label="Freight Greatz in motion — start here">'
- +'<video class="hv-v" autoplay muted loop playsinline preload="auto" poster="assets/home-loop-poster.jpg" aria-hidden="true" tabindex="-1"><source src="assets/home-loop.webm" type="video/webm"><source src="assets/home-loop.mp4" type="video/mp4"></video>'
+ +'<canvas class="hv-v" id="hvCv" width="1280" height="720" aria-hidden="true"></canvas>'
  +'<div class="hv-shade"></div>'
  +'<div class="hv-in"><div class="hv-k">FREIGHT GREATZ</div>'
  +'<div class="hv-t">Under Promising. Over Delivering.</div>'
@@ -3426,6 +3431,50 @@ function homeVideoHtml(){
  +'<button class="btn" data-act="nav" data-id="post">Post a load</button>'
  +'<button class="btn" data-act="nav" data-id="gai">▶ Watch — how it works</button>'
  +'</div></div></div>'
+}
+function hvStart(){
+ /* Draws the home surface scene on #hvCv: a hub with pulsing rings and
+    six glowing lanes with travelling pulses, in the app palette, on a
+    12-second cycle (every motion is periodic, so it loops seamlessly).
+    One rAF chain; pauses while the tab is hidden; stops by itself when
+    the surface leaves the DOM (any view change re-renders the panel).
+    Reduced motion: a single still frame, no loop. */
+ var cv=document.getElementById('hvCv');if(!cv||cv._hvOn)return;cv._hvOn=true;
+ var ctx=cv.getContext('2d');if(!ctx)return;
+ var W=1280,H=720,AC='#3DB8F5';
+ var HUB=[305,405],SP=[[640,168,AC],[782,296,'#7C5CFC'],[566,540,'#12B886'],[928,186,'#7C5CFC'],[1032,428,AC],[852,572,'#C69A51']];
+ function bz(p0,pc,p1,u){var a=(1-u)*(1-u),b=2*(1-u)*u,c=u*u;return [a*p0[0]+b*pc[0]+c*p1[0],a*p0[1]+b*pc[1]+c*p1[1]]}
+ var AR=SP.map(function(s){var mx=(HUB[0]+s[0])/2,my=(HUB[1]+s[1])/2,dx=s[0]-HUB[0],dy=s[1]-HUB[1],L=Math.hypot(dx,dy)||1;return {p0:HUB,pc:[mx-dy/L*L*0.16,my+dx/L*L*0.16-L*0.10],p1:[s[0],s[1]],col:s[2]}});
+ var MO=[];for(var i=0;i<46;i++)MO.push({x:(i*173)%W,y:(i*97)%H,k:(i%3)+1,a:26+(i*13)%40});
+ function fit(){var r=cv.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2),w=Math.max(2,Math.round(r.width*d)),h=Math.max(2,Math.round(r.height*d));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}ctx.setTransform(cv.width/W,0,0,cv.height/H,0,0)}
+ function draw(t){
+  var ph=(t%12000)/12000,i,gx,gy,u,p;
+  var g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#070D1D');g.addColorStop(1,'#0A1428');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#18263E';for(gx=40;gx<W;gx+=46)for(gy=36;gy<H;gy+=46)ctx.fillRect(gx-1,gy-1,2,2);
+  var sx=W/2+(W/2+260)*Math.sin(2*Math.PI*ph);ctx.save();ctx.globalAlpha=.05;ctx.strokeStyle='#9FD8FF';ctx.lineWidth=90;ctx.beginPath();ctx.moveTo(sx-300,H+40);ctx.lineTo(sx+300,-40);ctx.stroke();ctx.restore();
+  AR.forEach(function(a,idx){
+   ctx.beginPath();for(u=0;u<=40;u++){p=bz(a.p0,a.pc,a.p1,u/40);if(u)ctx.lineTo(p[0],p[1]);else ctx.moveTo(p[0],p[1])}
+   ctx.strokeStyle=a.col;ctx.globalAlpha=.28;ctx.lineWidth=5;ctx.stroke();ctx.globalAlpha=.55;ctx.lineWidth=1;ctx.stroke();ctx.globalAlpha=1;
+   var trips=1+(idx%2);
+   for(var k=0;k<2;k++){var uu=(ph*trips+k*0.5+idx*0.13)%1,pp=bz(a.p0,a.pc,a.p1,uu);
+    ctx.save();ctx.shadowColor=a.col;ctx.shadowBlur=16;ctx.fillStyle=a.col;ctx.beginPath();ctx.arc(pp[0],pp[1],7,0,7);ctx.fill();ctx.restore();
+    ctx.fillStyle='#F0FAFF';ctx.beginPath();ctx.arc(pp[0],pp[1],3,0,7);ctx.fill()}
+   var pr=5+1.6*Math.sin(2*Math.PI*(ph*2+idx*0.21));
+   ctx.strokeStyle=a.col;ctx.lineWidth=2;ctx.beginPath();ctx.arc(a.p1[0],a.p1[1],pr,0,7);ctx.stroke();
+   ctx.fillStyle=a.col;ctx.beginPath();ctx.arc(a.p1[0],a.p1[1],2.2,0,7);ctx.fill();
+  });
+  for(var m=0;m<3;m++){var f=(ph*2+m/3)%1,r=14+f*74;ctx.strokeStyle='rgba(59,184,245,'+(0.5*(1-f)).toFixed(3)+')';ctx.lineWidth=3;ctx.beginPath();ctx.arc(HUB[0],HUB[1],r,0,7);ctx.stroke()}
+  ctx.save();ctx.shadowColor=AC;ctx.shadowBlur=22;ctx.fillStyle=AC;ctx.beginPath();ctx.arc(HUB[0],HUB[1],13,0,7);ctx.fill();ctx.restore();
+  ctx.fillStyle='#EBF8FF';ctx.beginPath();ctx.arc(HUB[0],HUB[1],7,0,7);ctx.fill();
+  MO.forEach(function(mo){var y=(mo.y+(H/12000)*mo.k*t)%H,x=mo.x+14*Math.sin(2*Math.PI*ph+mo.y);ctx.fillStyle='rgba(150,190,235,'+(mo.a/160).toFixed(3)+')';ctx.fillRect(x-1.4,y-1.4,2.8,2.8)});
+ }
+ if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){fit();draw(3000);return}
+ var t0=performance.now();
+ (function loop(now){
+  if(!document.contains(cv))return;
+  if(!document.hidden){fit();draw(now-t0)}
+  requestAnimationFrame(loop);
+ })(t0);
 }
 function vExplore(){
  var c=counts(),open=S.loads.filter(function(l){return ['POSTED','OFFERED','MATCHED'].indexOf(l.status)>=0}).length,act=S.loads.filter(function(l){var i=stIdx(l.status);return i>=5&&i<8}).length+c.run,done=S.loads.filter(function(l){return stIdx(l.status)>=8}).length+c.deliv;
