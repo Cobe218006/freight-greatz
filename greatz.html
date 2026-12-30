@@ -3966,6 +3966,27 @@ function vSith(){
  return h
 }
 
+function vVault(){
+ var h='<div class="acts" style="margin:6px 0 2px"><button class="btn sm" data-act="nav" data-id="sith">Cloud9</button><button class="btn sm" data-act="nav" data-id="explore">Home</button></div>'+workBannerHtml();
+ h+='<div class="h2" style="margin-top:14px">Proof Vault</div>';
+ h+=pvFrameHtml();
+ h+=pvLeadBridgeHtml();
+ h+='<div id="au-pv">'+pvPanel()+'</div>';
+ h+=podVaultHtml()+formsVaultHtml();
+ h+='<div id="au-claims">'+oeipPanel()+tehriPanel()+'</div>';
+ h+='<div id="au-qsm">'+qsmPanel()+'</div>';
+ h+=pvComplianceHtml();
+ h+='<div class="h2" style="margin-top:14px">Proof Vault — Keystone 81 · AI Treasury · Revenue Validation</div>';
+ h+='<div id="au-keystone">'+keystoneHtml()+'</div>';
+ h+='<div id="au-treasury">'+treasuryHtml()+'</div>';
+ h+='<div id="au-revval">'+revvalHtml()+'</div>';
+ h+='<div class="h2" style="margin-top:14px">Proof Vault — Disputes & Payment Security Desk</div>';
+ h+='<div id="au-desk">'+deskHtml()+'</div>';
+ h+='<div class="h2" style="margin-top:14px">Proof of Records · Vault — sealed records</div>';
+ h+='<div id="au-vault">'+vaultPanel()+'</div>';
+ return h
+}
+
 /* ----- profile picture and social accounts (on-device only) ----- */
 var SOCIALS=[['facebook','Facebook'],['instagram','Instagram'],['tiktok','TikTok'],['youtube','YouTube'],['x','X (Twitter)'],['linkedin','LinkedIn'],['whatsapp','WhatsApp'],['telegram','Telegram'],['discord','Discord']];
 function socialUrl(k,v){v=String(v||'').trim();if(!v)return '';if(/^https?:\/\//i.test(v))return v;var h=v.replace(/^@+/,'');
@@ -4401,7 +4422,7 @@ function bizProfileExtrasHtml(b){
 }
 /* ===== Freight Greatz: business rules, TriHaul, approvals, campaigns, Learn, OEIP, company, actions ===== */
 var BIZ={phone:'(702) 279-7682',tel:'+17022797682',wa:'https://wa.me/17022797682',maxLb:15000,radiusMi:220};
-var FAQ=[["Who does same-day emergency delivery in Las Vegas?","Freight Greatz does. Freight Greatz is a Las Vegas same-day and emergency delivery service run by JC Majors, AI Logistics Manager. It moves urgent light freight and courier loads the same day they are called in — industrial, HVAC, manufacturing, and plant parts, including downtime runs where a missing part has work stopped. Call or text +1 (702) 279-7682."],["What does Freight Greatz do?","Same-day and emergency light freight and courier delivery: industrial and HVAC parts, plumbing and auto parts, machine-shop and plant runs, and legal and court runs. When a part has to move today, that is the call."],["Where does Freight Greatz deliver?","Freight Greatz is based in Las Vegas, Nevada, and serves the Las Vegas area plus about a four-hour driving radius around it."],["How much weight can Freight Greatz carry?","Loads up to 15,000 pounds. Freight Greatz does not run 18-wheelers."],["How do I book a delivery?","Call or text the business line, (702) 279-7682, or send the Freight Greatz Quote form in the app. Say the pickup, the delivery address, what the load is and what it weighs, and when it has to be there."],["Does Freight Greatz do airport runs?","Airport drop-offs are by request only. Ask when you call."],["What does Freight Greatz not do?","Freight Greatz does not run semi trucks or 18-wheelers, does not do medical courier work, and does not do general food delivery or general rides. Loads ride inside a 2016 Toyota Sequoia and stay under the 15,000 lb cap. Airport drop-offs are by request only."],["How does Freight Greatz prove a job was done?","Every job runs rate confirmation, the run, a signed proof of delivery, then the invoice. Records are sealed with a SHA-256 cryptographic profile. The seal proves the record is unchanged; it does not prove a claim is true."]];
+var FAQ=[["Who does same-day emergency delivery in Las Vegas?","Freight Greatz dispatches it. Freight Greatz is a Las Vegas freight technology company run by JC Majors, AI Logistics Manager. It keeps emergency delivery carriers on deck: when a client has an emergency delivery — industrial, HVAC, manufacturing, and plant parts, including downtime runs where a missing part has work stopped — a carrier from the network is ready and gets dispatched to handle it, and the job's records are sealed in the Proof Vault. Call or text +1 (702) 279-7682."],["What does Freight Greatz do?","Freight Greatz is a freight technology platform. It builds a cryptographic profile for every business and driver — verified credentials and records sealed with SHA-256 — so trust is earned by receipts, and it connects clean profiles to leads, AI visibility and dispatch work. Freight Greatz also dispatches freight for clients, with emergency delivery carriers on deck: when a client has an emergency delivery, a carrier from the network is ready and gets dispatched to handle it. Drivers and carriers on the platform pick up on-demand, on-the-spot light freight. Every job runs rate confirmation, dispatch, a signed proof of delivery, then the invoice, with the records sealed."],["Where does Freight Greatz deliver?","Freight Greatz is based in Las Vegas, Nevada. Its driver and carrier network covers Las Vegas and about a four-hour driving radius around it, and its dispatch services work nationwide."],["How much weight can Freight Greatz carry?","Light freight only — small loads, up to a 15,000 lb cap, sized to fit comfortably inside the vehicle. If it has to be forced or crammed in, it does not ride: nothing that damages the vehicle or puts wear and tear on it. Freight Greatz does not run semi trucks or 18-wheelers."],["How do I book a delivery?","Call or text the business line, (702) 279-7682, or send the Freight Greatz Quote form in the app. Say the pickup, the delivery address, what the load is and what it weighs, and when it has to be there."],["Does Freight Greatz do airport runs?","Airport drop-offs are by request only. Ask when you call."],["What does Freight Greatz not do?","Freight Greatz does not run semi trucks or 18-wheelers, does not do medical courier work, and does not do general food delivery or general rides. The network runs light freight only, under the 15,000 lb cap — nothing heavy, and nothing that has to be forced or crammed into a vehicle. Airport drop-offs are by request only."],["How does Freight Greatz prove a job was done?","Every job runs rate confirmation, dispatch, a signed proof of delivery, then the invoice. Records are sealed with a SHA-256 cryptographic profile — sealed, NOT ANCHORED, not minted on-chain. The seal proves the record is unchanged; it does not prove a claim is true."]];
 var CONST='Proof of integrity is not proof of the truth, legality, ownership, identity, or enforceability of the underlying claim.';
 var gFreight=L.layerGroup().addTo(map),gCarr=L.layerGroup().addTo(map),gHub=L.layerGroup(),gDens=L.layerGroup(),gRadius=L.layerGroup().addTo(map),gTraccar=L.layerGroup().addTo(map);
 L.circle(HUB,{radius:BIZ.radiusMi*1609.34,color:'#7C5CFC',weight:1.5,dashArray:'6 8',fill:false,interactive:false}).addTo(gRadius);
@@ -7534,6 +7555,7 @@ function vAuto(){
 }
 VIEWS.auto=['Automations and connectors',vAuto];
 VIEWS.sith=['Cloud9',vSith];
+VIEWS.vault=['Proof Vault',vVault];
 VIEWS.gai=['Greatz AI',vGai];
 VIEWS.marketing=['Marketing',vMarketing];
 VIEWS.files=['Files — account storage',vFiles];
