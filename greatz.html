@@ -46,6 +46,12 @@
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.45;overflow:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
+/* Forms cleanup 2026-12-30: every bare field gets the app treatment (same panel, line, radius and size as .fld fields) — no default browser chrome anywhere. More specific rules (.fld, .b44, #q, .composer) still win. */
+input:not([type=checkbox],[type=radio],[type=file],[type=hidden],[type=submit],[type=button],[type=range],[type=color]),select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;color:var(--ink)}
+textarea{height:auto}
+.inp{width:100%}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+@media (max-width:560px){.row2{grid-template-columns:1fr}}
 button{cursor:pointer}
 h1,h2,h3{font-family:var(--disp);letter-spacing:.01em}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -125,6 +131,23 @@ body.mapfs #tr>*:not(#fsbtn){display:none!important}
 .dash{animation:dfade .35s ease both}
 @keyframes dfade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.dash{animation:none}}
+/* ---------- Home video surface — living video, working buttons ----------
+   A real looping video (assets/home-loop.webm/.mp4, poster fallback) with
+   the app's real actions riding on it — every button dispatches to the
+   same handlers the rest of Home uses. Reduced motion: the video hides,
+   the poster frame carries the surface, the buttons still work. */
+.hv{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:0 0 12px;background:#070D1D;aspect-ratio:16/9}
+.hv-v{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.hv-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,13,29,.05) 34%,rgba(7,13,29,.8));pointer-events:none}
+.hv-in{position:absolute;left:0;right:0;bottom:0;padding:12px 14px 13px}
+.hv-k{font-size:10.5px;letter-spacing:.22em;color:var(--accent);font-weight:700}
+.hv-t{font-family:var(--disp);font-size:21px;line-height:1.15;margin:3px 0 2px;color:#fff}
+.hv-s{font-size:12.5px;color:#C7D2E4;max-width:46ch}
+.hv-acts{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.hv-acts .btn{background:color-mix(in srgb,var(--panel) 84%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.hv-acts .btn.p{background:var(--accent);color:var(--accent-ink)}
+@media (prefers-reduced-motion:reduce){.hv-v{display:none}}
+@media (max-width:560px){.hv{aspect-ratio:auto;min-height:308px}.hv-t{font-size:18px}}
 .dtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin:8px 0 4px}
 .dtile{background:var(--panel);border:1px solid var(--line);border-top:2px solid var(--accent);border-radius:10px;padding:10px 12px;text-align:left;color:var(--ink);width:100%}
 .dtile b{display:block;font-family:var(--disp);font-size:24px;line-height:1.05;font-variant-numeric:tabular-nums}
@@ -446,7 +469,7 @@ button.logo{background:none;border:0;padding:0;cursor:pointer}
 .b44 .bar>i{background:var(--b44acc)}
 .b44 .bar>i.warn{background:#F59F00}
 .b44 .bar>i.bad{background:#E03131}
-.b44 input,.b44 select,.b44 textarea{background:var(--panel2);border-color:var(--line);color:var(--ink)}
+.b44 input:not([type=checkbox],[type=radio],[type=file]),.b44 select,.b44 textarea{background:var(--panel2);border-color:var(--line);color:var(--ink);border-radius:8px;padding:8px 10px;min-height:40px}
 /* Shared motion layer (modules/fg-motion.js): the Keystone 81 hero line-grid
    behind header bands app-wide — the panel header (#phead, every view), the
    Home hero card and the Profile face card opt in with class fg-mhead and a
@@ -3312,11 +3335,11 @@ function loadDetail(l){
 }
 function postForm(){
  return '<p class="sub">Shippers and brokers post freight here. Cities come from the built-in list, or type latitude,longitude.</p><datalist id="cities">'+Object.keys(CITY).filter(function(k){return k.indexOf(',')<0}).map(function(k){return '<option value="'+k.replace(/\b\w/g,function(c){return c.toUpperCase()})+'">'}).join('')+'</datalist>'+(can('post')?'':'<div class="note">Your role ('+ROLES[S.role]+') cannot post loads. Switch role in Profile (demo).</div>')+
- '<div class="g2"><label class="fld"><span>Company / shipper — pick a lead or type</span><input id="pf-co" list="fg-leads" data-leadpick="1" autocomplete="off" placeholder="Start typing a company name"></label><label class="fld"><span>Pickup location</span><input id="pf-from" list="cities" autocomplete="off" placeholder="Las Vegas"></label><label class="fld"><span>Delivery location</span><input id="pf-to" list="cities" autocomplete="off" placeholder="Phoenix"></label>'+
+ '<div class="t2" style="margin-bottom:6px">Fields marked * are required — a load cannot post without them.</div><div class="g2"><label class="fld"><span>Company / shipper — pick a lead or type</span><input id="pf-co" list="fg-leads" data-leadpick="1" autocomplete="off" placeholder="Start typing a company name"></label><label class="fld"><span>Pickup location *</span><input id="pf-from" list="cities" autocomplete="off" placeholder="e.g. Las Vegas"></label><label class="fld"><span>Delivery location *</span><input id="pf-to" list="cities" autocomplete="off" placeholder="e.g. Phoenix"></label>'+
  '<label class="fld"><span>Pickup date</span><input id="pf-pick" type="date" value="'+dateOff(1)+'"></label><label class="fld"><span>Delivery deadline</span><input id="pf-deliv" type="date" value="'+dateOff(3)+'"></label>'+
  '<label class="fld"><span>Equipment</span><select id="pf-eq">'+EQUIP.map(function(e){return '<option>'+e+'</option>'}).join('')+'</select></label><label class="fld"><span>Commodity</span><input id="pf-com" autocomplete="off"></label>'+
  '<label class="fld"><span>Weight (lb)</span><input id="pf-lb" type="number" min="0" step="1"></label><label class="fld"><span>Pallets</span><input id="pf-pal" type="number" min="0" step="1"></label>'+
- '<label class="fld"><span>Dimensions</span><input id="pf-dim" autocomplete="off" placeholder="L x W x H"></label><label class="fld"><span>Offered rate ($)</span><input id="pf-rate" type="number" min="1" step="1"></label></div>'+
+ '<label class="fld"><span>Dimensions</span><input id="pf-dim" autocomplete="off" placeholder="L x W x H"></label><label class="fld"><span>Offered rate ($) *</span><input id="pf-rate" type="number" min="1" step="1"></label></div>'+
  '<label class="fld"><span>Special handling</span><input id="pf-spec" autocomplete="off"></label><div class="g2"><label class="fld"><span>Required certifications</span><input id="pf-cert" autocomplete="off"></label><label class="fld"><span>Contact</span><input id="pf-con" data-leadfill="contact" autocomplete="off"></label></div><div id="pf-prev" class="t2"></div><div class="acts"><button class="btn p" data-act="postLoad" '+(can('post')?'':'disabled')+'>Post load</button></div>'+leadDatalist()
 }
 function nextStep(l){
@@ -3384,10 +3407,30 @@ function dashHtml(){
  +'<div class="t2" style="margin-top:6px">Read from the app\'s own records and connection states at the moment this page opened — a readout, not a feed. Anything not live is labeled as what it is.</div></div>';
  return h;
 }
+function homeVideoHtml(){
+ /* The living video surface: a real looping video with the app's real
+    actions inside it. Every button below dispatches to an existing
+    handler — nav (loads / leads / post / gai) and vidCall (the Cloud9
+    Call System deep link). Poster carries it when the video can't play
+    or the user prefers reduced motion. */
+ return '<div class="hv" role="region" aria-label="Freight Greatz in motion — start here">'
+ +'<video class="hv-v" autoplay muted loop playsinline preload="auto" poster="assets/home-loop-poster.jpg" aria-hidden="true" tabindex="-1"><source src="assets/home-loop.webm" type="video/webm"><source src="assets/home-loop.mp4" type="video/mp4"></video>'
+ +'<div class="hv-shade"></div>'
+ +'<div class="hv-in"><div class="hv-k">FREIGHT GREATZ</div>'
+ +'<div class="hv-t">Under Promising. Over Delivering.</div>'
+ +'<div class="hv-s">Same-day and emergency freight, worked from one command center — loads, leads and calls, all one tap away.</div>'
+ +'<div class="hv-acts">'
+ +'<button class="btn p" data-act="nav" data-id="loads">Find loads</button>'
+ +'<button class="btn" data-act="nav" data-id="leads">Daily leads</button>'
+ +'<button class="btn" data-act="vidCall">Call System</button>'
+ +'<button class="btn" data-act="nav" data-id="post">Post a load</button>'
+ +'<button class="btn" data-act="nav" data-id="gai">▶ Watch — how it works</button>'
+ +'</div></div></div>'
+}
 function vExplore(){
  var c=counts(),open=S.loads.filter(function(l){return ['POSTED','OFFERED','MATCHED'].indexOf(l.status)>=0}).length,act=S.loads.filter(function(l){var i=stIdx(l.status);return i>=5&&i<8}).length+c.run,done=S.loads.filter(function(l){return stIdx(l.status)>=8}).length+c.deliv;
  var al=S.reefers.filter(function(r){return rfAlert(r)&&!r.ack});
- return '<div class="dash"><p class="sub">One command center for loads, carriers, dispatch, cold chain, trust checks and AI. Everything is also on the map.</p>'+
+ return '<div class="dash">'+homeVideoHtml()+'<p class="sub">One command center for loads, carriers, dispatch, cold chain, trust checks and AI. Everything is also on the map.</p>'+
  '<div class="card fg-mhead" style="border-color:var(--accent)"><canvas class="fg-mcv" aria-hidden="true"></canvas><div class="t2" style="letter-spacing:.18em"><b>UNDER PROMISING. OVER DELIVERING.</b></div><b style="font-size:17px">Need something moved today?</b><div class="t2">Emergency freight — on demand, same day. When it is urgent, Freight Greatz is the team that answers. Call the business line, or get a quote: the quote request lands in the same funnel Freight Greatz works every lead from.</div><div class="acts"><a class="btn p" href="tel:+17022797682">Call (702) 279-7682</a><button class="btn ai" data-act="ctaQuote">Get a Quote</button></div></div>'+
  dashHtml()+(window.FGV?FGV.stripHtml():'')+
  '<div class="tiles"><button class="tile" data-act="nav" data-id="loads"><b>'+S.loads.length+'</b><span>Total loads</span></button><button class="tile" data-act="nav" data-id="loads"><b>'+open+'</b><span>Available loads</span></button><button class="tile" data-act="nav" data-id="myloads"><b>'+act+'</b><span>Active shipments</span></button><button class="tile" data-act="nav" data-id="analytics"><b>'+done+'</b><span>Completed deliveries</span></button></div>'+
@@ -4179,7 +4222,7 @@ function pfEditorHtml(){
  +'<label class="fld"><span>About</span><textarea id="pf-about" rows="3" placeholder="What you run, what you carry, how you work.">'+esc(m.about||'')+'</textarea></label>'
  +'<div class="g2"><label class="fld"><span>City</span><input id="pf-city" value="'+esc(m.city||'')+'" placeholder="e.g. Las Vegas"></label><label class="fld"><span>Service area</span><input id="pf-area" value="'+esc(m.area||'')+'" placeholder="e.g. Las Vegas · Henderson · Mesquite — 4-hour radius"></label></div>'
  +'<div class="g2"><label class="fld"><span>Business phone</span><input id="pf-phone" value="'+esc(m.phone||'')+'" placeholder="The number customers should call"></label><label class="fld"><span>Website</span><input id="pf-website" value="'+esc(m.website||'')+'" placeholder="https://…"></label></div>'
- +'<label class="fld" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pf-listed"'+(m.listed?' checked':'')+'><span>List this profile in the public directory so people can find me</span></label>'
+ +'<label class="chk"><input type="checkbox" id="pf-listed"'+(m.listed?' checked':'')+'><span>List this profile in the public directory so people can find me</span></label>'
  +dirLine
  +'<div class="acts"><button class="btn p" data-act="pfSave">Save profile</button></div>'
  +(PF.saveMsg?'<div class="note info">'+esc(PF.saveMsg)+'</div>':'')
@@ -5721,7 +5764,7 @@ function fgSbSave(){var u=$('fgsbUrl'),k=$('fgsbKey');if(!u||!k||!window.FG_SUPA
 function fgSbClear(){try{FG_SUPABASE.clearDeviceConfig()}catch(e){try{localStorage.removeItem('fg_supabase_cfg')}catch(e2){}}toast('Device override removed — back to the built-in Supabase project. Reloading…');setTimeout(function(){location.reload()},400)}
 function syncReadFields(){var e=$('syncEmail'),p=$('syncPin');if(e)SYNC.email=e.value.trim().toLowerCase();if(p)SYNC.pin=p.value}
 function syncValid(){if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(SYNC.email)){syncMsg('Enter a valid email address first.');return false}if(!SYNC.pin||SYNC.pin.length<4){syncMsg('Your PIN needs at least 4 characters.');return false}return true}
-async function syncCreate(){syncReadFields();if(SYNC.busy||!syncValid())return;SYNC.busy=true;syncMsg('Creating your account on the server…');if(fgSbOn()){try{var sr=await FG_SUPABASE.signUp(SYNC.email,SYNC.pin);SYNC.busy=false;if(sr.ok&&sr.session){SYNC.signedIn=true;try{localStorage.setItem('fg_sync_email',SYNC.email)}catch(e){}try{sessionStorage.setItem('fg_sync_pin',SYNC.pin)}catch(e){}gateHide();syncMsg('Account created on Supabase — signed in as '+SYNC.email+'. Sessions live in Supabase on this device; the old /api sync store is NOT CONNECTED on this hosting.');render()}else if(sr.ok){syncMsg('Account created on Supabase. Confirm it from the email Supabase sent you, then sign in.')}else{syncMsg(sr.message||'Supabase did not create the account.')}}catch(e){SYNC.busy=false;syncMsg('Could not reach Supabase. Check the connection and try again.')}return}try{var res=await syncApi('create');if(res.r.status===201){SYNC.signedIn=true;if(res.j&&res.j.session){SYNC.session=res.j.session;try{localStorage.setItem('fg_sync_session',res.j.session)}catch(e){}}if(res.j&&res.j.security)SYNC.sec=res.j.security;try{localStorage.setItem('fg_sync_email',SYNC.email)}catch(e){}try{sessionStorage.setItem('fg_sync_pin',SYNC.pin)}catch(e){}SYNC.busy=false;gateHide();await syncPush();await vaultSave(true);syncMsg('Account created — signed in as '+SYNC.email+'. This device\u2019s information was saved to the server. Now sign in with the same email and PIN on your other device and it will appear there.')}else{SYNC.busy=false;syncMsg((res.j&&res.j.message)||'The server did not create the account.')}}catch(e){SYNC.busy=false;syncMsg('Could not reach the server. Check the connection and try again.')}}
+async function syncCreate(){syncReadFields();if(SYNC.busy||!syncValid())return;if(fgSbOn()&&SYNC.pin.length<6){syncMsg('On this connection your PIN is the account password — Supabase needs at least 6 characters. Lengthen the PIN and create again.');return}SYNC.busy=true;syncMsg('Creating your account on the server…');if(fgSbOn()){try{var sr=await FG_SUPABASE.signUp(SYNC.email,SYNC.pin);SYNC.busy=false;if(sr.ok&&sr.session){SYNC.signedIn=true;try{localStorage.setItem('fg_sync_email',SYNC.email)}catch(e){}try{sessionStorage.setItem('fg_sync_pin',SYNC.pin)}catch(e){}gateHide();syncMsg('Account created on Supabase — signed in as '+SYNC.email+'. Sessions live in Supabase on this device; the old /api sync store is NOT CONNECTED on this hosting.');render()}else if(sr.ok){syncMsg('Account created on Supabase. Confirm it from the email Supabase sent you, then sign in.')}else{syncMsg(sr.message||'Supabase did not create the account.')}}catch(e){SYNC.busy=false;syncMsg('Could not reach Supabase. Check the connection and try again.')}return}try{var res=await syncApi('create');if(res.r.status===201){SYNC.signedIn=true;if(res.j&&res.j.session){SYNC.session=res.j.session;try{localStorage.setItem('fg_sync_session',res.j.session)}catch(e){}}if(res.j&&res.j.security)SYNC.sec=res.j.security;try{localStorage.setItem('fg_sync_email',SYNC.email)}catch(e){}try{sessionStorage.setItem('fg_sync_pin',SYNC.pin)}catch(e){}SYNC.busy=false;gateHide();await syncPush();await vaultSave(true);syncMsg('Account created — signed in as '+SYNC.email+'. This device\u2019s information was saved to the server. Now sign in with the same email and PIN on your other device and it will appear there.')}else{SYNC.busy=false;syncMsg((res.j&&res.j.message)||'The server did not create the account.')}}catch(e){SYNC.busy=false;syncMsg('Could not reach the server. Check the connection and try again.')}}
 async function syncIn(){syncReadFields();if(SYNC.busy||!syncValid())return;SYNC.busy=true;syncMsg('Signing in\u2026');if(fgSbOn()){try{var sr=await FG_SUPABASE.signIn(SYNC.email,SYNC.pin);SYNC.busy=false;if(sr.ok){SYNC.signedIn=true;SYNC.totpStep=false;try{localStorage.setItem('fg_sync_email',SYNC.email)}catch(e){}try{sessionStorage.setItem('fg_sync_pin',SYNC.pin)}catch(e){}gateHide();syncMsg('Signed in with Supabase as '+SYNC.email+'.');render()}else{SYNC.signedIn=false;syncMsg(sr.message||'Supabase sign-in failed.')}}catch(e){SYNC.busy=false;SYNC.signedIn=false;syncMsg('Could not reach Supabase. Check the connection and try again.')}return}try{var res=await syncApi('signin');if(!res.r.ok){SYNC.busy=false;syncMsg((res.j&&res.j.message)||'Sign-in failed.');return}if(res.j.totpRequired){SYNC.busy=false;SYNC.totpStep=true;syncMsg('Your PIN checked out. Now the second step: enter the current 6-digit code from your authenticator app.');render();return}await finishSignIn(res.j)}catch(e){SYNC.busy=false;SYNC.signedIn=false;syncMsg('Could not reach the server. Check the connection and try again.')}}
 async function finishSignIn(j,note){
  SYNC.signedIn=true;SYNC.totpStep=false;SYNC.sessionBoot=false;gateHide();try{loadProviders()}catch(e){}
@@ -6675,10 +6718,10 @@ function deskHtml(){
  h+='</div>';
  /* dispute cases */
  h+='<div class="card"><h3>Dispute & claim cases</h3>'
-  +'<div class="row2"><select id="desk-ct" class="inp">'+DESK_TYPES.map(function(t){return '<option>'+t+'</option>'}).join('')+'</select><input id="desk-cparty" class="inp" placeholder="Counterparty (payer / carrier / shop)"></div>'
-  +'<div class="row2"><input id="desk-creason" class="inp" placeholder="Reason — e.g. Rate / amount disagreement"><input id="desk-camt" class="inp" type="number" min="0" step="0.01" placeholder="Amount in dispute ($)"></div>'
-  +'<div class="row2"><select id="desk-cinv" class="inp"><option value="">Link an invoice (optional)</option>'+invs.map(function(x){return '<option value="'+esc(x.id)+'">'+esc(x.id)+' · '+esc(x.client||'')+'</option>'}).join('')+'</select><input id="desk-cdl" class="inp" type="date" aria-label="Evidence / response deadline"></div>'
-  +'<input id="desk-cnotes" class="inp" placeholder="Notes (optional)" style="margin-top:6px">'
+  +'<div class="row2"><label class="fld" style="margin:0"><span>Case type</span><select id="desk-ct" class="inp">'+DESK_TYPES.map(function(t){return '<option>'+t+'</option>'}).join('')+'</select></label><label class="fld" style="margin:0"><span>Counterparty *</span><input id="desk-cparty" class="inp" placeholder="Payer / carrier / shop"></label></div>'
+  +'<div class="row2"><label class="fld" style="margin:0"><span>Reason</span><input id="desk-creason" class="inp" placeholder="e.g. Rate / amount disagreement"></label><label class="fld" style="margin:0"><span>Amount in dispute ($)</span><input id="desk-camt" class="inp" type="number" min="0" step="0.01"></label></div>'
+  +'<div class="row2"><label class="fld" style="margin:0"><span>Linked invoice (optional — or name the counterparty)</span><select id="desk-cinv" class="inp"><option value="">Link an invoice (optional)</option>'+invs.map(function(x){return '<option value="'+esc(x.id)+'">'+esc(x.id)+' · '+esc(x.client||'')+'</option>'}).join('')+'</select></label><label class="fld" style="margin:0"><span>Evidence / response deadline (optional)</span><input id="desk-cdl" class="inp" type="date" aria-label="Evidence / response deadline"></label></div>'
+  +'<label class="fld" style="margin-top:6px"><span>Notes (optional)</span><input id="desk-cnotes" class="inp"></label>'
   +'<div class="acts"><button class="btn p" data-act="deskCaseAdd">Open case</button></div>'
   +((S.deskCases||[]).length?(S.deskCases||[]).slice().reverse().map(function(c){
      var items=(DESK_EVIDENCE[c.type]||DESK_EVIDENCE['Other']).map(function(e,i){var found=deskEvFind(e[1],c);var conf=!!(c.check&&c.check[i]);var st=found?'FOUND':(conf?'CONFIRMED':'NOT ON FILE');
@@ -6748,6 +6791,7 @@ Object.assign(A,{
  gaiOpen:function(){S.ai.persona='teacher';AI.tab='talk';save();setView('sith');auGo('au-isr')},
  c9open:function(d){C9SUB=d.id;render();var b=$('pbody');if(b)b.scrollTop=0},
  c9back:function(){C9SUB='';render();var b=$('pbody');if(b)b.scrollTop=0},
+ vidCall:function(){C9SUB='calls';S.ai.persona='cloud9';AI.tab='talk';save();if(CUR!=='sith'){setView('sith')}else{render()}var b=$('pbody');if(b)b.scrollTop=0},
  sithOpen:function(){S.ai.persona='cloud9';AI.tab='talk';save();if(CUR!=='sith'){setView('sith')}else{render()}auGo('au-isr')},
  sithBlocksShow:function(){S.sith9Stored=false;save();render()},
  sithBlocksHide:function(){S.sith9Stored=true;save();render();toast('Blocks stored away — nothing deleted. They are one tap away in the SITH 9 section.')},
@@ -7906,13 +7950,13 @@ function vDesk(){
  var h='<div class="h2">Writing Desk — journals, articles, citations</div><p class="sub">Real records you write and save here. Journals attach to company profiles; articles publish into <b>Futuristic Logistics</b>; citations carry the source for what an article or profile claims. Everything written here lines up with the company — same-day &amp; emergency delivery, nationwide dispatch, cryptographic profiles, AI visibility — <i>Under Promising and Over Delivering.</i> Topics are drawn from Freight Greatz\'s services, the industries it serves, and its technology — including showcase pieces on how sophisticated the technology is, that it is all in one place, and the efficiency and productivity that gives a logistics account. Records save on this device with the app\'s data.</p>';
  h+='<div class="card aic"><div class="t1">Need a hand drafting?</div><div class="t2">The teacher in Greatz AI works from the company\'s own material — open it, draft together, then paste the finished text here and save it as the record.</div><div class="acts"><button class="btn ai" data-act="gaiOpen">Open the teacher — in Cloud9 (AI ISR)</button></div></div>';
  /* journal form */
- h+='<div class="h2">Journal — write an entry</div><div class="card"><label class="t2">Attach to company profile (name)</label><input id="dkJCompany" list="dkCos" placeholder="Company name — the entry lands on that profile"><datalist id="dkCos">'+dl+'</datalist><label class="t2">Title</label><input id="dkJTitle" placeholder="Entry title"><label class="t2">Entry</label><textarea id="dkJBody" rows="6" placeholder="Write the entry — what happened, what the record shows, what it proves."></textarea><div class="acts"><button class="btn p" onclick="deskJSave()">'+(DESK_JEDIT?'Save changes':'Save journal entry')+'</button></div></div>';
+ h+='<div class="h2">Journal — write an entry</div><div class="card"><label class="t2" for="dkJCompany">Attach to company profile (name)</label><input id="dkJCompany" list="dkCos" placeholder="Company name — the entry lands on that profile"><datalist id="dkCos">'+dl+'</datalist><label class="t2" for="dkJTitle">Title</label><input id="dkJTitle" placeholder="Entry title"><label class="t2" for="dkJBody">Entry</label><textarea id="dkJBody" rows="6" placeholder="Write the entry — what happened, what the record shows, what it proves."></textarea><div class="acts"><button class="btn p" onclick="deskJSave()">'+(DESK_JEDIT?'Save changes':'Save journal entry')+'</button></div></div>';
  h+='<div class="h2">Your journal entries ('+js.length+')</div>'+(js.length?js.map(function(j){return '<button class="card" style="width:100%;text-align:left" onclick="deskOpenJ(\''+j.id+'\')"><b>'+esc(j.title)+'</b><div class="t2">'+(j.company?esc(j.company)+' · ':'')+deskDate(j.ts)+' — tap to open, edit, save</div></button>'}).join(''):'<div class="card"><div class="t2">None yet.</div></div>');
  /* article form */
- h+='<div class="h2">Futuristic Logistics — write an article</div><div class="card"><label class="t2">Title</label><input id="dkATitle" placeholder="Article title"><label class="t2">Topic — aligned with our services, industries and technology</label><select id="dkACat">'+catOpts+'</select><label class="t2">Article — write the full article, not a stub</label><textarea id="dkABody" rows="10" placeholder="Full article text. Blank line between paragraphs."></textarea><label class="t2">Attach citations</label>'+citChecks+'<label class="t2">State</label><select id="dkAStatus"><option value="draft">Draft — saved, not published</option><option value="published">Published — live in Futuristic Logistics in this app</option></select><div class="acts"><button class="btn p" onclick="deskASave()">'+(DESK_AEDIT?'Save changes':'Save article')+'</button></div><div class="t2">Published means live inside this app. Posting to the public web is a separate step — nothing here claims an article is online until it is.</div></div>';
+ h+='<div class="h2">Futuristic Logistics — write an article</div><div class="card"><label class="t2" for="dkATitle">Title</label><input id="dkATitle" placeholder="Article title"><label class="t2" for="dkACat">Topic — aligned with our services, industries and technology</label><select id="dkACat">'+catOpts+'</select><label class="t2" for="dkABody">Article — write the full article, not a stub</label><textarea id="dkABody" rows="10" placeholder="Full article text. Blank line between paragraphs."></textarea><label class="t2">Attach citations</label>'+citChecks+'<label class="t2" for="dkAStatus">State</label><select id="dkAStatus"><option value="draft">Draft — saved, not published</option><option value="published">Published — live in Futuristic Logistics in this app</option></select><div class="acts"><button class="btn p" onclick="deskASave()">'+(DESK_AEDIT?'Save changes':'Save article')+'</button></div><div class="t2">Published means live inside this app. Posting to the public web is a separate step — nothing here claims an article is online until it is.</div></div>';
  h+='<div class="h2">Your articles ('+as.length+')</div>'+(as.length?as.map(function(a){return '<button class="card" style="width:100%;text-align:left" onclick="deskOpenArticle(\''+a.id+'\')"><b>'+esc(a.title)+'</b><div class="t2">'+esc(a.category)+' · '+(a.status==='published'?'PUBLISHED':'DRAFT')+' · '+deskDate(a.ts)+' — tap to read the full article</div></button>'}).join(''):'<div class="card"><div class="t2">None yet.</div></div>');
  /* citation form */
- h+='<div class="h2">Citations — add a source</div><div class="card"><div class="t2" style="margin-bottom:6px">Prefer high-traffic websites aligned with the freight and logistics industry and with our services. Start from a source below, open the exact article there, and paste its real URL — never type a link from memory.</div><div class="acts">'+DESK_SOURCES.map(function(x){return '<button class="btn sm" onclick="deskCSource(\''+esc(x[0]).replace(/'/g,"\\'")+'\',\''+x[1]+'\')">'+esc(x[0].split(' — ')[0])+'</button>'}).join('')+'</div><label class="t2">Source name</label><input id="dkCSource" placeholder="e.g. FMCSA — Federal Motor Carrier Safety Administration"><label class="t2">Source URL (the exact page)</label><input id="dkCUrl" placeholder="https://…"><label class="t2">What it supports</label><input id="dkCSupports" placeholder="The claim or finding this source backs"><label class="t2">Attach to</label><select id="dkCAttach"><option value="profile">A company profile</option><option value="article">An article (attach it from the article form)</option><option value="general">The general record</option></select><label class="t2">Company / article name (for profile attachment)</label><input id="dkCName" list="dkCos" placeholder="Name it attaches to"><div class="acts"><button class="btn p" onclick="deskCSave()">Save citation</button></div></div>';
+ h+='<div class="h2">Citations — add a source</div><div class="card"><div class="t2" style="margin-bottom:6px">Prefer high-traffic websites aligned with the freight and logistics industry and with our services. Start from a source below, open the exact article there, and paste its real URL — never type a link from memory.</div><div class="acts">'+DESK_SOURCES.map(function(x){return '<button class="btn sm" onclick="deskCSource(\''+esc(x[0]).replace(/'/g,"\\'")+'\',\''+x[1]+'\')">'+esc(x[0].split(' — ')[0])+'</button>'}).join('')+'</div><label class="t2" for="dkCSource">Source name</label><input id="dkCSource" placeholder="e.g. FMCSA — Federal Motor Carrier Safety Administration"><label class="t2" for="dkCUrl">Source URL (the exact page)</label><input id="dkCUrl" placeholder="https://…"><label class="t2" for="dkCSupports">What it supports</label><input id="dkCSupports" placeholder="The claim or finding this source backs"><label class="t2" for="dkCAttach">Attach to</label><select id="dkCAttach"><option value="profile">A company profile</option><option value="article">An article (attach it from the article form)</option><option value="general">The general record</option></select><label class="t2" for="dkCName">Company / article name (for profile attachment)</label><input id="dkCName" list="dkCos" placeholder="Name it attaches to"><div class="acts"><button class="btn p" onclick="deskCSave()">Save citation</button></div></div>';
  h+='<div class="h2">Your citations ('+allC.length+')</div>'+(allC.length?allC.map(function(c){return '<div class="card"><b>'+esc(c.source)+'</b><div class="t2">'+esc(c.supports)+'</div><div class="t2">'+(c.url?'<a href="'+esc(c.url)+'" target="_blank" rel="noopener">'+esc(c.url)+'</a>':'')+' · attached: '+esc(c.attach)+(c.name?' — '+esc(c.name):'')+'</div><div class="acts"><button class="btn sm" onclick="deskCDel(\''+c.id+'\')">Delete</button></div></div>'}).join(''):'<div class="card"><div class="t2">None yet.</div></div>');
  /* feed */
  h+='<div class="h2">AI feed — feed articles to AI and the web</div><div class="card"><div class="t2">Builds a machine-readable feed (JSON-LD) from your <b>published</b> articles, with their citations attached — the structured form AI platforms read. The feed is generated here and saved with your records on this device. There is no public feed URL yet — publishing it to the open web is a separate step, and this panel does not claim otherwise.</div><div class="acts"><button class="btn p" onclick="deskFeedBuild()">Build the AI feed</button><button class="btn sm" onclick="deskFeedCopy()">Copy feed</button><a class="btn sm" id="dkFeedDl" download="futuristic-logistics-feed.json" style="display:none">Download feed (.json)</a></div><div class="t2" id="dkFeedNote"></div><pre id="dkFeedOut" class="t2" style="display:none;white-space:pre-wrap;word-break:break-word;max-height:300px;overflow:auto"></pre></div>';
@@ -7966,7 +8010,10 @@ window.deskFeedBuild=deskFeedBuild;window.deskFeedCopy=deskFeedCopy;window.deskA
 
 function fgCNeedsText(){function v(id){return (document.getElementById(id).value||'').trim();}
  return 'FREIGHT GREATZ \u2014 NEEDS ANALYSIS\nName: '+v('fgCName')+'\nBusiness: '+v('fgCBiz')+'\nContact: '+v('fgCContact')+'\nNeed: '+v('fgCNeed')+'\nFrom: '+v('fgCFrom')+'\nTo: '+v('fgCTo')+'\nWhen: '+v('fgCWhen')+'\nNotes: '+v('fgCNotes');}
-function fgCNeedsSend(kind){var t=fgCNeedsText();
+function fgCNeedsSend(kind){var nm=((document.getElementById('fgCName')||{}).value||'').trim(),ct=((document.getElementById('fgCContact')||{}).value||'').trim(),miss=[];
+ if(!nm)miss.push('your name');if(!ct)miss.push('a phone number or email');
+ if(miss.length){toast('Not sent — add '+miss.join(' and ')+' first. Freight Greatz needs a way back to you; an incomplete form is not sent or saved.');return}
+ var t=fgCNeedsText();
  try{var arr=JSON.parse(localStorage.getItem('fg_needs_v1')||'[]');arr.push({t:t,at:new Date().toISOString()});localStorage.setItem('fg_needs_v1',JSON.stringify(arr));}catch(e){}
  fgCNeedsRender(); if(typeof fgNeedsRender==='function')fgNeedsRender();
  if(window.fgQualAutoForm)fgQualAutoForm('contact');
@@ -8464,6 +8511,9 @@ function fgNeedsText(){
 }
 
 function fgNeedsSend(kind){
+  var nm=((document.getElementById('fgNName')||{}).value||'').trim(),ct=((document.getElementById('fgNContact')||{}).value||'').trim(),miss=[];
+  if(!nm)miss.push('your name');if(!ct)miss.push('a phone number or email');
+  if(miss.length){toast('Not sent — add '+miss.join(' and ')+' first. Freight Greatz needs a way back to you; an incomplete form is not sent or saved.');return}
   var t=fgNeedsText();
   try{var arr=JSON.parse(localStorage.getItem('fg_needs_v1')||'[]');arr.push({t:t,at:new Date().toISOString()});localStorage.setItem('fg_needs_v1',JSON.stringify(arr));}catch(e){}
   fgNeedsRender();
@@ -8872,7 +8922,7 @@ function refOptions(type,me){
   return out.join('')||'<option value="">Nothing available to choose</option>';
 }
 function buildFields(){
-  var type=$('wsType').value,me=$('wsProfile').value,h='';
+  var type=$('wsType').value,me=$('wsProfile').value,h='<div class="rg-dim" style="margin-bottom:8px">Fields marked * are required — the entry will not sign without them.</div>';
   var needRef=['response','dispute','attestation','correction','redaction'].indexOf(type)>=0;
   if(needRef)h+='<label>Entry this is about<select id="fRef">'+refOptions(type,me)+'</select></label>';
   if(type==='statement'||type==='correction')h+=(type==='correction'?'<label>What kind of entry is being replaced<select id="fRType"><option value="statement">Statement</option><option value="event">Event</option></select></label>':'')+'<label>Category<select id="fCat">'+opt(CATS)+'</select></label>'+(type==='correction'?'<label>Event type (if replacing an event)<select id="fEvt">'+opt(EVT)+'</select></label><label>Event date (if replacing an event)<input id="fDate" type="date"></label>':'')+'<label>'+(type==='correction'?'Corrected text *':'Statement of fact *')+'<textarea id="fText" rows="4" placeholder="State facts that can be checked. Not opinions or accusations."></textarea></label>'+(type==='correction'?'<label>Reason for correction *<input id="fReason"></label>':'')+evBlock();
