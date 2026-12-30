@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quantum Sovereign Matrix · Proof Vault + Divine Covenant</title>
+    <title>Quantum Workbench · Quantum Sovereign Matrix</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     
@@ -22,10 +22,12 @@
   .text-input{width:100%;background:#080807;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:13px;margin:5px 0 10px;font:inherit}.footer,footer{margin-top:22px;padding:18px 0;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:.72rem}
   @media(max-width:850px){.grid,.verification-grid{grid-template-columns:1fr}.hero-card{display:block}.principle{text-align:left;margin-top:10px}.topbar{display:block}.system-state{margin-top:12px}}
 </style>
+<link rel="stylesheet" href="fg-app.css">
 
 </head>
-<body>
+<body class="fg-wb-qsm">
 <div class="app-shell">
+  <div data-fg-lead-banner></div>
   <header class="topbar">
     <div>
       <div class="eyebrow">QUANTUM SOVEREIGN MATRIX</div>
@@ -351,6 +353,29 @@
       '<div class="inspect-row"><strong>Third-party attestation</strong><span class="state neutral">NOT PROVEN</span></div>' +
       '<p class="muted">A correctly formatted digest is not, by itself, proof that the evidence is authentic, true, owned by a particular person, or externally anchored.</p>';
   });
+})();
+</script>
+<script src="fg-lead.js"></script>
+<script>
+/* Shared current lead (modules/fg-lead.js): this workbench stores nothing
+   by its own design, so the lead the user opened in Freight Greatz arrives
+   in-session only — a line in the evidence log naming whose evidence this
+   is, and the lead's sealed profile digest waiting in the verifier. */
+(function () {
+  if (!window.FGLead) return;
+  var l = FGLead.get();
+  if (!l) return;
+  var log = document.getElementById('proofLog');
+  if (log) {
+    var row = document.createElement('div');
+    row.className = 'log-entry';
+    var s1 = document.createElement('span'); s1.textContent = '◆';
+    var s2 = document.createElement('span'); s2.textContent = FGLead.qsmNote(l);
+    row.appendChild(s1); row.appendChild(s2);
+    log.appendChild(row);
+  }
+  var vh = document.getElementById('verifyHash');
+  if (vh && l.profileHash && !vh.value.trim()) vh.value = l.profileHash;
 })();
 </script>
 

@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body class="fg-wb-tehri">
 <title>TEHRI Workbench</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -147,8 +147,10 @@ textarea#fallback{margin:0 14px 14px;width:calc(100% - 28px);font-family:var(--f
 .foot{color:var(--ink-2);font-size:12.5px;margin-top:28px;max-width:80ch}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
+<link rel="stylesheet" href="fg-app.css">
 
 <div class="app">
+  <div data-fg-lead-banner></div>
   <header class="top">
     <div>
       <div class="proto">Protocol TEHRI-1.0</div>
@@ -376,6 +378,7 @@ textarea#fallback{margin:0 14px 14px;width:calc(100% - 28px);font-family:var(--f
   </div>
 </div>
 
+<script src="fg-lead.js"></script>
 <script>
 (function(){
   var KEY='tehri-workbench-v1';
@@ -473,7 +476,48 @@ textarea#fallback{margin:0 14px 14px;width:calc(100% - 28px);font-family:var(--f
   var saveT;
   function save(){
     clearTimeout(saveT);
-    saveT=setTimeout(function(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}},350);
+    saveT=setTimeout(function(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
+      if(S&&S._leadKey){try{var m=caseMap();m[S._leadKey]=S;localStorage.setItem(CASES_KEY,JSON.stringify(m));}catch(e){}}
+    },350);
+  }
+
+  /* ---------- shared current lead (modules/fg-lead.js) ----------
+     One lead for the whole app: the case in this workbench belongs to the
+     lead the user opened in Freight Greatz. Cases are kept per lead, so
+     switching workbenches — or leads — never loses work and never needs
+     the lead re-entered. A case with no lead attached is scratch and
+     lives in KEY only, exactly as before this channel existed. */
+  var CASES_KEY='tehri-workbench-cases-v1';
+  function caseMap(){try{return JSON.parse(localStorage.getItem(CASES_KEY)||'{}')||{};}catch(e){return {};}}
+  function stashCase(){
+    if(S&&(S.claim||S.supporting.length||S.contrary.length||S.run)){
+      var m=caseMap(); m[S._leadKey||'__scratch']=S;
+      try{localStorage.setItem(CASES_KEY,JSON.stringify(m));}catch(e){}
+    }
+  }
+  function leadSwitch(){
+    var lead=null;
+    try{lead=window.FGLead?FGLead.get():null;}catch(e){}
+    if(!lead)return;
+    var key=lead.key||lead.name||'';
+    if(!key||(S&&S._leadKey===key))return;
+    stashCase();
+    var m=caseMap();
+    if(m[key]){
+      var b=blank(),o=m[key];
+      S=Object.assign(b,o);
+      S.lists=Object.assign(b.lists,o.lists||{});
+      S.adv=Object.assign(b.adv,o.adv||{});
+      S.opts=Object.assign(b.opts,o.opts||{});
+      if(!Array.isArray(S.supporting))S.supporting=[];
+      if(!Array.isArray(S.contrary))S.contrary=[];
+    }else{
+      S=blank();
+      var seed=(window.FGLead&&FGLead.tehriSeed)?FGLead.tehriSeed(lead):null;
+      if(seed){S.claim=seed.claim;S.context=seed.context;S.claim_id=seed.claim_id;}
+    }
+    S._leadKey=key;
+    try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
   }
 
   function getPath(o,p){return p.split('.').reduce(function(a,k){return a==null?a:a[k];},o);}
@@ -867,7 +911,10 @@ JSON.stringify(json,null,2)
 
   /* ---------- top actions ---------- */
   function resetAll(next){
-    S=next; log=(S.run&&S.run.log)?S.run.log.slice():[]; renderRunLog(); $('rawBox').hidden=true; syncBound(); renderStatuses(); renderAdv(); renderEv(); schedule();
+    var lk=S&&S._leadKey;
+    S=next;
+    if(lk&&!next.isSample){S._leadKey=lk;var m=caseMap();delete m[lk];try{localStorage.setItem(CASES_KEY,JSON.stringify(m));}catch(e){}}
+    log=(S.run&&S.run.log)?S.run.log.slice():[]; renderRunLog(); $('rawBox').hidden=true; syncBound(); renderStatuses(); renderAdv(); renderEv(); schedule();
   }
   $('btnSample').addEventListener('click',function(){resetAll(sample());});
   $('btnClearSample').addEventListener('click',function(){resetAll(blank());$('claim').focus();});
@@ -1319,7 +1366,7 @@ JSON.stringify(json,null,2)
   });
 
   /* boot */
-  load();
+  load(); leadSwitch();
   syncBound(); renderStatuses(); renderAdv(); renderEv();
   initInvestigator();
   renderIndep(); renderChecks(); renderOutputs();

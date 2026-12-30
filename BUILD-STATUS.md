@@ -631,3 +631,76 @@ status, profile strength, leads matched to you.
   on the freight-greatz project — that one step lights up listing +
   cross-user search. Everything else in this build works on-device
   today and on Supabase wherever the device is already connected.
+
+## 2026-12-30 — Workbench redesign + one lead everywhere (owner's order)
+
+The four workbenches were old versions with old code, "thrown in": each had
+its own palette, fonts and radii, none of them talked to the app, and a lead
+had to be re-entered in each one. All four are now re-skinned in the app's
+own design language and fed by one shared lead.
+
+- **Shared design layer — `modules/fg-app.css`.** One sheet, loaded after
+  each workbench's own styles, that maps the app's tokens (greatz.html
+  :root — bg #0A0C10, panel #12161E / panel2 #171C26, ink #E8ECF4, muted
+  #8B95A8, line #2A3344, accent #3DB8F5, good #12B886, warn #F59F00, bad
+  #E03131, Segoe UI stack, app mono) onto every variable name the four
+  workbenches use, plus per-workbench component overrides (buttons back to
+  the 8px app radius, cards 12px, flat accent instead of gold gradients,
+  QSM's radial gold backdrop gone, TEHRI forced to the app dark theme).
+  Coverage check: every `var(--…)` any workbench references is remapped —
+  zero leftovers. Behavior and copy inside the workbenches are untouched
+  except Proof Vault's branding (below).
+- **Shared current lead — `modules/fg-lead.js`.** One record
+  (`localStorage` key `fg.currentLead.v1`, same origin as the app frame):
+  key/name/dba/DOT/city/state/phone/email/contact/website/type/power/
+  drivers/status/sample flag + the lead's sealed profile hash. The app
+  publishes it (`fgLeadPublish`, called from `setWorkLead`, refreshed in
+  `openStudio`, cleared by `workClear`); every workbench reads it on open
+  and renders the same slim banner (company, city/ST, DOT, phone, SAMPLE
+  tag when sample, **Change lead** button → one postMessage to the parent,
+  which closes the workbench and opens Leads). Facts are labeled with
+  their source exactly as the app's own OEIP claim builder labels them;
+  anything not on the record is NOT VERIFIED.
+- **Proof Vault (`proof-vault.html`).** Banner + seal form prefilled from
+  the lead (Party A = company, Reference = "DOT n", From = city, ST —
+  empty fields only, never overwrites typing). Sealing a record for a
+  company makes that company the shared current lead. Old-name branding
+  updated throughout ("Freight Godz" → Freight Greatz: title, nav, hero,
+  company section, footer, export source string) — branding copy only;
+  the seal canonical form and hashing are byte-identical.
+- **OEIP (`oeip-workbench.html`).** Banner + the Ask box opens with the
+  same business-profile claim the app builds from a lead (labeled facts,
+  "Anything not listed here is NOT VERIFIED"), empty box only. Verdict
+  machinery untouched.
+- **TEHRI (`modules/tehri.html`).** Banner + per-lead cases: the case now
+  belongs to the current lead (`tehri-workbench-cases-v1`, keyed by lead).
+  Opening TEHRI loads that lead's case, or seeds a fresh one from it
+  (proposition + labeled context; TEHRI's own defaults stand — status
+  INSUFFICIENT_EVIDENCE, prop_class "Unverified assertion"). Switching
+  leads stashes and restores each case verbatim; Clear-all on a lead
+  starts that lead's case fresh; the fictional sample stays scratch.
+- **Quantum Workbench (`modules/proof-vault-local.html`).** Banner + the
+  lead arrives in-session only, honoring its stores-nothing design: a
+  proof-log line naming the lead, and the lead's sealed profile digest
+  prefilled in the Zero-Trust Verifier. Title aligned to the studio name.
+  Its honest framing is untouched (no anchor, no identity proof, no
+  truth claim — and no "quantum" selling).
+- **greatz.html changes are plumbing only:** the fg-lead.js include
+  (with `FG_NO_BANNER` — the app keeps its own Working lead banner),
+  `fgLeadPublish` + its three call sites, the change-lead message
+  listener, and the stale TEHRI toast copy corrected. The docked studio
+  frame and workbench switcher from bcecef31 work exactly as before.
+- **Verification:** all inline JS blocks `node --check` clean (greatz 5,
+  PV 2, OEIP 2, TEHRI 1, QSM 3) + fg-lead.js; JSON-LD ×2 parses.
+  Shared-lead round trip in a jsdom harness, 21/21: set the lead once in
+  an app-side context → PV banner + 3 prefills, OEIP banner + claim
+  prefill, TEHRI banner + seeded case + per-lead save + switch away/back
+  restoring the edited case verbatim, QSM banner + log line + verifier
+  digest, and the no-lead empty state pointing back to Leads. Dead-tap
+  differential on greatz.html: data-act values (with counts), onclick
+  function set, and action-handler set all identical before/after — 0 new
+  dead. Honesty strings before/after per workbench: FAIL 5/5 (PV), 8/8
+  (OEIP), 0/0 (TEHRI), 1/1 (QSM); NOT ANCHORED / NOT MINTED / PROSPECT
+  unchanged in the workbench files (they never carried them — that
+  vocabulary lives in the app and now in fg-lead.js's labeled facts,
+  which add PROSPECT · NOT ANCHORED beside a real profile hash only).

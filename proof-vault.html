@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:," />
-<title>Proof Vault by Freight Godz</title>
+<title>Proof Vault · Freight Greatz</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -286,12 +286,14 @@
   }
   .supersede-banner.show{display:block}
 </style>
+<link rel="stylesheet" href="modules/fg-app.css" />
 </head>
-<body>
+<body class="fg-wb-pv">
+<div data-fg-lead-banner></div>
 
 <nav class="top">
   <div class="nav-in">
-    <a class="brand" href="#top">FREIGHT&nbsp;GODZ <b>· PROOF VAULT</b></a>
+    <a class="brand" href="#top">FREIGHT&nbsp;GREATZ <b>· PROOF VAULT</b></a>
     <div class="nav-links">
       <a href="#vault">The Vault</a>
       <a href="#covenant">The Covenant</a>
@@ -306,12 +308,12 @@
 
 <header class="hero" id="top">
   <div class="wrap">
-    <p class="kicker">Freight Godz · Sovereign Operating System</p>
-    <h1>Proof Vault<br /><span class="gold">by Freight Godz</span></h1>
-    <p class="tagline">The sealed, tamper-evident ledger every Freight Godz job lands in.</p>
+    <p class="kicker">Freight Greatz · Sovereign Operating System</p>
+    <h1>Proof Vault<br /><span class="gold">by Freight Greatz</span></h1>
+    <p class="tagline">The sealed, tamper-evident ledger every Freight Greatz job lands in.</p>
     <p class="lede">Every quote, spec, dispatch, delivery, and invoice is sealed the moment it happens — hashed, chained to the record before it, and open to independent review. Not a screenshot. Not a group text. A record anyone can re-verify, character by character.</p>
 
-    <div class="chain" aria-label="The Freight Godz chain: quote, spec, set, dispatch, proof of delivery, invoice, proof vault">
+    <div class="chain" aria-label="The Freight Greatz chain: quote, spec, set, dispatch, proof of delivery, invoice, proof vault">
       <span class="node">QUOTE</span><span class="arr">→</span>
       <span class="node">SPEC</span><span class="arr">→</span>
       <span class="node">SET</span><span class="arr">→</span>
@@ -785,10 +787,10 @@
 
   <!-- ================= COMPANY ================= -->
   <section id="company">
-    <p class="kicker">Freight Godz</p>
+    <p class="kicker">Freight Greatz</p>
     <h2>Under promising. <span class="gold">Over delivering.</span></h2>
     <hr class="rule" />
-    <p class="lede">Freight Godz was built by operators who were tired of net-30 terms, black-box tracking, and carriers left holding the bag. We built the fortress we wished we had.</p>
+    <p class="lede">Freight Greatz was built by operators who were tired of net-30 terms, black-box tracking, and carriers left holding the bag. We built the fortress we wished we had.</p>
 
     <h3 style="margin-top:26px">Backed by names that move freight</h3>
     <p class="lede">We integrate with the carriers, insurers, and financial rails that already run the industry — not around them.</p>
@@ -809,7 +811,7 @@
 
 <footer>
   <div class="wrap" style="display:flex; justify-content:space-between; gap:14px; flex-wrap:wrap">
-    <span>© 2026 Freight Godz Inc.</span>
+    <span>© 2026 Freight Greatz</span>
     <span class="mono" style="font-size:.8rem">PROOF VAULT · ON-DEVICE LEDGER · SHA-256 HASH CHAIN</span>
   </div>
 </footer>
@@ -1246,7 +1248,7 @@ function csvCell(v){
   return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
 }
 $("exportJson").addEventListener("click", function(){
-  var payload = { exportedAt: nowISO(), source: "Proof Vault by Freight Godz (on-device)", records: S.records, audit: S.audit };
+  var payload = { exportedAt: nowISO(), source: "Proof Vault by Freight Greatz (on-device)", records: S.records, audit: S.audit };
   download("proof-vault-records.json", JSON.stringify(payload, null, 2), "application/json");
   audit("EXPORT", "JSON · " + S.records.length + " records");
   save(); renderAudit();
@@ -1361,6 +1363,29 @@ $("sealGateBtn").addEventListener("click", async function(){
 load();
 buildGates();
 renderRecords();
+})();
+</script>
+<script src="modules/fg-lead.js"></script>
+<script>
+/* Shared current lead (modules/fg-lead.js): prefill the seal form from the
+   lead the user already opened in Freight Greatz — carrier/operator,
+   reference, origin — empty fields only. Sealing a record for a company
+   makes that company the shared current lead for the other workbenches. */
+(function () {
+  if (!window.FGLead) return;
+  var l = FGLead.get();
+  if (l) FGLead.prefillPV(document, l);
+  var f = document.getElementById('sealForm');
+  if (f) f.addEventListener('submit', function () {
+    var pa = document.getElementById('fPartyA');
+    var nm = pa ? pa.value.trim() : '';
+    if (!nm) return;
+    var cur = FGLead.get();
+    if (!cur || cur.name !== nm) {
+      var rf = document.getElementById('fRef');
+      FGLead.set({ name: nm, reference: rf ? rf.value.trim() : '' });
+    }
+  });
 })();
 </script>
 </body>

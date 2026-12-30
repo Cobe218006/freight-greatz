@@ -2133,6 +2133,8 @@ try{var _ge=localStorage.getItem('fg_sync_email');var _gok=!!((_ge&&localStorage
 <script src="supabase/client/vault-supabase.js"></script>
 <script src="supabase/client/profile-directory.js"></script>
 <script src="modules/vault-client.js"></script>
+<script>window.FG_NO_BANNER=1;</script>
+<script src="modules/fg-lead.js"></script>
 <script>
 (function(){
 'use strict';
@@ -2578,7 +2580,12 @@ async function sealLeadProfile(l){if(window.FGV)FGV.ensureLead(l);var r=leadProf
 function leadByKey(k){k=String(k||'');var f=null;leadsList().forEach(function(l){if(!f&&l&&(String(l.dot||'')===k||String(l.name)===k))f=l});return f}
 function leadKey(l){return l?(String(l.dot||'')||String(l.name||'')):''}
 function workLeadObj(){if(!S.workLead)return null;return leadByKey(S.workLead)||(S.workLeadName?leadByName(S.workLeadName):null)}
-function setWorkLead(l){if(!l)return;S.workLead=leadKey(l);S.workLeadName=l.name;SVLEAD=l.name}
+function setWorkLead(l){if(!l)return;S.workLead=leadKey(l);S.workLeadName=l.name;SVLEAD=l.name;fgLeadPublish(l)}
+/* Shared current lead (modules/fg-lead.js): every workbench — Proof Vault,
+   OEIP, TEHRI, Quantum — reads this one record, so a lead opened anywhere
+   in the app is already loaded in all four. Publish only; the app itself
+   keeps working from S.workLead exactly as before. */
+function fgLeadPublish(l){try{if(!window.FGLead)return;if(!l){FGLead.clear();return}var s=leadShown(l);var p=profileOf(l);FGLead.set({key:leadKey(l),name:s.name,dba:s.dba||'',dot:s.dot||'',city:s.city||'',state:s.state||'',phone:s.phone||'',email:s.email||'',contact:s.contact||'',website:s.website||'',type:leadCat(s),power:s.pu||s.power||'',drivers:s.drivers||'',status:s.status||'',sample:!!s.sample,profileHash:p?p.hash:''})}catch(e){}}
 function leadAuditOf(l){var a=(S.leadAudit&&S.leadAudit[leadKey(l)])||null;if(!a)a={website:'',socials:'',reviews:'',notes:''};return a}
 function auditState(v){if(v===undefined||v===null||v==='')return 'NOT CHECKED';if(v==='none')return 'NOT FOUND';return 'FOUND'}
 function profileOf(l){return (S.profiles&&S.profiles[leadKey(l)])||null}
@@ -6722,7 +6729,7 @@ Object.assign(A,{
 });
 
 /* ---------- study views and shell ---------- */
-function openStudio(path,t,wb){$('studioT').textContent=t||'Tool';$('studioF').src=path;$('studio').hidden=false;var w=$('studioWB');if(w){w.classList.toggle('on',wb==='vault');w.querySelectorAll('button').forEach(function(b){if(b.dataset.id===path)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')})}}
+function openStudio(path,t,wb){var wl=workLeadObj();if(wl)fgLeadPublish(wl);$('studioT').textContent=t||'Tool';$('studioF').src=path;$('studio').hidden=false;var w=$('studioWB');if(w){w.classList.toggle('on',wb==='vault');w.querySelectorAll('button').forEach(function(b){if(b.dataset.id===path)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')})}}
 function mkHash(s){return sha(s)}
 var VIEWS={explore:['Home',vExplore],map:['Live map',vMap],loads:['Find loads',vLoads],board:['Shipper board',vBoard],myloads:['My loads',vMyLoads],profile:['Profile',vProfile],more:['More',vMore],
  network:['Carrier network',vNetwork],fleet:['Drivers and fleet',vFleet],dispatch:['Dispatch center',vDispatchAll],routes:['Route planning',vRoutePlanning],rates:['Rate calculator',vRates],analytics:['Analytics',vAnalytics],messages:['Messages',vMessages],docs:['Documents',vDocs],notes:['Notifications',vNotes],help:['Help center',vHelp],tools:['Tools',vTools],
@@ -6865,7 +6872,7 @@ Object.assign(A,{
  trackLead:function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}S.track={kind:'lead',key:leadKey(l)};save();startTrack();syncMarkers();setView('map');toast('Tracking '+l.name+'. Its pin is bright blue on the map.')},
  trackStop:function(d){S.track=null;save();stopTrack();syncMarkers();render();toast('Tracking stopped.')},
  noteRead:function(d){var n=S.notes.filter(function(x){return x.id===d.id})[0];if(n){n.read=true;save();chips();render()}},
- workClear:function(){S.workLead='';save();render();toast('Working lead cleared.')},
+ workClear:function(){S.workLead='';S.workLeadName='';fgLeadPublish(null);save();render();toast('Working lead cleared.')},
  pbFmcsa:async function(d){var l=leadByKey(d.id);if(!l||!l.dot){toast('No DOT on this lead.');return}toast('Checking FMCSA for DOT '+l.dot+'…');try{var r=await fetch('/api/fmcsa?type=dot&q='+encodeURIComponent(l.dot));var j=await r.json();var f=find(j,'content');if(!f){toast('FMCSA returned no record for DOT '+l.dot+'.');return}var o=f.carrier||f;PB.fm={name:String(find(o,'legalName')||find(o,'name')||''),dba:String(find(o,'dbaName')||''),dot:String(find(o,'dotNumber')||l.dot),mc:String(find(o,'docketNumber')||''),phone:String(find(o,'telephone')||find(o,'phone')||''),city:String(find(o,'phyCity')||''),st:String(find(o,'phyState')||''),drivers:String(find(o,'nbrPowerUnits')===null?'':find(o,'driverTotal')||''),pu:String(find(o,'nbrPowerUnits')||''),rating:String(find(o,'safetyRating')||''),oos:String(find(o,'oosDate')||'')};if(!PB.fm.name){toast('FMCSA returned a record with no company name.');PB.fm=null;return}render();toast('FMCSA record pulled for '+PB.fm.name+'. Fields marked FMCSA — verified below.')}catch(e){toast('FMCSA lookup failed — the profile keeps Leads Bank data only.')}},
  pbRebuild:function(d){PB.rebuild=true;render()},
  pbSeal:async function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}var fm=(PB.key===leadKey(l))?PB.fm:null;var rows=assembleProfile(l,fm);var obj=profileObj(rows,l.name,creatorLabel());var hash=await sha(canon(obj));var prevRec=profileOf(l);var recId='';try{var rec=await addRec('Lead profile',l.dot?('DOT '+l.dot):l.name,'Profile builder: cryptographic profile for '+l.name+' sealed in the app. Hash '+hash+'. Status PROSPECT · NOT ANCHORED.');recId=rec.id}catch(e){}var prof={fields:rows,obj:obj,hash:hash,sealedAt:now(),recordId:recId,createdBy:creatorLabel(),fmcsa:!!fm};S.profiles[leadKey(l)]=prof;try{await pipeSealNow(l,'profile sealed')}catch(e){}PB={key:'',fm:null,rebuild:false};setWorkLead(l);save();bankPush({action:'update',dot:l.dot||'',key:l.bankKey||'',patch:{profileHash:hash,profileSealedAt:prof.sealedAt}});render();toast('Profile sealed for '+l.name+'. SHA-256 '+hash.slice(0,16)+'… · PROSPECT · NOT ANCHORED.')},
@@ -6873,7 +6880,7 @@ Object.assign(A,{
  pipeVerify:async function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}var r=await pipeVerifyChain(l);toast(r.ok?('Pipeline proof chain VERIFIED — '+r.n+' entries tied to the profile record.'):('Pipeline proof chain BROKEN at entry '+(r.at+1)+'.'))},
  leadOeip:async function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}setWorkLead(l);save();var p=profileOf(l);var facts=[];facts.push('Company: '+l.name);if(l.dba)facts.push('DBA: '+l.dba);if(l.dot)facts.push('US DOT: '+l.dot+' (FMCSA census via Leads Bank)');if(leadLoc(l))facts.push('Location: '+leadLoc(l)+' (Leads Bank)');if(l.phone)facts.push('Phone on record: '+l.phone+' (Leads Bank)');if(l.email)facts.push('Email on record: '+l.email+' (Leads Bank)');if(l.pu)facts.push('Power units: '+l.pu+' (FMCSA census)');if(l.drivers)facts.push('Drivers: '+l.drivers+' (FMCSA census)');if(p)facts.push('Cryptographic profile SHA-256: '+p.hash+' — PROSPECT · NOT ANCHORED');var claim={claim:'Business profile claim — '+l.name,statement:'Verified facts on record for '+l.name+': '+facts.join('; ')+'. Sources are labeled per fact. Anything not listed here is NOT VERIFIED and is not claimed.',source:'Leads Bank record'+(l.dot?' + FMCSA census (DOT '+l.dot+')':'')+(p?' + sealed profile '+p.hash.slice(0,16)+'…':''),at:now(),verdict:'UNRESOLVED',company:l.name};var id='OC-'+String(S.claims.length+1).padStart(4,'0');claim.hash=await sha(canon(claim));claim.id=id;S.claims.push(claim);S.claimlog.push({id:'CL-'+String(S.claimlog.length+1).padStart(4,'0'),at:now(),note:'Claim '+id+' sealed from lead '+l.name,prev:S.claimlog.length?S.claimlog[S.claimlog.length-1].h:'',h:claim.hash});save();setView('sith');setTimeout(function(){var el=document.getElementById('ws-claims');if(el)el.scrollIntoView({behavior:'smooth'})},60);toast('OEIP claim pre-filled from '+l.name+' — verdict UNRESOLVED.')},
  leadVault:function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}setWorkLead(l);save();A.svOpen({id:l.name})},
- leadTehri:function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}setWorkLead(l);save();setView('vault');setTimeout(function(){A.studio({id:'modules/tehri.html',t:'TEHRI Workbench',wb:'vault'})},60);toast('TEHRI opens inside Proof Vault (Claims group) as its own original file — it cannot take typed input, so the Working lead banner at the top of Proof Vault carries '+l.name+' with you.')},
+ leadTehri:function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}setWorkLead(l);save();setView('vault');setTimeout(function(){A.studio({id:'modules/tehri.html',t:'TEHRI Workbench',wb:'vault'})},60);toast('TEHRI opens inside Proof Vault with '+l.name+' loaded as the current lead — the same lead follows you across Proof Vault, OEIP, TEHRI and the Quantum Workbench.')},
  leadIsr:function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}setWorkLead(l);save();setView('sith');setTimeout(function(){A.studio({id:'cloud9-isr.html',t:'Cloud 9 · AI ISR'})},60);toast('The AI ISR section of the one Cloud Nine opens with '+l.name+' set as the working lead.')},
  hpSave:function(d){var l=leadByKey(d.id);if(!l)return;function gv(id){var el=document.getElementById(id);if(!el)return '';var v=el.value;if(v==='found'){var n=(document.getElementById('auNotes')||{}).value||'';return n?'found — see notes':''}return v}S.leadAudit[leadKey(l)]={website:gv('auWeb'),socials:gv('auSoc'),reviews:gv('auRev'),notes:(document.getElementById('auNotes')||{}).value||''};save();render();toast('Findings saved on '+l.name+'.')},
  hpOffer:function(d){var l=leadByKey(d.id);if(!l)return;S.leadOffer[leadKey(l)]=d.v;save();render();toast('Offer picked. Next: the Freight Greatz Quote form — the one funnel.')},
@@ -7004,6 +7011,9 @@ $('baseSel')&&$('baseSel').addEventListener('change',function(){setTiles(this.va
 $('zloc').addEventListener('click',function(){if(!navigator.geolocation){toast('Location is not available here.');return}navigator.geolocation.getCurrentPosition(function(p){var ll=[p.coords.latitude,p.coords.longitude];offsetFly(ll,11);L.circleMarker(ll,{radius:8,color:'#fff',weight:2,fillColor:'#3DB8F5',fillOpacity:1}).addTo(gSel).bindTooltip('You are here (this device only)')},function(){toast('Location was blocked or unavailable.')},{timeout:8000})});
 map.on('moveend',updateViewLinks);
 $('studioX').addEventListener('click',function(){$('studio').hidden=true;$('studioF').src='about:blank'});
+/* A workbench's lead banner asks to change the lead: close the workbench
+   and land on Leads, where picking a lead re-publishes it to all four. */
+window.addEventListener('message',function(e){if(e&&e.data&&e.data.fg==='change-lead'){$('studio').hidden=true;$('studioF').src='about:blank';setView('leads');}});
 $('bell').addEventListener('click',function(){nav('notes')});
 $('zhome').addEventListener('click',function(){map.flyTo([36.0,-115.6],7)});
 /* ===== V1.1 safeguards: eligibility, automations and connectors status ===== */
