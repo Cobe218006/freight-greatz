@@ -2163,6 +2163,8 @@ try{var _ge=localStorage.getItem('fg_sync_email');var _gok=!!((_ge&&localStorage
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="supabase/client/supabase-client.js"></script>
 <script src="supabase/client/vault-supabase.js"></script>
+<script src="supabase/client/leads-supabase.js"></script>
+<script src="supabase/client/sync-supabase.js"></script>
 <script src="supabase/client/profile-directory.js"></script>
 <script src="modules/vault-client.js"></script>
 <script>window.FG_NO_BANNER=1;</script>
@@ -2564,9 +2566,40 @@ var LQ='',LTYPE='mine',LEDITKEY='';
    state is saved first and stays the source the screens render from; a failed bank
    write never blocks the driver. Replaces the old pattern of passing this body to
    syncPush(), which silently discarded it. */
-async function bankPush(body){var code='';try{code=bankCode()}catch(e){}if(!code||!body)return;try{await fetch('/api/leads-bank',{method:'POST',headers:{'x-bank-code':code,'content-type':'application/json'},body:JSON.stringify(body)})}catch(e){}}
+async function bankPush(body){
+ if(!body||body.action!=='update')return;
+ /* Supabase stack: the write-back lands in public.leads under the signed-in
+    account (FG_LEADS.push). Only fields the leads schema holds are written —
+    stage today; a profile seal lives in the Vault, and the free note stays
+    in the on-device overlay (S.leadInfo), exactly as the schema intends. */
+ if(fgSbOn()&&window.FG_LEADS){
+  try{
+   var l=null;leadsList().forEach(function(x){if(!l&&x){if(body.key&&(x.bankKey===body.key||x.key===body.key))l=x;else if(body.dot&&String(x.dot||'')===String(body.dot))l=x}});
+   if(!l)return;
+   var m={};for(var k in l)m[k]=l[k];
+   var p=body.patch||{};
+   if(p.stage){m.stage=p.stage;m.status=p.stage}
+   await FG_LEADS.push(m);
+  }catch(e){}
+  return;
+ }
+ var code='';try{code=bankCode()}catch(e){}if(!code)return;try{await fetch('/api/leads-bank',{method:'POST',headers:{'x-bank-code':code,'content-type':'application/json'},body:JSON.stringify(body)})}catch(e){}}
 function bankCode(){try{var v=localStorage.getItem('fg_bank_code');if(!v){v=sessionStorage.getItem('fg-bank')||'';if(v){try{localStorage.setItem('fg_bank_code',v)}catch(e){}}}return v||''}catch(e){return ''}}
 async function connectLeads(code){
+ /* Supabase stack: the Leads Bank is the public.leads table and it opens
+    with the signed-in account — there is no access code on this path and
+    none is checked. RLS keeps the bank scoped to the account. The legacy
+    /api/leads-bank path below only runs on the old serverless hosting. */
+ if(fgSbOn()&&window.FG_LEADS){
+  L2.busy=true;L2.msg='';render();
+  try{
+   var res=await FG_LEADS.load();
+   if(res.ok){L2.live=true;L2.leads=res.leads;L2.runs=[];L2.msg='Connected. Showing '+res.leads.length+' leads from your Leads Bank (your Supabase account).'}
+   else{L2.live=false;L2.msg=res.message||'Could not read the Leads Bank.'}
+  }catch(e){L2.live=false;L2.msg='Could not reach the Leads Bank on Supabase. Check the connection and try again.'}
+  L2.busy=false;syncMarkers();render();demoPill();
+  return;
+ }
  L2.busy=true;L2.msg='';render();
  try{
   var r=await fetch('/api/leads-bank',{headers:{'x-bank-code':code}});var j=null;try{j=await r.json()}catch(e){}
@@ -2579,6 +2612,17 @@ async function connectLeads(code){
  L2.busy=false;syncMarkers();render();demoPill()
 }
 async function fileToday(){
+ /* Supabase stack: there is no server filing cron on this hosting, and this
+    button does not pretend to be one. New leads are filed by the Lead Engine
+    into the CRM and land in this bank through the Supabase leads backfill
+    (supabase/backfill-leads-supabase.js). What this button CAN do here is
+    re-read the bank — so that is what it does, labeled as a refresh. */
+ if(fgSbOn()&&window.FG_LEADS){
+  await connectLeads();
+  if(L2.live)L2.msg='Refreshed from your Leads Bank — '+L2.leads.length+' leads on file. New-lead filing runs from the Lead Engine into the CRM and lands here through the Supabase backfill; there is no server filing button on this hosting.';
+  render();
+  return;
+ }
  var code=bankCode();if(!code){toast('Enter the access code first.');return}
  L2.busy=true;render();
  try{var r=await fetch('/api/cron-leads',{method:'POST',headers:{'x-bank-code':code}});var j=null;try{j=await r.json()}catch(e){}
@@ -2592,7 +2636,7 @@ function leadCat(l){return l.type||l.cat||l.category||''}
 function leadLoc(l){return [l.city,l.state].filter(Boolean).join(', ')}
 function leadByName(n){n=String(n||'').trim().toLowerCase();if(!n)return null;var f=null;leadsList().forEach(function(l){if(!f&&l&&l.name&&String(l.name).trim().toLowerCase()===n)f=l});return f}
 function leadDatalist(){
- if(bankCode()&&!L2.live&&!L2.busy&&!leadDatalist._t&&(!S.auto||S.auto.bankAuto!==false)){leadDatalist._t=1;setTimeout(function(){connectLeads(bankCode())},0)}
+ if(!L2.live&&!L2.busy&&!leadDatalist._t&&(!S.auto||S.auto.bankAuto!==false)&&(fgSbOn()?SYNC.signedIn:bankCode())){leadDatalist._t=1;setTimeout(function(){connectLeads(bankCode())},0)}
  var seen={},opts=[];
  leadsList().forEach(function(l){if(!l||!l.name)return;var k=String(l.name).toLowerCase();if(seen[k])return;seen[k]=1;var meta=[leadLoc(l),leadCat(l),l.dot?('DOT '+l.dot):''].filter(Boolean).join(' · ');opts.push('<option value="'+esc(l.name)+'">'+esc(meta)+'</option>')});
  return '<datalist id="fg-leads">'+opts.join('')+'</datalist>'
@@ -3034,10 +3078,17 @@ function leadsPanel(){
  var all=leadsList(),code=bankCode();
  var samplesOff=!L2.live&&S.auto&&S.auto.sampleLeads===false;
  var h='';
- h+='<div class="note '+(L2.live?'info':'')+'">'+(L2.live?'Live Leads Bank.':(samplesOff?'Sample leads are OFF and the Leads Bank is not connected, so no leads are showing. Turn sample leads on in Setup, or connect the bank below.':'Showing sample leads. Enter the access code to load the real Leads Bank.'))+'</div>';
- h+='<form id="lf" class="row" style="gap:8px;align-items:flex-end"><label class="fld grow" style="margin:0"><span>Leads Bank access code</span><input id="lc" type="password" autocomplete="off" value="'+esc(code)+'"></label><button class="btn p" type="submit" '+(L2.busy?'disabled':'')+'>Connect</button></form>';
+ if(fgSbOn()){
+  /* The bank opens with the signed-in account on this stack — no code field,
+     because no code is checked. Saying so on the panel is the honest UI. */
+  h+='<div class="note '+(L2.live?'info':'')+'">'+(L2.live?'Live Leads Bank — your account\u2019s leads, read from Supabase.':(samplesOff?'Sample leads are OFF and the Leads Bank is not loaded, so no leads are showing. Turn sample leads on in Setup, or load the bank below.':(SYNC.signedIn?'Showing sample leads. Load your real Leads Bank — it opens with your signed-in account, no access code.':'Showing sample leads. Sign in at the front gate and your real Leads Bank loads — it opens with your account, no access code.')))+'</div>';
+  h+='<div class="acts"><button class="btn p" data-act="bankLoad" '+(L2.busy?'disabled':'')+'>'+(L2.live?'Reload the bank':'Load my Leads Bank')+'</button></div>';
+ }else{
+  h+='<div class="note '+(L2.live?'info':'')+'">'+(L2.live?'Live Leads Bank.':(samplesOff?'Sample leads are OFF and the Leads Bank is not connected, so no leads are showing. Turn sample leads on in Setup, or connect the bank below.':'Showing sample leads. Enter the access code to load the real Leads Bank.'))+'</div>';
+  h+='<form id="lf" class="row" style="gap:8px;align-items:flex-end"><label class="fld grow" style="margin:0"><span>Leads Bank access code</span><input id="lc" type="password" autocomplete="off" value="'+esc(code)+'"></label><button class="btn p" type="submit" '+(L2.busy?'disabled':'')+'>Connect</button></form>';
+ }
  if(L2.msg)h+='<div class="note '+(L2.live?'info':'bad')+'" style="margin-top:10px">'+esc(L2.msg)+'</div>';
- if(L2.live)h+='<div class="acts"><button class="btn" data-act="file" '+(L2.busy?'disabled':'')+'>File today\'s leads now</button></div>';
+ if(L2.live)h+='<div class="acts"><button class="btn" data-act="file" '+(L2.busy?'disabled':'')+'>'+(fgSbOn()?'Refresh the bank':'File today\u2019s leads now')+'</button></div>';
  var list=all.filter(function(l){var s=leadShown(l);if(LTYPE==='mine'){if(!isMineLead(l))return false}else if(leadBucket(s)!==LTYPE)return false;if(LQ){var q=LQ.toLowerCase();var hay=(s.name+' '+leadLoc(s)+' '+(s.type||'')+' '+(s.phone||'')).toLowerCase();if(hay.indexOf(q)<0)return false}return true});
  h+='<div class="row" style="gap:8px;align-items:flex-end;margin-top:10px"><label class="fld grow" style="margin:0"><span>Search leads (name, city, phone, type)</span><input id="leadq" type="search" autocomplete="off" value="'+esc(LQ)+'" placeholder="Try Viragrow"></label><label class="fld" style="margin:0"><span>Type</span><select id="leadtype">'+Object.keys(LEAD_BUCKETS).map(function(b){return '<option value="'+b+'"'+(LTYPE===b?' selected':'')+'>'+LEAD_BUCKETS[b]+'</option>'}).join('')+'</select></label></div>';
  var cardOf=function(l){var s=leadShown(l),k=leadKey(l),st=leadStageOf(l),pod=(S.leadPod||{})[k];return '<div class="card"><div class="row sb"><b>'+gNameHtml(l)+'</b><span><span class="pill '+(l.status==='new'?'acc':'')+'">'+esc(l.status||'new')+'</span> <button class="btn sm" data-act="goto" data-kind="l" data-id="'+esc(l.dot||l.name)+'">On map</button></span></div><div class="t2">'+esc(leadLoc(s))+(l.dot?' · DOT '+esc(l.dot):'')+'</div><div class="t2"><b>Source:</b> '+(s.source?esc(s.source):(l.dot?'FMCSA carrier census':'not recorded'))+'</div>'+(s.type?'<div class="t2">'+esc(s.type)+'</div>':'')+'<div class="t2">'+leadMeta(s)+'</div>'+'<div class="t2"><b>Why this is a lead:</b> '+(s.reason?esc(s.reason):'Reason: not recorded')+'</div>'+gateHtml(l,false)+(l.power||l.drivers?'<div class="t2">'+esc(l.power||'0')+' power units · '+esc(l.drivers||'0')+' drivers</div>':'')+'<div class="t2">Stage: '+esc(st.toUpperCase())+(st==='client'?' · in My loads':'')+(pod?' · POD on file ('+esc(pod.rec)+')':'')+'</div>'+callRow(l)+hsRow(l)+qualChipHtml(l)+leadProfileLine(l)+ddHeadlineHtml(l)+'<div class="acts"><button class="btn p sm" data-act="openLead" data-id="'+esc(k)+'">Open lead</button><button class="btn ai sm" data-act="deepDive" data-id="'+esc(k)+'">Deep dive</button>'+(st!=='client'?'<button class="btn sm" data-act="leadTake" data-id="'+esc(k)+'">Take lead</button>':'')+'<button class="btn sm" data-act="leadPod" data-id="'+esc(k)+'">Capture POD</button><button class="btn sm" data-act="leadEdit" data-id="'+esc(k)+'">Edit lead info</button></div></div>'};
@@ -3101,6 +3152,7 @@ var A={
  vshow:function(){var r=V.res;if(!r)return;var ll=locate(r.city,r.st,r.dot);if(!ll){toast('No map location for that carrier.');return}gSel.clearLayers();L.marker(ll,{icon:pin('','shield','#1a73e8')}).bindPopup('<div class="pp"><b>'+gNameStr(r.name||'Carrier',r.city)+'</b><div class="t2">'+esc([r.city,r.st].join(', '))+'</div><div class="t2">Placed by city or state, not by street.</div></div>',popOpts()).addTo(gSel).openPopup();offsetFly(ll,9)},
  vseal:async function(){var r=V.res;if(!r)return;try{var rec=await addRec('Carrier check','DOT '+r.dot,(r.name||'Carrier')+', allowed to operate: '+(r.allow||'not reported')+', fetched '+(r.at||'unknown'));toast('Sealed as '+rec.id+'.');render()}catch(e){toast(e.message)}},
  file:function(){fileToday()},
+ bankLoad:function(){connectLeads()},
  pod:function(d){openPod(d.id)},
  skip:function(d){var o=ord(d.id);o.p=1;o.status='arrived';drv(o.driver).st='arrived';save();syncMarkers();render()},
  invoice:function(d){var o=ord(d.id),n=S.invoices.length+1,bt=document.querySelector('.inv-co[data-order="'+d.id+'"]'),client=(bt&&bt.value.trim())||o.client;S.invoices.push({id:'INV-'+String(n).padStart(4,'0'),order:o.id,client:client,amount:o.rate,at:new Date().toISOString(),sealed:null});save();render();toast('Invoice created.')},
@@ -3378,7 +3430,7 @@ function dashHtml(){
  var liveN=Object.keys(S.livePos||{}).filter(function(k){var p=S.livePos[k];return p&&!p.stopped}).length;
  var ai=FGAI.configured();
  var rows=[
-  ['Leads Bank',L2.live?['g','Connected — '+((L2.leads||[]).length)+' leads loaded from the live bank']:bankCode()?['a','Access code saved on this device — open Daily leads to load the bank']:['x','No access code on this device yet (Profile)']],
+  ['Leads Bank',L2.live?['g','Connected — '+((L2.leads||[]).length)+' leads loaded from the live bank']:(fgSbOn()?(SYNC.signedIn?['a','Signed in — open Daily leads to load the bank from your account']:['x','Not signed in — on this stack the bank opens with your account, no access code']):(bankCode()?['a','Access code saved on this device — open Daily leads to load the bank']:['x','No access code on this device yet (Profile)']))],
   ['AI lanes',ai.length?['g',ai.map(function(p){return PNAME[p]}).join(' · ')+' — key'+(ai.length>1?'s':'')+' saved on this device']:['x','No AI key on this device — Deep Dive and Qualify say so plainly until one is added']],
   ['FMCSA lookup',(V.res||V.list)?['g','Working — it answered a carrier check this session']:['a','Server key — proven on the first lookup (Carrier Verify, or a Deep Dive)']],
   ['HubSpot',HS.state==='connected'?['g','Connected — HubSpot itself answered']:HS.state==='loading'?['a','Checking with HubSpot…']:['a','Not connected — the server token step is still pending; nothing to type here']],
@@ -3687,7 +3739,7 @@ function isrPanel(){
  return '<div class="card" style="margin-top:10px"><b>Proof of Research · AI ISR — the intelligence &amp; research workbench</b><div class="t2">Your own uploaded file (Nov 30), kept byte for byte — SHA-256 621d571750cc8e6e…. The research side of Cloud9 — the same brain, not a second app beside it.</div><div class="acts"><button class="btn p sm" data-act="studio" data-id="cloud9-isr.html" data-t="Cloud 9 · AI ISR">Open Cloud 9 · AI ISR</button></div></div>'+wlNote('The AI ISR section')+isrAssistantHtml()
 }
 function isrAssistantHtml(){
- return '<div class="h2">AI ISR — the assistant</div><div class="card"><div class="t2">The AI assistant lives in exactly one place: here, inside Cloud9\'s AI ISR workbench. Greatz AI is a different center — the learning and workflow center — and it is the only Greatz AI there is; its question chips open this same assistant, here in Cloud9. The free lanes in order (Gemini, then Groq, then OpenRouter). Claude is in the picker too — an option with its own Anthropic key, answering only when you pick it. Keys once per device in Profile → AI setup, and every reply credited to the brain and model that answered.</div></div>'+vAI()
+ return '<div class="h2">AI ISR — the assistant</div><div class="card"><div class="t2">The AI assistant lives in exactly one place: here, inside Cloud9\'s AI ISR workbench. Greatz AI is a different center — the learning and workflow center — and it is the only Greatz AI there is; its question chips open this same assistant, here in Cloud9. The free lanes in order (Gemini, then Groq, then OpenRouter). Roleplay (the Cloud 9 coach) runs your order — DeepSeek, then Grok, then Gemini — direct from this device on your own keys. Claude is in the picker too — an option with its own Anthropic key, answering only when you pick it. Keys once per device in Profile → AI setup, and every reply credited to the brain and model that answered.</div></div>'+vAI()
 }
 function pvFrameHtml(){
  return '<div class="card"><div class="ct">One vault, powered by its features</div>'
@@ -4370,7 +4422,7 @@ function vProfile(){
 function connRows(){
  var P=AI.provs;
  function row(n,s,c){return '<div class="axis"><span>'+n+'</span><span class="pill '+c+'">'+s+'</span></div>'}
- return '<div class="card">'+row('FMCSA carrier lookup',V.res?'Responded':'Not tested here','')+row('Leads Bank',L2.live?'Connected':'Not connected',L2.live?'good':'')+row('ChatGPT',P?(P.openai.configured?'Key set on server':'No key on server'):'Not tested',P&&P.openai.configured?'good':'')+row('Grok',P?(P.xai.configured?'Key set on server':'No key on server'):'Not tested',P&&P.xai.configured?'good':'')+row('Gemini',devKey('gemini')?'Key on this device':'No key','')+row('Groq',devKey('groq')?'Key on this device':'No key','')+row('OpenRouter',devKey('openrouter')?'Key on this device':'No key','')+row('Server voice (OpenAI)',P?(P.voice?'Available':'No key on server'):'Not tested',P&&P.voice?'good':'')+row('Browser voice',(window.speechSynthesis?'Speech out ':'')+(SRc?'· Speech in':'· No speech in'),'')+row('Map traffic',S.mapbox?'Token saved':'No token','')+row('GPS position (this device)','Live — browser location, see Tracking','good')+row('Telematics (vehicle data)','Not connected — needs an OBD provider (see Driver management)','')+row('Email and SMS','Hand-off — opens your own mail / messages app','')+row('Discord',S.discordInvite?'Invite link saved':'No invite link yet — add it under Call links','')+'</div><div class="acts"><button class="btn sm" data-act="testConn">Test AI connection</button></div>'
+ return '<div class="card">'+row('FMCSA carrier lookup',V.res?'Responded':'Not tested here','')+row('Leads Bank',L2.live?'Connected':'Not connected',L2.live?'good':'')+row('ChatGPT',(typeof fgSbOn==='function'&&fgSbOn())?'Not on this hosting — no server AI gate':(P?(P.openai.configured?'Key set on server':'No key on server'):'Not tested'),'')+row('Grok',devKey('xai')?'Key on this device':((typeof fgSbOn==='function'&&fgSbOn())?'No key on this device':(P?(P.xai.configured?'Key set on server':'No key on server'):'Not tested')),'')+row('DeepSeek',devKey('deepseek')?'Key on this device':'No key','')+row('Gemini',devKey('gemini')?'Key on this device':'No key','')+row('Groq',devKey('groq')?'Key on this device':'No key','')+row('OpenRouter',devKey('openrouter')?'Key on this device':'No key','')+row('Server voice (OpenAI)',P?(P.voice?'Available':'No key on server'):'Not tested',P&&P.voice?'good':'')+row('Browser voice',(window.speechSynthesis?'Speech out ':'')+(SRc?'· Speech in':'· No speech in'),'')+row('Map traffic',S.mapbox?'Token saved':'No token','')+row('GPS position (this device)','Live — browser location, see Tracking','good')+row('Telematics (vehicle data)','Not connected — needs an OBD provider (see Driver management)','')+row('Email and SMS','Hand-off — opens your own mail / messages app','')+row('Discord',S.discordInvite?'Invite link saved':'No invite link yet — add it under Call links','')+'</div><div class="acts"><button class="btn sm" data-act="testConn">Test AI connection</button></div>'
 }
 var HELP={t0:0};
 function vHelp(){
@@ -4495,11 +4547,12 @@ function bankCodeFn(){return bankCode()}
 async function apiAI(path,opts){opts=opts||{};var h={'x-bank-code':bankCode()};if(opts.body)h['content-type']='application/json';var r=await fetch(path,{method:opts.method||'GET',headers:h,body:opts.body?JSON.stringify(opts.body):undefined});var j=null;try{j=await r.json()}catch(e){}return {r:r,j:j}}
 function aiErrText(res){var r=res&&res.r,j=res&&res.j;if(!r||!r.status)return 'Could not reach the AI service. Host this app with the site /api folder.';if(r.status===404&&!j)return 'AI service not found. Host this app with the site /api folder.';if(r.status===401)return 'Wrong or missing access code. Enter it in Profile.';if(r.status===429)return 'Too many AI calls too fast — wait a minute and try again.';return (j&&j.message)||('AI request failed (HTTP '+r.status+').')}
 async function loadProviders(){
+ if(typeof fgSbOn==='function'&&fgSbOn()){AI.provs={openai:{configured:false},xai:{configured:false},voice:false};AI.err='';await loadModels();renderIf('ai');renderIf('profile');return}
  try{var res=await apiAI('/api/ai');if(res.r.ok&&res.j){AI.provs={};res.j.providers.forEach(function(p){AI.provs[p.id]=p});AI.provs.voice=res.j.voice.configured;AI.err=''}else{AI.provs=null;AI.err=aiErrText(res)}}catch(e){AI.provs=null;AI.err='Could not reach the AI service. Host this app with the site /api folder.'}
  await loadModels();renderIf('ai');renderIf('profile')
 }
 async function loadModels(){
- var p=S.ai.provider;if(DEVP[p]){var dm=await devModels(p);AI.models[p]=dm;if(p==='anthropic'&&!dm.length)AI.models[p]=['claude-sonnet-4-5','claude-haiku-4-5','claude-opus-4-5'];if(dm.length&&dm.indexOf(S.ai.model)<0){S.ai.model=(p==='gemini'?dm.filter(function(m){return /flash/.test(m)&&!/lite|8b|think|exp|preview|image|tts|live/.test(m)})[0]:p==='groq'?dm.filter(function(m){return /llama-3\.3-70b/.test(m)})[0]:p==='anthropic'?dm.filter(function(m){return /sonnet/.test(m)})[0]:null)||dm[0];save()}return}if(!AI.provs||!AI.provs[p]||!AI.provs[p].configured)return;
+ var p=S.ai.provider;if(DEVP[p]){var dm=await devModels(p);AI.models[p]=dm;if(p==='anthropic'&&!dm.length)AI.models[p]=['claude-sonnet-4-5','claude-haiku-4-5','claude-opus-4-5'];if(dm.length&&dm.indexOf(S.ai.model)<0){S.ai.model=(p==='gemini'?dm.filter(function(m){return /flash/.test(m)&&!/lite|8b|think|exp|preview|image|tts|live/.test(m)})[0]:p==='groq'?dm.filter(function(m){return /llama-3\.3-70b/.test(m)})[0]:p==='anthropic'?dm.filter(function(m){return /sonnet/.test(m)})[0]:p==='deepseek'?dm.filter(function(m){return /deepseek-chat/.test(m)})[0]:p==='xai'?dm.filter(function(m){return /^grok-[34]/.test(m)}).sort().pop():null)||dm[0];save()}return}if(!AI.provs||!AI.provs[p]||!AI.provs[p].configured)return;
  try{var res=await apiAI('/api/ai?models='+p);if(res.r.ok&&res.j&&res.j.models){AI.models[p]=res.j.models;if(!S.ai.model||res.j.models.indexOf(S.ai.model)<0){var pref=p==='openai'?/^gpt-(5|4\.1|4o)(?!.*(audio|realtime|transcribe|tts|image|search|mini-tts))/:/^grok-[34]/;var pick=res.j.models.filter(function(m){return pref.test(m)}).sort().pop()||res.j.models[0];if(AI.provs[p].defaultModel)pick=AI.provs[p].defaultModel;S.ai.model=pick;save()}}}catch(e){}
 }
 function renderIf(v){if(CUR===v||(v==='ai'&&CUR==='sith'))render()}
@@ -4514,7 +4567,7 @@ async function speak(t){
 }
 function buildReq(){
  var msgs=S.chat.filter(function(m){return m.role==='user'||m.role==='assistant'}).slice(-20);
- return {provider:S.ai.provider,model:S.ai.model,system:systemPrompt(),temperature:.4,messages:msgs.map(function(m){if(m.role==='user'&&m.img&&!m.imgSent)return {role:'user',content:[{type:'text',text:m.content},{type:'image_url',image_url:{url:m.img}}]};return {role:m.role,content:m.content+(m.img&&m.imgSent?' [photo sent earlier]':'')}})};
+ return {provider:S.ai.provider,model:S.ai.model,persona:S.ai.persona,system:systemPrompt(),temperature:.4,messages:msgs.map(function(m){if(m.role==='user'&&m.img&&!m.imgSent)return {role:'user',content:[{type:'text',text:m.content},{type:'image_url',image_url:{url:m.img}}]};return {role:m.role,content:m.content+(m.img&&m.imgSent?' [photo sent earlier]':'')}})};
 }
 async function sendMsg(text){
  text=(text||'').trim();if(!text&&!AI.img)return '';
@@ -4632,8 +4685,8 @@ function aiSetup(inProfile){
  var srow=function(r){return '<div class="axis"><span style="display:flex;gap:8px;align-items:center"><span style="width:11px;height:11px;border-radius:50%;background:'+dot[r.s]+';flex:none" aria-hidden="true"></span>'+esc(r.n)+'</span><span class="t2" style="text-align:right;max-width:62%">'+esc(r.t)+'</span></div>'};
  var h='<p class="sub">One place to see what works and turn things on. A green dot means a real check passed — never a guess.</p>';
  h+='<div class="h2">Is everything green?</div><div class="card">'+setupRows().map(srow).join('')+'<div class="acts" style="margin-top:8px"><button class="btn p sm" data-act="testAll">Test everything</button></div><div class="t2">Test everything runs the real checks: it loads the Leads Bank with your saved code, runs a real FMCSA lookup, asks HubSpot, and asks each keyed AI brain for its model list. It also reads the microphone permission state (without ever turning the mic on), checks speech recognition, counts browser voices, probes on-device storage, and opens the four embedded originals to prove they answer. Green only appears when a check actually passes.</div></div>';
- h+='<div class="h2">Usage — counted on this device</div><div class="card">'+FREE_ORDER.map(function(p){var rl=restLeft(p);return '<div class="axis"><span>'+PNAME[p]+'</span><span class="t2">today '+(S.usage.d[p]||0)+' · this month '+(S.usage.m[p]||0)+(rl?' · RESTING ~'+rl+' min (free limit)':'')+'</span></div>'}).join('')+'<div class="t2" style="margin-top:6px">Counted on this device — the app can\u2019t see the providers\u2019 billing dashboards. Model-list tests are not counted as chats ('+S.usage.tests+' test'+(S.usage.tests===1?'':'s')+' run from the Test buttons). Credit guard: if a brain hits its free limit (429), the app says so in plain words, switches to the next keyed free brain, and does not call the limited one again for at least 15 minutes. AI calls happen only when you send or tap — never in the background, and the daily lead jobs make no AI calls. Paid brains (ChatGPT, Grok) are never used automatically or as a fallback — only when you pick one yourself. Server-side guard already in place: the site\u2019s own AI gate allows 40 AI requests per minute per access code.</div></div>';
- h+='<div class="h2">AI brains &amp; keys</div><div class="card"><div class="t2">Free first, in this order: Gemini, then Groq, then OpenRouter (free models). If the one you picked has no key or hits its free limit, the chat moves to the next keyed free brain before giving up. Claude (Anthropic) is an extra brain in the picker: it runs only when you pick it, on your own Anthropic key below \u2014 Anthropic bills that key per use, and it is never swapped in automatically. Server keys (OPENAI_API_KEY, XAI_API_KEY, LEADS_BANK_CODE, FMCSA_WEBKEY) live only in the host settings page — this app never stores them.</div>'+Object.keys(DEVP).map(function(p){return '<label class="fld"><span>'+PNAME[p]+' key</span><input id="key-'+p+'" type="password" autocomplete="off" value="'+esc(devKey(p))+'"></label><div class="acts"><button class="btn sm" data-act="keyTest" data-id="'+p+'">Test '+PNAME[p]+'</button></div>'}).join('')+'<div class="t2">Typed by you. Stored in this browser and — when you are signed in — encrypted in your account vault, so it follows you to your other device. Sent only to that provider. Never put a key in chat.</div></div>';
+ h+='<div class="h2">Usage — counted on this device</div><div class="card">'+FREE_ORDER.concat(['deepseek','xai']).map(function(p){var rl=restLeft(p);return '<div class="axis"><span>'+PNAME[p]+'</span><span class="t2">today '+(S.usage.d[p]||0)+' · this month '+(S.usage.m[p]||0)+(rl?' · RESTING ~'+rl+' min (free limit)':'')+'</span></div>'}).join('')+'<div class="t2" style="margin-top:6px">Counted on this device — the app can\u2019t see the providers\u2019 billing dashboards. Model-list tests are not counted as chats ('+S.usage.tests+' test'+(S.usage.tests===1?'':'s')+' run from the Test buttons). Credit guard: if a brain hits its free limit (429), the app says so in plain words, switches to the next keyed free brain, and does not call the limited one again for at least 15 minutes. AI calls happen only when you send or tap — never in the background, and the daily lead jobs make no AI calls. ChatGPT is never used automatically or as a fallback — only when you pick it yourself, and on this hosting its server gate does not exist. DeepSeek and Grok run on your own device keys: in the Cloud 9 roleplay they answer in your set order (DeepSeek → Grok → Gemini); anywhere else, only when you pick them.</div></div>';
+ h+='<div class="h2">AI brains &amp; keys</div><div class="card"><div class="t2">Free first, in this order: Gemini, then Groq, then OpenRouter (free models). If the one you picked has no key or hits its free limit, the chat moves to the next keyed free brain before giving up. Claude (Anthropic) is an extra brain in the picker: it runs only when you pick it, on your own Anthropic key below — Anthropic bills that key per use, and it is never swapped in automatically. DeepSeek and Grok (xAI) also run direct from this device, on your own keys below — they power the Cloud 9 roleplay in your order (DeepSeek → Grok → Gemini) and answer anywhere else only when you pick them. Keys you already saved in the Cloud 9 · AI ISR panel are picked up automatically. On this hosting there is no server AI gate: ChatGPT has no lane here.</div>'+Object.keys(DEVP).map(function(p){return '<label class="fld"><span>'+PNAME[p]+' key</span><input id="key-'+p+'" type="password" autocomplete="off" value="'+esc(devKey(p))+'"></label><div class="acts"><button class="btn sm" data-act="keyTest" data-id="'+p+'">Test '+PNAME[p]+'</button></div>'}).join('')+'<div class="t2">Typed by you. Stored in this browser and — when you are signed in — encrypted in your account vault, so it follows you to your other device. Sent only to that provider. Never put a key in chat.</div></div>';
  if(!inProfile)h+='<form id="codeForm" class="row" style="gap:8px;align-items:flex-end;margin-top:10px"><label class="fld grow" style="margin:0"><span>Site access code (unlocks AI, voice and the Leads Bank)</span><input id="pcode" type="password" autocomplete="off" value="'+esc(bankCode())+'"></label><button class="btn p" type="submit">Use</button></form><div class="t2">The same code field also lives in Profile — both write the same place.</div>';
  h+='<div class="h2">Voice</div><div class="card"><label class="fld"><span>Voice source</span><select id="ttsSrc"><option value="browser"'+(S.ai.tts==='browser'?' selected':'')+'>This browser (free, no key)</option><option value="openai"'+(S.ai.tts==='openai'?' selected':'')+'>Server voice (OpenAI, needs key)</option></select></label>'+(S.ai.tts==='openai'?'<label class="fld"><span>Server voice</span><select id="ttsVoice">'+['alloy','echo','fable','onyx','nova','shimmer'].map(function(v){return '<option'+(S.ai.voice===v?' selected':'')+'>'+v+'</option>'}).join('')+'</select></label>':'<label class="fld"><span>Browser voice</span><select id="bvoice"><option value="">Default</option>'+voices.map(function(v){return '<option'+(S.ai.bvoice===v.name?' selected':'')+'>'+esc(v.name)+'</option>'}).join('')+'</select></label>')+'</div>';
  h+='<div class="h2">Map</div><div class="card"><label class="fld"><span>Map size</span><select id="mapSize"><option value="normal"'+(S.ai.mapfs?'':' selected')+'>Normal</option><option value="full"'+(S.ai.mapfs?' selected':'')+'>Start full screen</option></select></label><div class="t2">Start full screen opens the map across the whole screen with the side panel hidden. The Full screen button on the map brings everything back at any time. The default map is the free Esri satellite — no key, no cost.</div><label class="fld"><span>Google Maps key (optional)</span><input id="mapkey-google" type="password" autocomplete="off" value="'+esc(S.gkey||'')+'"></label><label class="fld"><span>Bing Maps key (optional)</span><input id="mapkey-bing" type="password" autocomplete="off" value="'+esc(S.bkey||'')+'"></label><label class="fld"><span>Apple MapKit JS token (JWT, optional)</span><input id="mapkey-apple" type="password" autocomplete="off" value="'+esc(S.akey||'')+'"></label><div class="t2">Map keys save on this device and — when you are signed in — encrypted in your account vault too; the same slots as Profile → Map provider. With a Google or Bing key saved, choose that base map in the map settings and it is used; empty slots change nothing and the free Esri map stays the default. Apple MapKit runs on a signed token (JWT) in its own map engine, so it cannot be a tile layer inside this map — the token is stored here, and the app opens Apple Maps through its navigation links.</div></div>';
@@ -5141,15 +5194,23 @@ function vCompany(){
 /* ---------- dispatch (orders plus freight) ---------- */
 function vDispatchAll(){var acc=S.loads.filter(function(l){return l.status==='ACCEPTED'||l.status==='DISPATCHED'});return vDispatchOrders()+'<div class="h2">Freight loads to dispatch ('+acc.length+')</div>'+(acc.length?acc.map(myLoadCard).join(''):"<div class='t2'>Accepted freight loads appear here.</div>")+triDispatchHtml()}
 /* ---------- AI: device-key providers ---------- */
-var DEVP={gemini:'Gemini',groq:'Groq',openrouter:'OpenRouter',anthropic:'Claude'};
-var PNAME={openai:'ChatGPT',xai:'Grok',gemini:'Google Gemini',groq:'Groq',openrouter:'OpenRouter',anthropic:'Claude'};
-function devKey(p){return (S.keys&&S.keys[p])||''}
+var DEVP={gemini:'Gemini',groq:'Groq',openrouter:'OpenRouter',anthropic:'Claude',deepseek:'DeepSeek',xai:'Grok'};
+var PNAME={openai:'ChatGPT',xai:'Grok',gemini:'Google Gemini',groq:'Groq',openrouter:'OpenRouter',anthropic:'Claude',deepseek:'DeepSeek'};
+function devKey(p){
+ var k=(S.keys&&S.keys[p])||'';
+ if(!k){try{
+  if(p==='deepseek')k=localStorage.getItem('c9_deepseek')||'';
+  else if(p==='xai')k=localStorage.getItem('c9_grok')||'';
+  else if(p==='gemini')k=localStorage.getItem('c9_gemini')||'';
+ }catch(e){}}
+ return k;
+}
 async function devModels(p){
  var k=devKey(p);if(!k)return [];
  try{
   if(p==='gemini'){var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':k}});var j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||'HTTP '+r.status);return (j.models||[]).filter(function(m){return (m.supportedGenerationMethods||[]).indexOf('generateContent')>=0}).map(function(m){return m.name.replace('models/','')})}
   if(p==='anthropic'){var r3=await fetch('https://api.anthropic.com/v1/models?limit=100',{headers:{'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}});var j3=await r3.json();if(!r3.ok)throw new Error((j3.error&&j3.error.message)||'HTTP '+r3.status);return (j3.data||[]).map(function(m){return m.id})}
-  var base=p==='groq'?'https://api.groq.com/openai/v1':'https://openrouter.ai/api/v1';var r2=await fetch(base+'/models',{headers:{Authorization:'Bearer '+k}});var j2=await r2.json();if(!r2.ok)throw new Error((j2.error&&j2.error.message)||'HTTP '+r2.status);return (j2.data||[]).map(function(m){return m.id})
+  var base=p==='groq'?'https://api.groq.com/openai/v1':p==='deepseek'?'https://api.deepseek.com':p==='xai'?'https://api.x.ai/v1':'https://openrouter.ai/api/v1';var r2=await fetch(base+'/models',{headers:{Authorization:'Bearer '+k}});var j2=await r2.json();if(!r2.ok)throw new Error((j2.error&&j2.error.message)||'HTTP '+r2.status);return (j2.data||[]).map(function(m){return m.id})
  }catch(e){AI.err=PNAME[p]+': '+e.message;return []}
 }
 async function devChat(req){
@@ -5168,7 +5229,7 @@ async function devChat(req){
    var j3=await r3.json();if(!r3.ok)return {r:{ok:false,status:r3.status},j:{message:(j3.error&&j3.error.message)||'Claude error'}};
    var atx=(j3.content||[]).filter(function(c){return c.type==='text'}).map(function(c){return c.text||''}).join('');if(!atx)return {r:{ok:false,status:502},j:{message:'Claude returned no text.'}};
    return {r:{ok:true,status:200},j:{provider:p,model:req.model,text:atx}}}
-  var base=p==='groq'?'https://api.groq.com/openai/v1':'https://openrouter.ai/api/v1';
+  var base=p==='groq'?'https://api.groq.com/openai/v1':p==='deepseek'?'https://api.deepseek.com':p==='xai'?'https://api.x.ai/v1':'https://openrouter.ai/api/v1';
   var msgs=[{role:'system',content:req.system}].concat(req.messages);
   var r2=await fetch(base+'/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+k,'content-type':'application/json'},body:JSON.stringify({model:req.model,messages:msgs,temperature:req.temperature})});
   var j2=await r2.json();if(!r2.ok)return {r:{ok:false,status:r2.status},j:{message:(j2.error&&j2.error.message)||PNAME[p]+' error'}};
@@ -5180,8 +5241,8 @@ async function devChat(req){
 var FREE_ORDER=['gemini','groq','openrouter'];
 function usageRoll(){
  var now=new Date(),d=now.toISOString().slice(0,10),mo=d.slice(0,7),u=S.usage;
- if(u.day!==d){u.day=d;u.d={gemini:0,groq:0,openrouter:0,openai:0,xai:0}}
- if(u.month!==mo){u.month=mo;u.m={gemini:0,groq:0,openrouter:0,openai:0,xai:0}}
+ if(u.day!==d){u.day=d;u.d={gemini:0,groq:0,openrouter:0,openai:0,xai:0,deepseek:0}}
+ if(u.month!==mo){u.month=mo;u.m={gemini:0,groq:0,openrouter:0,openai:0,xai:0,deepseek:0}}
 }
 function usageBump(p){usageRoll();S.usage.d[p]=(S.usage.d[p]||0)+1;S.usage.m[p]=(S.usage.m[p]||0)+1;save()}
 function restLeft(p){var u=(S.rest||{})[p];if(!u)return 0;var ms=u-Date.now();if(ms<=0){delete S.rest[p];save();return 0}return Math.ceil(ms/60000)}
@@ -5217,8 +5278,12 @@ function retryMs(res){
      scripted or fake reply.
    - Claude (Anthropic) is an optional device-key lane: it runs only when
      the user picks it in the chat, never as an automatic fallback.
-   - Paid server brains (ChatGPT / Grok through /api/ai) run ONLY when
-     the user explicitly picks that provider — never as fallbacks.
+   - DeepSeek and Grok run direct from the device on the user's own keys
+     (api.deepseek.com / api.x.ai). In the Cloud 9 roleplay they answer in
+     the owner's set order — DeepSeek, then Grok, then Gemini; anywhere
+     else they run only when picked. ChatGPT (through the legacy /api/ai
+     server gate, absent on the GitHub + Supabase stack) runs ONLY when
+     the user explicitly picks it — never as a fallback.
    Everything in this app that talks to an AI — the Greatz AI chat,
    SITH 9 (the Cloud Nine 4545 chat), the Help assistant, lead deep
    dives and Qualify-with-AI — sends through FGAI.chat, the single
@@ -5243,7 +5308,7 @@ async function chatSend(rq){
  async function attempt(p,model){
   if(DEVP[p]&&!model){
    var ms=(AI.models[p]&&AI.models[p].length)?AI.models[p]:await devModels(p);AI.models[p]=ms;
-   model=(p==='gemini'?ms.filter(function(m){return /flash/.test(m)&&!/lite|8b|think|exp|preview|image|tts|live/.test(m)})[0]:p==='groq'?ms.filter(function(m){return /llama-3\.3-70b/.test(m)})[0]:null)||ms[0]||''
+   model=(p==='gemini'?ms.filter(function(m){return /flash/.test(m)&&!/lite|8b|think|exp|preview|image|tts|live/.test(m)})[0]:p==='groq'?ms.filter(function(m){return /llama-3\.3-70b/.test(m)})[0]:p==='deepseek'?ms.filter(function(m){return /deepseek-chat/.test(m)})[0]:p==='xai'?ms.filter(function(m){return /^grok-[34]/.test(m)}).sort().pop():null)||ms[0]||''
   }
   var q={provider:p,model:model||'',system:rq.system,temperature:rq.temperature,messages:rq.messages};
   var res;try{res=DEVP[p]?await devChat(q):await apiAI('/api/ai',{method:'POST',body:q})}catch(e){res={r:{ok:false,status:0},j:null}}
@@ -5254,16 +5319,22 @@ async function chatSend(rq){
  var sel=rq.provider;
  if(!DEVP[sel]){
   /* paid server brain: only because the user picked it; never a fallback target */
+  if(typeof fgSbOn==='function'&&fgSbOn())return {fail:PNAME[sel]+' runs through the old server AI gate (/api/ai), which does not exist on this hosting — GitHub Pages serves this app and Supabase carries the data; there is no server AI gate. Pick a brain that runs on your own device key: Gemini, Groq, OpenRouter, DeepSeek, Grok or Claude.'};
   var one=await attempt(sel,rq.model);if(one)return one;
   return {fail:'That brain did not answer. '+tried.join(' · ')+' Paid brains are never swapped in automatically — pick Gemini, Groq or OpenRouter in the chat to use the free path.'}
  }
- var order=[sel].concat(FREE_ORDER.filter(function(p){return p!==sel}));
+ /* Roleplay (Cloud 9 persona) runs the owner's lane order — DeepSeek, then
+    Grok, then Gemini — on his own device keys, the order set in the AI ISR
+    panel. Only keyed, non-resting lanes are tried; the free lanes follow.
+    Everywhere else the picked brain goes first, then the free order. */
+ var rpMode=rq.persona==='cloud9'&&(sel==='gemini'||sel==='groq'||sel==='openrouter'||sel==='deepseek'||sel==='xai');
+ var order=rpMode?['deepseek','xai','gemini','groq','openrouter']:[sel].concat(FREE_ORDER.filter(function(p){return p!==sel}));
  for(var i=0;i<order.length;i++){
   var p=order[i];if(!devKey(p))continue;if(restLeft(p)>0){tried.push(PNAME[p]+' is resting (free limit) — about '+restLeft(p)+' min left');continue}
   var got=await attempt(p,order[i]===sel?rq.model:'');
-  if(got){if(got.p!==sel)toast(PNAME[sel]+' could not answer — switched to '+PNAME[got.p]+'.');return got}
+  if(got){if(got.p!==sel)toast(rpMode?('Answered by '+PNAME[got.p]+' — roleplay order: DeepSeek → Grok → Gemini.'):(PNAME[sel]+' could not answer — switched to '+PNAME[got.p]+'.'));return got}
  }
- if(!order.some(function(p){return devKey(p)}))return {fail:'No free AI brain has a key on this device yet. Add a Gemini, Groq or OpenRouter key in Profile → AI setup — all three have free tiers — or add a Claude (Anthropic) key and pick Claude. Nothing was sent.'};
+ if(!order.some(function(p){return devKey(p)}))return {fail:'No AI brain has a key on this device yet. Add a Gemini, Groq or OpenRouter key in Profile → AI setup — all three have free tiers — or a DeepSeek / Grok key for the roleplay lanes, or a Claude (Anthropic) key and pick Claude. Nothing was sent.'};
  return {fail:'No AI brain could answer right now. '+tried.join(' · ')}
 }
 /* ---------- Setup status board: real checks only, green only on a real pass ---------- */
@@ -5272,7 +5343,7 @@ function setupRows(){
  usageRoll();
  var P=AI.provs,rows=[];
  var bk=bankCode();
- rows.push(bk?(L2.live?{s:'g',n:'Leads Bank',t:'Connected — '+((L2.leads||[]).length)+' leads loaded from the live bank.'}:{s:'a',n:'Leads Bank',t:'Access code saved on this device — press "Test everything" to load the bank and prove it.'}):{s:'x',n:'Leads Bank',t:'No access code on this device yet. Enter it in Profile.'});
+ rows.push(fgSbOn()?(L2.live?{s:'g',n:'Leads Bank',t:'Connected — '+((L2.leads||[]).length)+' leads loaded from your Supabase account.'}:(SYNC.signedIn?{s:'a',n:'Leads Bank',t:'Signed in — press "Test everything" to load the bank from your account and prove it.'}:{s:'x',n:'Leads Bank',t:'Not signed in — on this stack the bank opens with your account, no access code.'})):(bk?(L2.live?{s:'g',n:'Leads Bank',t:'Connected — '+((L2.leads||[]).length)+' leads loaded from the live bank.'}:{s:'a',n:'Leads Bank',t:'Access code saved on this device — press "Test everything" to load the bank and prove it.'}):{s:'x',n:'Leads Bank',t:'No access code on this device yet. Enter it in Profile.'}));
  rows.push((V.res||V.list)?{s:'g',n:'FMCSA carrier lookup',t:'Working — it answered a carrier check this session.'}:SETUPCHK.fmcsaErr?{s:'x',n:'FMCSA carrier lookup',t:'The test lookup failed: '+SETUPCHK.fmcsaErr}:{s:'a',n:'FMCSA carrier lookup',t:'Key lives on the server. Not proven from here yet — "Test everything" runs a real lookup.'});
  rows.push(HS.state==='connected'?{s:'g',n:'HubSpot',t:'Connected — HubSpot itself answered the status test.'}:HS.state==='loading'?{s:'a',n:'HubSpot',t:'Checking with HubSpot…'}:{s:'x',n:'HubSpot',t:'Not connected — it needs a HubSpot private-app token on the server (HUBSPOT_TOKEN). Nothing to type in this app.'});
  FREE_ORDER.forEach(function(p){
@@ -5315,7 +5386,14 @@ var CODETEST={state:'',msg:''};
    wins — signing in loads the account's newest saved copy onto this device. */
 function syncPayload(){var c=null;try{c=JSON.parse(JSON.stringify(S,function(k,v){return (k==='_r'||k==='_ll'||k==='img')?undefined:v}))}catch(e){return null}if(!c||typeof c!=='object')return null;delete c.keys;delete c.gkey;delete c.bkey;delete c.akey;delete c.mapbox;delete c.usage;delete c.rest;delete c.traccarUrl;delete c.traccarToken;delete c.valhallaUrl;return c}
 function syncHash(p){var x='';try{x=JSON.stringify(p||'')}catch(e){}var h=0;for(var i=0;i<x.length;i++){h=(h*31+x.charCodeAt(i))|0}return x.length+':'+h}
-async function syncApi(action,extra){var body={action:action,email:SYNC.email,pin:SYNC.pin};if(SYNC.session)body.session=SYNC.session;if(extra)Object.keys(extra).forEach(function(k){body[k]=extra[k]});var r=await fetch('/api/sync',{method:'POST',headers:{'x-bank-code':bankCode(),'content-type':'application/json'},body:JSON.stringify(body)});var j=null;try{j=await r.json()}catch(e){}return {r:r,j:j}}
+async function syncApi(action,extra){/* On the Supabase stack the state save/load runs through FG_SYNC_SB (public.app_state, migration 0003) — the legacy /api/sync endpoint does not exist on GitHub Pages hosting, and its 404 was what produced the misleading "the server did not accept the save" banner. The encrypted PIN key vault was a legacy-server feature: keys_save/keys_load answer honestly instead of pretending. Legacy hosting (no Supabase config) keeps the original /api/sync path below. */
+ if(fgSbOn()&&window.FG_SYNC_SB){
+  if(action==='save')return FG_SYNC_SB.save(extra&&extra.state);
+  if(action==='load')return FG_SYNC_SB.load();
+  if(action==='keys_save')return {r:{ok:false,status:0},j:{message:'The encrypted account key vault was a legacy-server feature and is not part of the Supabase build — your API keys stay on this device only.'}};
+  if(action==='keys_load')return {r:{ok:false,status:0},j:{keys:null,message:'The encrypted account key vault was a legacy-server feature and is not part of the Supabase build — your API keys stay on this device only.'}};
+ }
+ var body={action:action,email:SYNC.email,pin:SYNC.pin};if(SYNC.session)body.session=SYNC.session;if(extra)Object.keys(extra).forEach(function(k){body[k]=extra[k]});var r=await fetch('/api/sync',{method:'POST',headers:{'x-bank-code':bankCode(),'content-type':'application/json'},body:JSON.stringify(body)});var j=null;try{j=await r.json()}catch(e){}return {r:r,j:j}}
 /* ---------- API-key vault: keys save ENCRYPTED into the account, opened by the PIN ----------
    State sync still never carries keys (see syncPayload). Keys travel separately through the
    keys_save / keys_load sync actions: the server stores them AES-256-GCM encrypted with a
@@ -5807,14 +5885,14 @@ function syncSchedule(){if(!SYNC.signedIn)return;SYNC.stat='saving';syncStatRend
 async function syncPush(){if(!SYNC.signedIn||SYNC.busy)return;var p=syncPayload();if(!p)return;var h=syncHash(p);if(h===SYNC.lastHash){SYNC.stat='synced';syncStatRender();return}SYNC.busy=true;SYNC.stat='saving';syncStatRender();try{var res=await syncApi('save',{state:p});if(res.r.ok){SYNC.lastHash=h;SYNC.err='';SYNC.stat='synced';SYNC.lastSave=(res.j&&res.j.savedAt)||SYNC.lastSave;syncMark();syncStatRender();if(CUR==='profile')render()}else if(res.r.status===401||res.r.status===403){SYNC.signedIn=false;SYNC.pin='';SYNC.session='';try{sessionStorage.removeItem('fg_sync_pin')}catch(e){}try{localStorage.removeItem('fg_sync_session')}catch(e){}SYNC.stat='failed';SYNC.err=((res.j&&res.j.message)||'the server did not accept the save.');syncMsg('Sync stopped: '+SYNC.err+' Sign in again to restart sync.');gateShow();toast('Sync stopped: '+SYNC.err)}else{SYNC.stat='failed';SYNC.err=((res.j&&res.j.message)||'the server did not accept the save.');syncStatRender();syncMsg('A save did not land ('+SYNC.err+') — you are still signed in and your work is safe on this device; sync retries on the next change.')}}catch(e){SYNC.stat='failed';SYNC.err='connection problem - will retry on the next change';syncStatRender()}SYNC.busy=false;syncStatRender()}
 function syncApplyRemote(st){if(!st||typeof st!=='object'||Array.isArray(st))return false;var keep={};['keys','gkey','bkey','akey','mapbox','usage','rest'].forEach(function(k){if(S[k]!==undefined)keep[k]=S[k]});S=st;Object.keys(keep).forEach(function(k){S[k]=keep[k]});ensure();save();SYNC.lastHash=syncHash(syncPayload());return true}
 function fgSbOn(){try{return !!(window.FG_SUPABASE&&FG_SUPABASE.configured&&FG_SUPABASE.configured())}catch(e){return false}}
-async function fgSbRestore(){try{var gs=await FG_SUPABASE.getSession();if(gs&&gs.ok&&gs.session){SYNC.signedIn=true;if(gs.user&&gs.user.email)SYNC.email=gs.user.email;SYNC.stat='synced';syncStatRender();gateHide();render()}}catch(e){}}
+async function fgSbRestore(){try{var gs=await FG_SUPABASE.getSession();if(gs&&gs.ok&&gs.session){SYNC.signedIn=true;if(gs.user&&gs.user.email)SYNC.email=gs.user.email;SYNC.stat='synced';syncStatRender();gateHide();render();bootReconcile()}}catch(e){}}
 function fgSbCfgHtml(){var cfg=null;try{cfg=JSON.parse(localStorage.getItem('fg_supabase_cfg')||'null')}catch(e){}var on=!!(cfg&&cfg.url&&cfg.anonKey);var eff=null;try{eff=window.FG_SUPABASE?FG_SUPABASE.getConfig():null}catch(e){}return '<div class="h2">Supabase project — device setup</div><div class="card"><div class="t2">'+(on?('This device uses its own saved Supabase config ('+esc(cfg.url)+'), stored only in this browser (localStorage fg_supabase_cfg). It overrides the project built into the app.'):'This device runs on the Supabase project built into the app ('+esc(eff?eff.url:'')+'). Its publishable key ships in the app by design — public and RLS-gated — so sign-in sessions and Vault records run on it with no setup. To point THIS device at a different project, save that project\u2019s URL and anon (public) key here; the override is stored only in this browser (localStorage fg_supabase_cfg).')+'</div><label class="fld"><span>Supabase project URL</span><input id="fgsbUrl" type="text" autocomplete="off" placeholder="https://YOUR-PROJECT-REF.supabase.co" value="'+(on?esc(cfg.url):(eff?esc(eff.url):''))+'"></label><label class="fld"><span>Supabase anon key (public, RLS-gated)</span><input id="fgsbKey" type="password" autocomplete="off" placeholder="sb_publishable_…"></label><div class="acts"><button class="btn sm" data-act="fgSbSave">Save on this device &amp; reload</button>'+(on?'<button class="btn sm" data-act="fgSbClear">Remove override — use the built-in project</button>':'')+'</div></div>'}
 function fgSbSave(){var u=$('fgsbUrl'),k=$('fgsbKey');if(!u||!k||!window.FG_SUPABASE)return;var r=FG_SUPABASE.saveDeviceConfig(u.value,k.value);if(!r.ok){toast(r.message);return}toast('Supabase config saved on this device. Reloading…');setTimeout(function(){location.reload()},400)}
 function fgSbClear(){try{FG_SUPABASE.clearDeviceConfig()}catch(e){try{localStorage.removeItem('fg_supabase_cfg')}catch(e2){}}toast('Device override removed — back to the built-in Supabase project. Reloading…');setTimeout(function(){location.reload()},400)}
 function syncReadFields(){var e=$('syncEmail'),p=$('syncPin');if(e)SYNC.email=e.value.trim().toLowerCase();if(p)SYNC.pin=p.value}
 function syncValid(){if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(SYNC.email)){syncMsg('Enter a valid email address first.');return false}if(!SYNC.pin||SYNC.pin.length<4){syncMsg('Your PIN needs at least 4 characters.');return false}return true}
-async function syncCreate(){syncReadFields();if(SYNC.busy||!syncValid())return;if(fgSbOn()&&SYNC.pin.length<6){syncMsg('On this connection your PIN is the account password — Supabase needs at least 6 characters. Lengthen the PIN and create again.');return}SYNC.busy=true;syncMsg('Creating your account on the server…');if(fgSbOn()){try{var sr=await FG_SUPABASE.signUp(SYNC.email,SYNC.pin);SYNC.busy=false;if(sr.ok&&sr.session){SYNC.signedIn=true;try{localStorage.setItem('fg_sync_email',SYNC.email)}catch(e){}try{sessionStorage.setItem('fg_sync_pin',SYNC.pin)}catch(e){}gateHide();syncMsg('Account created on Supabase — signed in as '+SYNC.email+'. Sessions live in Supabase on this device; the old /api sync store is NOT CONNECTED on this hosting.');render()}else if(sr.ok){syncMsg('Account created on Supabase. Confirm it from the email Supabase sent you, then sign in.')}else{syncMsg(sr.message||'Supabase did not create the account.')}}catch(e){SYNC.busy=false;syncMsg('Could not reach Supabase. Check the connection and try again.')}return}try{var res=await syncApi('create');if(res.r.status===201){SYNC.signedIn=true;if(res.j&&res.j.session){SYNC.session=res.j.session;try{localStorage.setItem('fg_sync_session',res.j.session)}catch(e){}}if(res.j&&res.j.security)SYNC.sec=res.j.security;try{localStorage.setItem('fg_sync_email',SYNC.email)}catch(e){}try{sessionStorage.setItem('fg_sync_pin',SYNC.pin)}catch(e){}SYNC.busy=false;gateHide();await syncPush();await vaultSave(true);syncMsg('Account created — signed in as '+SYNC.email+'. This device\u2019s information was saved to the server. Now sign in with the same email and PIN on your other device and it will appear there.')}else{SYNC.busy=false;syncMsg((res.j&&res.j.message)||'The server did not create the account.')}}catch(e){SYNC.busy=false;syncMsg('Could not reach the server. Check the connection and try again.')}}
-async function syncIn(){syncReadFields();if(SYNC.busy||!syncValid())return;SYNC.busy=true;syncMsg('Signing in\u2026');if(fgSbOn()){try{var sr=await FG_SUPABASE.signIn(SYNC.email,SYNC.pin);SYNC.busy=false;if(sr.ok){SYNC.signedIn=true;SYNC.totpStep=false;try{localStorage.setItem('fg_sync_email',SYNC.email)}catch(e){}try{sessionStorage.setItem('fg_sync_pin',SYNC.pin)}catch(e){}gateHide();syncMsg('Signed in with Supabase as '+SYNC.email+'.');render()}else{SYNC.signedIn=false;syncMsg(sr.message||'Supabase sign-in failed.')}}catch(e){SYNC.busy=false;SYNC.signedIn=false;syncMsg('Could not reach Supabase. Check the connection and try again.')}return}try{var res=await syncApi('signin');if(!res.r.ok){SYNC.busy=false;syncMsg((res.j&&res.j.message)||'Sign-in failed.');return}if(res.j.totpRequired){SYNC.busy=false;SYNC.totpStep=true;syncMsg('Your PIN checked out. Now the second step: enter the current 6-digit code from your authenticator app.');render();return}await finishSignIn(res.j)}catch(e){SYNC.busy=false;SYNC.signedIn=false;syncMsg('Could not reach the server. Check the connection and try again.')}}
+async function syncCreate(){syncReadFields();if(SYNC.busy||!syncValid())return;if(fgSbOn()&&SYNC.pin.length<6){syncMsg('On this connection your PIN is the account password — Supabase needs at least 6 characters. Lengthen the PIN and create again.');return}SYNC.busy=true;syncMsg('Creating your account on the server…');if(fgSbOn()){try{var sr=await FG_SUPABASE.signUp(SYNC.email,SYNC.pin);SYNC.busy=false;if(sr.ok&&sr.session){SYNC.signedIn=true;try{localStorage.setItem('fg_sync_email',SYNC.email)}catch(e){}try{sessionStorage.setItem('fg_sync_pin',SYNC.pin)}catch(e){}gateHide();await bootReconcile();syncMsg('Account created on Supabase — signed in as '+SYNC.email+'. Sessions and account sync live in Supabase on this project.');render()}else if(sr.ok){syncMsg('Account created on Supabase. Confirm it from the email Supabase sent you, then sign in.')}else{syncMsg(sr.message||'Supabase did not create the account.')}}catch(e){SYNC.busy=false;syncMsg('Could not reach Supabase. Check the connection and try again.')}return}try{var res=await syncApi('create');if(res.r.status===201){SYNC.signedIn=true;if(res.j&&res.j.session){SYNC.session=res.j.session;try{localStorage.setItem('fg_sync_session',res.j.session)}catch(e){}}if(res.j&&res.j.security)SYNC.sec=res.j.security;try{localStorage.setItem('fg_sync_email',SYNC.email)}catch(e){}try{sessionStorage.setItem('fg_sync_pin',SYNC.pin)}catch(e){}SYNC.busy=false;gateHide();await syncPush();await vaultSave(true);syncMsg('Account created — signed in as '+SYNC.email+'. This device\u2019s information was saved to the server. Now sign in with the same email and PIN on your other device and it will appear there.')}else{SYNC.busy=false;syncMsg((res.j&&res.j.message)||'The server did not create the account.')}}catch(e){SYNC.busy=false;syncMsg('Could not reach the server. Check the connection and try again.')}}
+async function syncIn(){syncReadFields();if(SYNC.busy||!syncValid())return;SYNC.busy=true;syncMsg('Signing in\u2026');if(fgSbOn()){try{var sr=await FG_SUPABASE.signIn(SYNC.email,SYNC.pin);SYNC.busy=false;if(sr.ok){SYNC.signedIn=true;SYNC.totpStep=false;try{localStorage.setItem('fg_sync_email',SYNC.email)}catch(e){}try{sessionStorage.setItem('fg_sync_pin',SYNC.pin)}catch(e){}gateHide();var _m0=SYNC.msg;await bootReconcile();if(SYNC.msg===_m0)syncMsg('Signed in with Supabase as '+SYNC.email+'.');render()}else{SYNC.signedIn=false;syncMsg(sr.message||'Supabase sign-in failed.')}}catch(e){SYNC.busy=false;SYNC.signedIn=false;syncMsg('Could not reach Supabase. Check the connection and try again.')}return}try{var res=await syncApi('signin');if(!res.r.ok){SYNC.busy=false;syncMsg((res.j&&res.j.message)||'Sign-in failed.');return}if(res.j.totpRequired){SYNC.busy=false;SYNC.totpStep=true;syncMsg('Your PIN checked out. Now the second step: enter the current 6-digit code from your authenticator app.');render();return}await finishSignIn(res.j)}catch(e){SYNC.busy=false;SYNC.signedIn=false;syncMsg('Could not reach the server. Check the connection and try again.')}}
 async function finishSignIn(j,note){
  SYNC.signedIn=true;SYNC.totpStep=false;SYNC.sessionBoot=false;gateHide();try{loadProviders()}catch(e){}
  if(j&&j.session){SYNC.session=j.session;try{localStorage.setItem('fg_sync_session',j.session)}catch(e){}}
@@ -6023,7 +6101,7 @@ function pkSupported(){return !!(window.PublicKeyCredential&&navigator.credentia
 function b64uEnc(buf){var u=new Uint8Array(buf),s='';for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function b64uDec(v){var s=String(v||'').replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var bin=atob(s),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u.buffer}
 async function secLoad(){if(!SYNC.signedIn||!SYNC.pin)return;try{var res=await authApi('security_state');if(res.r.ok){SEC.state=res.j;if(res.j)SYNC.sec={passkeys:res.j.passkeys.length,totp:!!res.j.totp.enabled,oauth:res.j.oauth,sessions:res.j.sessions};if(CUR==='profile')render()}}catch(e){}}
-async function sessionRestore(){if(fgSbOn()){try{var gs=await FG_SUPABASE.getSession();if(gs&&gs.ok&&gs.session){SYNC.sessionBoot=false;SYNC.signedIn=true;if(gs.user&&gs.user.email)SYNC.email=gs.user.email;SYNC.stat='synced';syncStatRender();gateHide();return}}catch(e){}SYNC.signedIn=false;SYNC.sessionBoot=false;SYNC.msg='Your saved Supabase session expired — sign in again.';syncStatRender();gateShow();return}try{var res=await syncApi('signin');if(res.r.ok&&!res.j.totpRequired){SYNC.sessionBoot=false;if(res.j.security)SYNC.sec=res.j.security;SYNC.stat='synced';syncStatRender();gateHide();bootReconcile();return}SYNC.signedIn=false;SYNC.session='';SYNC.sessionBoot=false;try{localStorage.removeItem('fg_sync_session')}catch(e){}SYNC.msg=res.j&&res.j.totpRequired?'This account has two-step verification on \u2014 sign in with your PIN, then your authenticator code.':'Your saved session expired \u2014 sign in again.';syncStatRender();gateShow()}catch(e){SYNC.sessionBoot=false}}
+async function sessionRestore(){if(fgSbOn()){try{var gs=await FG_SUPABASE.getSession();if(gs&&gs.ok&&gs.session){SYNC.sessionBoot=false;SYNC.signedIn=true;if(gs.user&&gs.user.email)SYNC.email=gs.user.email;SYNC.stat='synced';syncStatRender();gateHide();bootReconcile();return}}catch(e){}SYNC.signedIn=false;SYNC.sessionBoot=false;SYNC.msg='Your saved Supabase session expired — sign in again.';syncStatRender();gateShow();return}try{var res=await syncApi('signin');if(res.r.ok&&!res.j.totpRequired){SYNC.sessionBoot=false;if(res.j.security)SYNC.sec=res.j.security;SYNC.stat='synced';syncStatRender();gateHide();bootReconcile();return}SYNC.signedIn=false;SYNC.session='';SYNC.sessionBoot=false;try{localStorage.removeItem('fg_sync_session')}catch(e){}SYNC.msg=res.j&&res.j.totpRequired?'This account has two-step verification on \u2014 sign in with your PIN, then your authenticator code.':'Your saved session expired \u2014 sign in again.';syncStatRender();gateShow()}catch(e){SYNC.sessionBoot=false}}
 async function oauthProbe(){try{var r=await fetch('/api/auth?probe=1',{headers:{'x-bank-code':bankCode()}});var j=await r.json();if(j&&j.providers){OAUTH.google=j.providers.google||{configured:false};OAUTH.github=j.providers.github||{configured:false};OAUTH.probed=true;if(CUR==='profile')render();gateRender()}}catch(e){}}
 async function oauthFinish(){var tok=SYNC.oauthHandoff;SYNC.oauthHandoff='';try{var res=await authApi('oauth_exchange',{handoff:tok});if(res.r.ok&&res.j){SYNC.email=res.j.email||SYNC.email;SYNC.pin='';await finishSignIn(res.j,'Signed in with '+(res.j.via==='github'?'GitHub':'Google')+' as '+SYNC.email+'. Your key vault stays locked until you type your PIN once \u2014 it is scrambled with the PIN itself.');return}SYNC.msg=(res.j&&res.j.message)||'That sign-in link expired. Try again.'}catch(e){SYNC.msg='Could not finish the Google/GitHub sign-in. Nothing was changed.'}if(!SYNC.signedIn)gateShow();syncStatRender();if(CUR==='profile')render()}
 async function pkSignIn(){syncReadFields();if(!/^[^^\s@]+@[^^\s@]+\.[^^\s@]{2,}$/.test(SYNC.email)){syncMsg('Type your account email above first \u2014 your passkey is tied to it.');render();return}if(!pkSupported()){syncMsg('This browser does not support passkeys. Use your PIN, or open the app in Chrome (Mac) or Safari (iPhone).');render();return}if(SYNC.busy)return;SYNC.busy=true;syncMsg('Asking the server for a passkey challenge\u2026');try{var o=await authApi('passkey_auth_options');if(!o.r.ok){SYNC.busy=false;syncMsg((o.j&&o.j.message)||'Passkey sign-in could not start.');render();return}var pk=o.j.publicKey;var opts={challenge:b64uDec(pk.challenge),rpId:pk.rpId,timeout:pk.timeout,userVerification:pk.userVerification,allowCredentials:(pk.allowCredentials||[]).map(function(c){return {type:'public-key',id:b64uDec(c.id),transports:c.transports||[]}})};var cred=null;try{cred=await navigator.credentials.get({publicKey:opts})}catch(e){SYNC.busy=false;syncMsg('The passkey prompt was cancelled or failed. Nothing was signed in.');render();return}var body={challengeId:o.j.challengeId,credential:{id:cred.id,rawId:b64uEnc(cred.rawId),type:cred.type,response:{clientDataJSON:b64uEnc(cred.response.clientDataJSON),authenticatorData:b64uEnc(cred.response.authenticatorData),signature:b64uEnc(cred.response.signature),userHandle:cred.response.userHandle?b64uEnc(cred.response.userHandle):null}}};var v=await authApi('passkey_auth_verify',body);if(v.r.ok){SYNC.pin='';await finishSignIn(v.j,'Signed in with your passkey as '+SYNC.email+'. Your key vault stays locked until you type your PIN once below \u2014 it is scrambled with the PIN itself.')}else{SYNC.busy=false;syncMsg((v.j&&v.j.message)||'Passkey sign-in failed.')}}catch(e){SYNC.busy=false;syncMsg('Could not reach the server. Check the connection and try again.')}render()}
@@ -6093,7 +6171,7 @@ function secHtml(){
  if(SYNC.pin)h+='<div class="acts"><button class="btn sm" data-act="sessRevokeAll">Sign out ALL devices</button></div>';
  if(SEC.msg)h+='<div class="note" style="margin-top:8px">'+esc(SEC.msg)+'</div>';
  h+='<div class="h2" style="font-size:15px;margin-top:12px">Leads Bank access code</div>';
- h+='<div class="t2">One site access code opens the Leads Bank, account sync, sign-in, AI, files and telematics — if that code stops matching, all of them stop together. Reset it here and the new code replaces the old one everywhere at once. The server keeps only a scrambled hash of the new code, never the code itself, and the old code stops working the moment you save. This device starts using the new code right away; type it once on your other device when it asks.</div>';
+ h+='<div class="t2">'+(fgSbOn()?'<b>On this stack the Leads Bank and account sync open with your signed-in Supabase account — no access code, and the reset below does not change them.</b> The legacy site access code and its reset belong to the old server build (AI, files and telematics endpoints); that server is not part of the GitHub + Supabase hosting, so a reset here cannot take effect on this stack. The code value itself is untouched.':'One site access code opens the Leads Bank, account sync, sign-in, AI, files and telematics — if that code stops matching, all of them stop together. Reset it here and the new code replaces the old one everywhere at once. The server keeps only a scrambled hash of the new code, never the code itself, and the old code stops working the moment you save. This device starts using the new code right away; type it once on your other device when it asks.')+'</div>';
  if(SYNC.pin){
   h+='<label class="fld"><span>New access code (6 to 64 characters — pick one you will remember)</span><input id="bankNewCode" type="password" autocomplete="new-password" placeholder="New access code"></label>';
   h+='<label class="fld"><span>Type the new code again</span><input id="bankNewCode2" type="password" autocomplete="new-password" placeholder="New access code, again"></label>';
@@ -6118,7 +6196,7 @@ function syncHtml(){
   h+='<div class="acts"><button class="btn p" data-act="gateShowAct">Go to the sign-in screen</button></div>';
  }
  if(SYNC.msg)h+='<div class="note" style="margin-top:8px">'+esc(SYNC.msg)+'</div>';
- h+='<div class="t2" style="margin-top:8px">Signing in syncs your profile, photo, socials, settings, OEIP records and app data between your devices through the server. <b>API keys travel in an encrypted account vault</b> — sign in and your Gemini, Groq, OpenRouter and map keys are saved to your account scrambled (AES-256, opened only by your PIN), so your other device gets them when you sign in there. Your PIN is never stored on this device, and the server keeps only a scrambled hash of it, never the PIN itself. Conflict rule: <b>newest save wins</b> — signing in loads the account\u2019s newest saved copy onto this device. Sync also uses your site access code, the same code that opens the Leads Bank — and that one code is reset in Sign-in security below.</div>';
+ h+='<div class="t2" style="margin-top:8px">'+(fgSbOn()?'Signing in syncs your profile, photo, socials, settings, OEIP records and app data between your devices through your Supabase account (the app_state table — migration 0003; until that migration is run on the project, sync honestly reads NOT CONNECTED and your work saves on this device only). <b>API keys do NOT sync on this build</b> — your Gemini, Groq, OpenRouter and map keys stay on this device; the encrypted account key vault was a legacy-server feature. Conflict rule: <b>newest save wins</b> — signing in loads the account\u2019s newest saved copy onto this device. The Leads Bank opens with this same account — no access code.':'Signing in syncs your profile, photo, socials, settings, OEIP records and app data between your devices through the server. <b>API keys travel in an encrypted account vault</b> — sign in and your Gemini, Groq, OpenRouter and map keys are saved to your account scrambled (AES-256, opened only by your PIN), so your other device gets them when you sign in there. Your PIN is never stored on this device, and the server keeps only a scrambled hash of it, never the PIN itself. Conflict rule: <b>newest save wins</b> — signing in loads the account\u2019s newest saved copy onto this device. Sync also uses your site access code, the same code that opens the Leads Bank — and that one code is reset in Sign-in security below.')+'</div>';
  h+='</div>';
  if(SYNC.signedIn){
   h+='<div class="h2">Log out</div><div class="card"><div class="t2">Logging out ends this device\u2019s session and puts the sign-in screen back in front of the app. Your information stays saved on this device and on the server — signing back in at the front door brings it right back.</div><div class="acts" style="margin-top:8px"><button class="btn danger" data-act="syncOut">Log out of this device</button></div></div>';
@@ -6126,6 +6204,7 @@ function syncHtml(){
  return h+(SYNC.signedIn?secHtml():'')
 }
 async function runCodeTest(){
+ if(typeof fgSbOn==='function'&&fgSbOn()){CODETEST={state:'cfg',msg:'On this stack (GitHub Pages + Supabase) the access code is retired — your signed-in account is the gate for AI, sync and the Leads Bank. There is no server code to match against.'};render();return}
  var code=bankCode();
  if(!code){CODETEST={state:'none',msg:'No code is stored on THIS device. Type it in the field above and press Use first.'};render();return}
  CODETEST={state:'busy',msg:'Asking the server…'};render();
@@ -6144,7 +6223,7 @@ async function testEverything(){
  var jobs=[];
  jobs.push((async function(){HS.state='loading';try{var x=await apiAI('/api/hubspot');var j=x.j||{};if(j.connected){HS.state='connected';HS.msg=''}else{HS.state='off';HS.msg=j.message||'Not connected.'}}catch(e){HS.state='off';HS.msg='Could not reach the server to check HubSpot.'}})());
  if(!AI.provs)jobs.push(loadProviders());
- if(bankCode()&&!L2.live)jobs.push(connectLeads(bankCode()));
+ if((fgSbOn()?SYNC.signedIn:bankCode())&&!L2.live)jobs.push(connectLeads(bankCode()));
  if(!V.res&&!V.list)jobs.push((async function(){await doVerify('name','FedEx');if(V.err){SETUPCHK.fmcsaErr=V.err}})());
  FREE_ORDER.forEach(function(p){if(devKey(p))jobs.push((async function(){SETUPCHK[p]='testing';AI.err='';var ms=[];try{ms=await devModels(p)}catch(e){AI.err=e.message}if(ms&&ms.length){SETUPCHK[p]='ok';S.usage.tests++;save()}else{SETUPCHK[p]='fail';SETUPCHK[p+'Err']=AI.err||(PNAME[p]+' did not answer.')}})())});
  jobs.push((async function(){SETUPCHK.micPerm='unknown';if(navigator.permissions&&navigator.permissions.query){try{var pq=await navigator.permissions.query({name:'microphone'});SETUPCHK.micPerm=pq.state}catch(e){}}})());
@@ -6354,14 +6433,163 @@ function mbProfileFor(url,name){
  return pick;
 }
 
-/* ---------- AEO 9 Audit (Cloud9) — engine: /api/audit (lib/audit.js) ---------- */
-async function mbLoadEngines(){
+/* ---------- AEO 9 Audit (Cloud9) — engine: on this device ----------
+   The legacy server engine (/api/audit, lib/audit.js) does not exist on the
+   GitHub Pages + Supabase stack. The audit now runs in the browser: it
+   fetches the site's homepage, robots.txt, sitemap.xml and llms.txt and
+   measures the real page source; the judgment checks (intent, answer
+   readiness) go to a keyed AI lane through FGAI, grounded in the fetched
+   text only. Most sites do not let a browser page read them (CORS): when a
+   fetch is blocked, every check that needs the page reads NOT CONNECTED —
+   never a guess. The GeoReady score stays NOT CONNECTED. */
+async function mbFetchText(u,ms){
  try{
-  var r=await mbApi('/api/audit',{action:'engines'});
-  var el=$('aeo-engines');if(!el)return;
-  if(r.status===200&&r.json.engines){MB.engines=r.json.engines;el.innerHTML=MB.engines.map(function(e){return '<div class="kv"><span>'+esc(e.id)+'</span><b>'+esc(e.state)+'</b></div><div class="t2">'+esc(e.detail)+'</div>'}).join('')}
-  else el.innerHTML='<div class="note bad">The audit endpoint did not answer — engine states NOT CHECKED.</div>';
- }catch(e){var el=$('aeo-engines');if(el)el.innerHTML='<div class="note bad">The audit endpoint did not answer — engine states NOT CHECKED.</div>'}
+  var ctl=('AbortController' in window)?new AbortController():null;
+  var t=ctl?setTimeout(function(){ctl.abort()},ms||9000):null;
+  var r=await fetch(u,ctl?{signal:ctl.signal}:undefined);
+  if(t)clearTimeout(t);
+  if(!r.ok)return {ok:false,why:'HTTP '+r.status};
+  var txt=await r.text();
+  return {ok:true,text:txt.slice(0,150000)};
+ }catch(e){return {ok:false,why:'the browser could not read it (sites usually block browser pages — CORS — or it did not answer)'}}
+}
+function mbTags(html){
+ var g=function(re){var m=re.exec(html);return m?m[1].trim():''};
+ var ld=[],re=/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,m;
+ while((m=re.exec(html))){try{var j=JSON.parse(m[1]);(Array.isArray(j)?j:[j]).forEach(function(x){if(x&&x['@type'])ld.push(String(x['@type']))})}catch(e){ld.push('unparseable')}}
+ var clean=html.replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ');
+ return {
+  title:g(/<title[^>]*>([\s\S]*?)<\/title>/i),
+  metaDesc:g(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i)||g(/<meta[^>]+content=["']([^"']*)["'][^>]+name=["']description["']/i),
+  h1:(html.match(/<h1\b/gi)||[]).length,
+  ldTypes:ld,
+  ga:(html.match(/G-[A-Z0-9]{6,}|UA-\d+-\d+/g)||[]),
+  gtm:(html.match(/GTM-[A-Z0-9]+/g)||[]),
+  metaPixel:/fbq\(|connect\.facebook\.net[^"']*\/fbevents/.test(html),
+  tiktokPixel:/analytics\.tiktok\.com|ttq\.(load|track)/.test(html),
+  imgs:(html.match(/<img\b/gi)||[]).length,
+  imgsNoAlt:(html.match(/<img\b(?![^>]*\balt=["'][^"']+["'])[^>]*>/gi)||[]).length,
+  intLinks:(html.match(/<a\b[^>]+href=["']\/[^"']*["']/gi)||[]).length,
+  hasPhone:/(\+?1[\s.\-]?)?\(?\d{3}\)?[\s.\-]\d{3}[\s.\-]\d{4}/.test(clean),
+  hasForm:/<form\b/i.test(html),
+  hasTel:/href=["']tel:/i.test(html),
+  hasBooking:/href=["'][^"']*(book|calendly|schedule|appointment)[^"']*["']/i.test(html),
+  social:{facebook:(html.match(/https?:\/\/(www\.)?facebook\.com\/[A-Za-z0-9.\-_]+/i)||[''])[0],instagram:(html.match(/https?:\/\/(www\.)?instagram\.com\/[A-Za-z0-9.\-_]+/i)||[''])[0],tiktok:(html.match(/https?:\/\/(www\.)?tiktok\.com\/@[A-Za-z0-9.\-_]+/i)||[''])[0],amazon:/amazon\.com\/(stores|dp|gp\/)/i.test(html)}
+ };
+}
+async function mbRunAuditLocal(inp){
+ var raw=String(inp.url||'').trim();
+ var url=/^https?:\/\//i.test(raw)?raw:'https://'+raw;
+ var host=mbHostOf(url),base='https://'+host;
+ var home=await mbFetchText(url);
+ var robots=await mbFetchText(base+'/robots.txt',6000);
+ var sitemap=await mbFetchText(base+'/sitemap.xml',6000);
+ var llms=await mbFetchText(base+'/llms.txt',6000);
+ var pages=[];if(home.ok)pages.push(url);if(robots.ok)pages.push(base+'/robots.txt');if(sitemap.ok)pages.push(base+'/sitemap.xml');if(llms.ok)pages.push(base+'/llms.txt');
+ var T=home.ok?mbTags(home.text):null;
+ var NC='NOT CONNECTED';
+ var fetchWhy='The homepage could not be read from this browser — '+(home?home.why:'')+'. Checks that need the page source read '+NC+' instead of guessing.';
+ var F=[];function add(id,title,status,evidence,fix,by){F.push({id:id,title:title,status:status,evidence:evidence||[],fix:fix||'',by:by||''})}
+ add('crawl','Crawl & fetch',home.ok?(robots.ok||sitemap.ok?'PASS':'PARTIAL'):NC,
+  home.ok?['Homepage fetched from this browser ('+home.text.length+' characters read).','robots.txt: '+(robots.ok?'fetched':'not read ('+robots.why+')'),'sitemap.xml: '+(sitemap.ok?'fetched':'not read ('+sitemap.why+')')]:[fetchWhy],
+  home.ok?'':'Run the scan from the business\u2019s own hosting or a server-side scanner to read a site that blocks browser fetches.',
+  'browser fetch of homepage, robots.txt, sitemap.xml');
+ if(T){
+  var clar=(T.title?1:0)+(T.metaDesc?1:0)+(T.h1===1?1:0);
+  add('clarity','Message clarity',clar===3?'PASS':clar===0?'GAP':'PARTIAL',
+   ['Title tag: '+(T.title?'\u201C'+T.title.slice(0,90)+'\u201D':'MISSING'),'Meta description: '+(T.metaDesc?'present ('+T.metaDesc.length+' characters)':'MISSING'),'H1 headings: '+T.h1+(T.h1===1?'':' — exactly one reads clearest'),'Phone number in page text: '+(T.hasPhone?'found':'not found')],
+   'State who you serve, what you do and where — in the title, the meta description and one H1.','page source of the fetched homepage');
+  add('architecture','Site architecture',(url.indexOf('https://')===0&&sitemap.ok&&T.intLinks>=5)?'PASS':(sitemap.ok||T.intLinks>=5)?'PARTIAL':'GAP',
+   ['HTTPS: '+(url.indexOf('https://')===0?'yes':'no'),'sitemap.xml: '+(sitemap.ok?'fetched':'not read'),'Internal links on the homepage: '+T.intLinks],
+   'Publish a sitemap and link the money pages from the homepage.','browser fetch + page source');
+  var meas=(T.ga.length||T.gtm.length||T.metaPixel||T.tiktokPixel);
+  add('measurement','Measurement',meas?'PASS':'GAP',
+   ['Google Analytics ids: '+(T.ga.length?T.ga.join(', '):'none found'),'Google Tag Manager: '+(T.gtm.length?T.gtm.join(', '):'none found'),'Meta Pixel: '+(T.metaPixel?'present in page source':'not found'),'TikTok Pixel: '+(T.tiktokPixel?'present in page source':'not found')],
+   'Install analytics and the ad pixels before spending on traffic — unmeasured traffic cannot be improved. Presence in page source is reported as presence only, never as \u201Cworking correctly\u201D.','page source scan');
+  add('vision','Vision / media',T.imgs===0?'NOT_APPLICABLE':T.imgsNoAlt===0?'PASS':(T.imgsNoAlt/T.imgs>0.5?'GAP':'PARTIAL'),
+   ['Images on the homepage: '+T.imgs,'Images with no usable alt text: '+T.imgsNoAlt],
+   'Write alt text that says what the image shows — vision models read it.','page source scan');
+  add('schema','Structured data (schema)',T.ldTypes.length?(T.ldTypes.indexOf('unparseable')>=0?'PARTIAL':'PASS'):'GAP',
+   ['JSON-LD blocks found: '+T.ldTypes.length+(T.ldTypes.length?' — types: '+T.ldTypes.join(', '):'')],
+   'Add JSON-LD for the business, its services and its FAQs so engines can lift the facts directly.','page source scan');
+  add('llmviz','LLM visibility',llms.ok?'PASS':(T.ldTypes.length?'PARTIAL':'GAP'),
+   ['llms.txt: '+(llms.ok?'fetched':'not read ('+llms.why+')'),'Structured data types: '+(T.ldTypes.length?T.ldTypes.join(', '):'none')],
+   'Publish an llms.txt and keep the schema current — that is the file and the format the answer engines read first.','browser fetch + page source');
+  var amz=String(inp.amazon||'unknown');
+  add('amazon','Amazon presence',amz==='no'?'NOT_APPLICABLE':T.social.amazon?'PARTIAL':'TO_VERIFY',
+   amz==='no'?['Marked \u201Cdoes not sell on Amazon\u201D in the audit form.']:T.social.amazon?['An Amazon store/product link appears in the page source — presence only; the listing itself was not read.']:['No Amazon link found in the fetched page source.'],'','page source scan');
+  add('amazonListing','Amazon listing',amz==='no'?'NOT_APPLICABLE':'TO_VERIFY',
+   ['Listing quality cannot be read from this browser — it needs the listing page or the seller account. Not graded here.'],'','not measurable from here');
+ }else{
+  [['clarity','Message clarity'],['architecture','Site architecture'],['measurement','Measurement'],['vision','Vision / media'],['schema','Structured data (schema)'],['llmviz','LLM visibility'],['amazon','Amazon presence'],['amazonListing','Amazon listing']].forEach(function(x){add(x[0],x[1],NC,[fetchWhy],'','not measured — page not fetched')});
+ }
+ add('aeoScore','AI-readiness score (GeoReady)',NC,['The GeoReady engine is not wired to this app, so no score is shown. An unmeasured score would be invented.'],'','GeoReady — NOT CONNECTED');
+ var prof=inp.profile||null;
+ add('profile','Cryptographic profile',prof?'PASS':'GAP',
+  prof?['A sealed profile rides with this business: '+prof.name+' — SHA-256 '+String(prof.hash||'').slice(0,16)+'\u2026 — a prospect record, not anchored']:['No sealed cryptographic profile in this app matches this website or business name.'],
+  prof?'':'Build and seal the cryptographic profile (Trust Registry) so the business carries checkable credentials.','this app\u2019s sealed profiles');
+ /* Judgment checks — a keyed AI lane, grounded in the fetched text only. */
+ var judgeLanes=FGAI.configured().slice();['deepseek','xai'].forEach(function(p){if(devKey(p)&&judgeLanes.indexOf(p)<0)judgeLanes.push(p)});
+ var judgeWhy=!home.ok?fetchWhy:(!judgeLanes.length?'No AI key on this device — the judgment checks were not run. Add a key in Profile \u2192 AI setup.':'');
+ var judged=null;
+ if(home.ok&&judgeLanes.length){
+  var plain=home.text.replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').slice(0,5000);
+  var jp='You are judging a business homepage for an AEO audit. Judge ONLY from the page text below — invent nothing. Business: '+(inp.businessName||host)+' · Services: '+(inp.services||'not stated')+' · City: '+((inp.city||'')+' '+(inp.state||'')).trim()+'\nReply with JSON only, no prose: {"intent":{"status":"PASS|PARTIAL|GAP","evidence":["short quoted or paraphrased facts from the text"]},"aeo":{"status":"PASS|PARTIAL|GAP","evidence":["..."]}}\nintent = does the page clearly match what a buyer searching for these services wants (who, what, where, how to hire)?\naeo = does the page answer buyer questions directly, in plain statements an answer engine can quote?\nPAGE TEXT:\n'+plain;
+  try{
+   var jr=await FGAI.chat({provider:judgeLanes[0],temperature:0.2,system:'You judge web pages for an audit. JSON only. Never invent facts about the business.',messages:[{role:'user',content:jp}]});
+   if(jr&&jr.j&&jr.j.text){var mt=String(jr.j.text).match(/\{[\s\S]*\}/);if(mt){var jj=JSON.parse(mt[0]);var okS=function(x){return x&&['PASS','PARTIAL','GAP'].indexOf(x.status)>=0&&Array.isArray(x.evidence)};if(okS(jj.intent)&&okS(jj.aeo))judged={intent:jj.intent,aeo:jj.aeo,by:PNAME[jr.j.provider||'']||'AI lane',model:jr.j.model||''}}}
+   if(!judged)judgeWhy='The AI lane answered, but not in the format the audit can file — the judgment checks were not used.';
+  }catch(e){judgeWhy='The AI lane did not answer — the judgment checks were not run.'}
+ }
+ if(judged){
+  add('intent','Search intent',judged.intent.status,judged.intent.evidence.slice(0,4),'Speak to the buyer\u2019s actual job in the first screen: service, place, proof, next step.',judged.by+' · '+judged.model+' — judged on the fetched homepage text only');
+  add('aeo','Answer-engine readiness',judged.aeo.status,judged.aeo.evidence.slice(0,4),'Answer the top buyer questions in plain, quotable statements on the page.',judged.by+' · '+judged.model+' — judged on the fetched homepage text only');
+ }else{
+  add('intent','Search intent',NC,[judgeWhy],'','not measured');
+  add('aeo','Answer-engine readiness',NC,[judgeWhy],'','not measured');
+ }
+ var trkStates=T?null:'NOT CHECKED — page not fetched';
+ var tracking={
+  metaPixel:{state:T?(T.metaPixel?'present in page source':'not found in page source'):trkStates,id:'',connection:''},
+  tiktokPixel:{state:T?(T.tiktokPixel?'present in page source':'not found in page source'):trkStates,id:'',connection:''},
+  googleAnalytics:{state:T?(T.ga.length?'present in page source':'not found in page source'):trkStates,ids:T?T.ga:[],connection:''},
+  googleTagManager:{state:T?(T.gtm.length?'present in page source':'not found in page source'):trkStates,ids:T?T.gtm:[]},
+  facebook:{state:T?(T.social.facebook?'linked from page source':'not found in page source'):trkStates,href:T?T.social.facebook:'',resolves:''},
+  instagram:{state:T?(T.social.instagram?'linked from page source':'not found in page source'):trkStates,href:T?T.social.instagram:'',resolves:''},
+  tiktok:{state:T?(T.social.tiktok?'linked from page source':'not found in page source'):trkStates,href:T?T.social.tiktok:'',resolves:''},
+  leadCapture:{form:T?(T.hasForm?'form tag found in page source':'no form tag found'):trkStates,clickToCall:T?(T.hasTel?'tel: link found':'no tel: link found'):trkStates,booking:T?(T.hasBooking?'booking link found':'no booking link found'):trkStates}
+ };
+ add('tracking','Tracking layer',T?(((T.ga.length||T.gtm.length||T.metaPixel||T.tiktokPixel))?'PARTIAL':'GAP'):NC,
+  T?['Detail in the tracking table below — presence in page source only, never upgraded to \u201Cconnected to the right account\u201D without platform-side verification.']:[fetchWhy],
+  'Verify each pixel inside its own platform account — that check needs the client\u2019s platform access.','page source scan');
+ var counts={};F.forEach(function(f){counts[f.status]=(counts[f.status]||0)+1});
+ var rows=F.map(function(f,i){return {n:String(i+1),name:f.title,status:f.status,by:f.by}});
+ var money;
+ if((inp.keywords||[]).length){
+  var mrows=inp.keywords.map(function(k){
+   var share=(!k.position||k.position>10)?0.53:(k.position<=3?0:0.35);
+   var lost=Math.round(k.volume*share);
+   return {term:k.term,volume:k.volume,cpc:k.cpc,position:k.position,lostClicks:lost,monthlyValue:Math.round(lost*k.cpc*100)/100};
+  });
+  money={available:true,rows:mrows,totalLostClicks:mrows.reduce(function(a,x){return a+x.lostClicks},0),totalMonthlyValue:Math.round(mrows.reduce(function(a,x){return a+x.monthlyValue},0)*100)/100,
+   method:'Lost clicks = monthly searches \u00D7 the click share of the positions the business is missing, from the keyword inputs typed into this audit. Money = lost clicks \u00D7 cost per click \u2014 the price of buying the same visibility through ads.',
+   curve:'Click-share curve used (stated, not measured): a business outside the top 3 misses the top-3 share, taken as \u224853% of clicks; positions 4\u201310 miss \u224835%. Every figure on this page is an ESTIMATE from those inputs.'};
+ }else money={available:false,reason:'No keyword data for this run — type terms into the keyword fields on the audit form, or connect OpenSEO on the Mac. No money math is shown without inputs.'};
+ var verdict=(home.ok?'The homepage was fetched and measured from this browser. ':'The homepage could not be fetched from this browser, so the page-source checks read NOT CONNECTED. ')
+  +'PASS '+(counts.PASS||0)+' · PARTIAL '+(counts.PARTIAL||0)+' · GAP '+(counts.GAP||0)+' · NOT CONNECTED '+(counts[NC]||0)+'. AI-readiness score: NOT CONNECTED (GeoReady not wired). No outcome is guaranteed; the fixes are re-measured on the next dated scan.';
+ return {host:host,url:url,fetchedAt:new Date().toISOString(),pagesCrawled:pages,business:{businessName:inp.businessName||host},findings:F,rows:rows,counts:counts,verdict:verdict,moneyMath:money,tracking:tracking};
+}
+async function mbLoadEngines(){
+ var el=$('aeo-engines');if(!el)return;
+ var lanes=FGAI.configured().map(function(p){return PNAME[p]}).join(', ');
+ MB.engines=[
+  {id:'Page-source scan (this device)',state:'READY',detail:'Runs in your browser: fetches the homepage, robots.txt, sitemap.xml and llms.txt and measures what actually comes back. Most sites block browser fetches (CORS) — then the page checks read NOT CONNECTED instead of guessing.'},
+  {id:'AI judgment lane',state:lanes?('KEYED — '+lanes):'NOT CONNECTED',detail:lanes?'Intent and answer-readiness are judged by the keyed brain that answers, on the fetched page text only.':'No AI key on this device — the judgment checks read NOT CONNECTED. Add a key in Profile \u2192 AI setup.'},
+  {id:'OpenSEO (keyword data)',state:'NOT CONNECTED',detail:'Runs on your Mac; until its endpoint is wired in, keyword data comes only from the typed-in fields on the audit form and the money math stays an ESTIMATE from those inputs.'},
+  {id:'GeoReady score',state:'NOT CONNECTED',detail:'Not wired to this app — the AI-readiness score is never invented; reports say NOT CONNECTED for it.'},
+  {id:'Server audit engine (legacy /api/audit)',state:'NOT ON THIS HOSTING',detail:'The old server engine does not exist on the GitHub Pages + Supabase stack. The audit runs on this device, above.'}
+ ];
+ el.innerHTML=MB.engines.map(function(e){return '<div class="kv"><span>'+esc(e.id)+'</span><b>'+esc(e.state)+'</b></div><div class="t2">'+esc(e.detail)+'</div>'}).join('');
 }
 function aeoAuditHtml(){
  var l=workLeadObj(),s=l?leadShown(l):null;
@@ -6580,12 +6808,12 @@ Object.assign(A,{
   var prof=mbProfileFor(url,nm);
   var terms=[].slice.call(document.querySelectorAll('.kw-term')),vols=[].slice.call(document.querySelectorAll('.kw-vol')),cpcs=[].slice.call(document.querySelectorAll('.kw-cpc')),poss=[].slice.call(document.querySelectorAll('.kw-pos'));
   var keywords=terms.map(function(t,i){return {term:t.value.trim(),volume:parseFloat(vols[i].value)||0,cpc:parseFloat(cpcs[i].value)||0,position:parseInt(poss[i].value)||null}}).filter(function(k){return k.term&&k.volume>0&&k.cpc>0});
-  if(msg)msg.innerHTML='<div class="note info">Scanning the website — a full crawl takes a few seconds…</div>';
-  var r=await mbApi('/api/audit',{action:'run',url:url,businessName:nm,city:($('aeo-city')||{}).value||'',state:($('aeo-state')||{}).value||'',services:($('aeo-services')||{}).value||'',amazon:($('aeo-amazon')||{}).value||'unknown',profile:prof,keywords:keywords});
-  if(r.status!==200||!r.json.ok){if(msg)msg.innerHTML='<div class="note bad">'+esc((r.json&&r.json.message)||'The audit did not answer.')+'</div>';return}
-  var rep=Object.assign({id:mbId('AUD')},r.json);
+  if(msg)msg.innerHTML='<div class="note info">Scanning the website from this device \u2014 fetching the pages and running the checks\u2026</div>';
+  var rep=await mbRunAuditLocal({url:url,businessName:nm,city:($('aeo-city')||{}).value||'',state:($('aeo-state')||{}).value||'',services:($('aeo-services')||{}).value||'',amazon:($('aeo-amazon')||{}).value||'unknown',profile:prof,keywords:keywords});
+  rep.id=mbId('AUD');
+  
   S.audits=(S.audits||[]).concat([rep]);if(S.audits.length>5)S.audits=S.audits.slice(-5);
-  govCharge('AEO 9 Audit — '+rep.host,'Local scan (this server)',0);
+  govCharge('AEO 9 Audit — '+rep.host,'Local scan (this device)',0);
   MB.lastReport=rep.id;save();render();auGo('au-aeo');
   toast('Audit complete \u2713 — the dated report is in the AEO 9 Audit section.'+(prof?' The sealed profile for '+prof.name+' rode along.':''));
  },
@@ -7177,6 +7405,17 @@ function qualPrompt(l,formText){
 }
 function qualLog(q,action,mode){q.log=q.log||[];q.log.push({at:new Date().toISOString(),action:action,mode:mode})}
 async function qualBankFile(l,q){
+ if(fgSbOn()&&window.FG_LEADS){
+  if(!SYNC.signedIn){q.bank='Leads Bank: pending \u2014 sign in to file (the bank opens with your account now, no code)';qualLog(q,'Leads Bank filing skipped \u2014 not signed in','AUTO');return}
+  try{
+   var s=leadShown(l);
+   var rec={key:leadKey(l),bankKey:leadKey(l),name:l.name,type:(s.type||l.type||'Freight Greatz Quote lead'),contact:s.contact||'',phone:s.phone||'',email:s.email||'',city:l.city||'',state:l.state||'',source:'Freight Greatz app \u2014 AI qualification',heat:q.stamp,score:(typeof q.score==='number'?q.score:null),reason:(q.reasons||[]).join(' '),movingFreight:q.needsSummary||''};
+   var fr=await FG_LEADS.file([rec]);
+   if(fr.ok){q.bank=fr.imported>0?'Filed to the Leads Bank \u2713':'Already on file in the Leads Bank';qualLog(q,'Leads Bank: '+q.bank,'AUTO');if(window.FGV)FGV.ensureLead(l);}
+   else{q.bank='Leads Bank filing did not go through \u2014 '+(fr.message||'the bank did not answer');qualLog(q,q.bank,'AUTO')}
+  }catch(e){q.bank='Leads Bank filing did not go through \u2014 could not reach the bank';qualLog(q,q.bank,'AUTO')}
+  return;
+ }
  if(!bankCode()){q.bank='Leads Bank: pending \u2014 bank code required';qualLog(q,'Leads Bank filing skipped \u2014 no bank code on this device','AUTO');return}
  try{
   var s=leadShown(l);
@@ -7859,10 +8098,10 @@ function vAuto(){
  h+=autoSectionHtml();
  h+='<div class="h2">Connectors</div>';
  h+=srvRow('FMCSA lookup',V.res?'CONNECTED (responded)':'NOT CONNECTED','Server-side. The FMCSA key lives on the server — nothing to enter here. Test it in Carrier verify.');
- h+=srvRow('Leads Bank server',L2.live?'CONNECTED':'NOT CONNECTED','Server-side. Unlocked by your site access code (set it in Profile). New daily leads file into this bank automatically.');
+ h+=srvRow('Leads Bank',L2.live?'CONNECTED':'NOT CONNECTED','Your leads in Supabase (public.leads), scoped to your account by row-level security. Opens with your signed-in account — no access code on this stack. New leads land here through the Lead Engine → CRM → Supabase backfill.');
  h+=srvRow('ChatGPT',AI.provs&&AI.provs.openai&&AI.provs.openai.configured?'CONNECTED':'NOT CONNECTED','Server-side. Its key (OPENAI_API_KEY) lives in the host settings page — this app never stores it.');
  h+=srvRow('Grok',AI.provs&&AI.provs.xai&&AI.provs.xai.configured?'CONNECTED':'NOT CONNECTED','Server-side. Its key (XAI_API_KEY) lives in the host settings page — this app never stores it.');
- h+=keyRow('gemini')+keyRow('groq')+keyRow('openrouter')+keyRow('anthropic');
+ h+=keyRow('gemini')+keyRow('groq')+keyRow('openrouter')+keyRow('anthropic')+keyRow('deepseek')+keyRow('xai');
  h+='<div class="card"><div class="row sb"><b>HubSpot</b>'+st(hsS)+'</div>'+(HS.msg?'<div class="t2">'+esc(HS.msg)+'</div>':'')+'<div class="acts"><button class="btn sm" data-act="hsTest">Test HubSpot</button></div><div class="t2">Needs a HubSpot private-app token on the server (HUBSPOT_TOKEN). There is no token field in this app — the token never goes in a browser. The test asks HubSpot itself and reads CONNECTED only on a real answer. When connected, each lead gets a working "Send to HubSpot" button.</div></div>';
  h+='<div class="h2">Not set up</div><div class="card">'+CONNS.map(function(x){return '<div class="axis"><span>'+x+'</span><span class="pill">NOT SET UP</span></div>'}).join('')+'<div class="t2" style="margin-top:6px">These are not connected inside this app, and this page cannot connect them. Some of them — Gmail, Google Calendar, Drive, Sheets, Contacts — are connected on Muse\'s side instead: ask Muse in chat to use them. The social apps that used to be listed here (Facebook, Instagram, TikTok, YouTube, LinkedIn, WhatsApp, Telegram) were duplicates, so they came off this list: your profiles for them live in Profile, and the Communications page (More, Dispatch & Operations) is where you reach people on them. Discord lives there too.</div></div>';
  h+='<div class="note info">Device-only credentials stay on this device. Running a connector while your device is off needs a separate, explicitly approved secure server mode. That is not set up.</div>';
@@ -8143,15 +8382,13 @@ async function fgQualCore(name,formText,contact){
  var stamp=['HOT','WARM','NURTURE'].indexOf(String(j.stamp||'').toUpperCase())>=0?String(j.stamp).toUpperCase():'NURTURE';
  var q={at:new Date().toISOString(),provider:out.provider,stamp:stamp,score:Math.max(0,Math.min(100,parseInt(j.score,10)||0)),reasons:Array.isArray(j.reasons)?j.reasons:[],needsSummary:String(j.needsSummary||''),gates:j.gates||{},gaps:Array.isArray(j.gaps)?j.gaps:[],replyDraft:String(j.replyDraft||''),outreachDraft:String(j.outreachDraft||''),bank:'',hubspot:'Not synced',log:[]};
  fgQualLog(q,'AI qualification ran ('+stamp+' '+q.score+'/100)','AUTO');
- var a=(typeof fgAcct==='function')?fgAcct():{code:''};
- if(a&&a.code){
+ if(window.FG_LEADS&&typeof SYNC!=='undefined'&&SYNC.signedIn){
   try{
-   var r=await fetch(FG_MAP_API+'/api/leads-bank',{method:'POST',headers:{'x-bank-code':a.code,'content-type':'application/json'},body:JSON.stringify({action:'import',leads:[{key:name,name:name,type:'Needs Analysis lead',contact:contact||'',source:'Freight Greatz main app \u2014 AI qualification',urgency:stamp,heat:stamp,reason:(q.reasons||[]).join(' '),note:q.needsSummary||''}]})});
-   var bj=await r.json().catch(function(){return null});
-   if(r.ok&&bj)q.bank=bj.imported>0?'Filed to the Leads Bank \u2713':'Already on file in the Leads Bank';
-   else q.bank='Leads Bank filing FAILED \u2014 '+((bj&&bj.message)||'the server did not answer');
-  }catch(e){q.bank='Leads Bank filing FAILED \u2014 could not reach the server'}
- }else q.bank='Leads Bank: pending \u2014 bank code required';
+   var fr2=await FG_LEADS.file([{key:name,bankKey:name,name:name,type:'Needs Analysis lead',contact:contact||'',source:'Freight Greatz main app \u2014 AI qualification',heat:stamp,score:q.score,reason:(q.reasons||[]).join(' '),movingFreight:q.needsSummary||''}]);
+   if(fr2.ok)q.bank=fr2.imported>0?'Filed to the Leads Bank \u2713':'Already on file in the Leads Bank';
+   else q.bank='Leads Bank filing FAILED \u2014 '+(fr2.message||'the bank did not answer');
+  }catch(e){q.bank='Leads Bank filing FAILED \u2014 could not reach the bank'}
+ }else q.bank='Leads Bank: pending \u2014 sign in to file to the bank (it opens with your account now, no code)';
  fgQualLog(q,'Leads Bank: '+q.bank,'AUTO');
  fgQualLog(q,'HubSpot: not synced \u2014 HubSpot is not connected yet','\u2014');
  if(stamp==='HOT'){

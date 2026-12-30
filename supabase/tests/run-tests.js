@@ -6,7 +6,8 @@
  */
 const suites = [
   ['vault transport', require('./vault-transport.test').cases],
-  ['profile directory', require('./profile-directory.test').cases]
+  ['profile directory', require('./profile-directory.test').cases],
+  ['leads bank + sync', require('./leads-sync.test').cases]
 ];
 
 (async () => {
