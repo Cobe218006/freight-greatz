@@ -411,6 +411,42 @@ button.logo{background:none;border:0;padding:0;cursor:pointer}
 :root:not([data-theme="light"]) .pill.bad,:root:not([data-theme="light"]) .note.bad,:root:not([data-theme="light"]) .msg.e{color:#FF9A9A}
 :root:not([data-theme="light"]) .msg.u{background:#1A3348;border-color:#2A3344}
 :root:not([data-theme="light"]) .msg.a{background:#1C2230;border-color:#2A3344}
+
+/* ===== 2026-12-30 cleanup: Cloud9 index, one Call System, docked workbench frame, quiet .b44 ===== */
+.c9rows{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.c9row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--ink);cursor:pointer;font:inherit}
+.c9row:hover{border-color:var(--accent)}
+.c9row .t{flex:1;min-width:0}
+.c9row .t b{display:block;font-size:14.5px}
+.c9row .t span{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.4}
+.c9row .chev{color:var(--muted);font-size:20px;flex:none}
+.c9back{display:flex;align-items:center;gap:10px;margin:2px 0 6px}
+.c9back .t{flex:1;font-family:var(--disp);font-size:16px;font-weight:700}
+.c9step{display:flex;align-items:center;gap:8px;margin:18px 0 2px;font-family:var(--disp);font-size:12.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.c9step .n{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:12px;flex:none}
+/* Workbench frame: a pane inside the app, beside the panel — the app frame and nav stay on screen */
+#studio{left:calc(var(--rail) + var(--pw) + 20px);top:10px;right:10px;bottom:10px;width:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+#studio header{background:var(--panel);flex-wrap:wrap}
+#studio .wbrow{display:none;gap:6px;flex-wrap:wrap;width:100%}
+#studio .wbrow.on{display:flex}
+#studio .wbrow .btn[aria-current="true"]{border-color:var(--accent);color:var(--accent)}
+#studio iframe{background:var(--panel)}
+@media (max-width:860px){
+  #studio{left:6px;right:6px;top:8px;bottom:calc(62px + env(safe-area-inset-bottom));width:auto;border-radius:16px}
+}
+/* .b44 surfaces (Cloud9 + Vault panels only) quieted to the one app language */
+.b44{font-family:var(--font)}
+.b44-hero{background:var(--panel2);border-color:var(--line);animation:none}
+.b44-hero canvas{display:none}
+.b44-hero h3{font-family:var(--disp);color:var(--ink)}
+.b44-hero .sub{color:var(--muted)}
+.b44 .vault-card{background:var(--panel);border-color:var(--line)}
+.b44 .vault-card h3{font-family:var(--disp);color:var(--ink)}
+.b44 .btn{border-radius:8px}
+.b44 .bar>i{background:var(--b44acc)}
+.b44 .bar>i.warn{background:#F59F00}
+.b44 .bar>i.bad{background:#E03131}
+.b44 input,.b44 select,.b44 textarea{background:var(--panel2);border-color:var(--line);color:var(--ink)}
 </style>
 <style>
 /* ===== transplanted page styles (scoped) ===== */
@@ -2067,7 +2103,7 @@ try{var _ge=localStorage.getItem('fg_sync_email');var _gok=!!((_ge&&localStorage
 <div id="toast" role="status" hidden></div>
 
 <div id="studio" hidden>
-  <header><b id="studioT">Tool</b><a class="btn sm" id="studioL" href="#" target="_blank" rel="noopener">Open in its own tab</a><button class="btn sm" type="button" id="studioX">Close</button></header>
+  <header><b id="studioT">Tool</b><button class="btn sm" type="button" id="studioX">\u2190 Back</button><div class="wbrow" id="studioWB"><button class="btn sm" data-act="studio" data-id="proof-vault.html" data-t="Proof Vault" data-wb="vault">Proof Vault</button><button class="btn sm" data-act="studio" data-id="oeip-workbench.html" data-t="OEIP Workbench" data-wb="vault">OEIP</button><button class="btn sm" data-act="studio" data-id="modules/tehri.html" data-t="TEHRI Workbench" data-wb="vault">TEHRI</button><button class="btn sm" data-act="studio" data-id="modules/proof-vault-local.html" data-t="Quantum Workbench \u2014 Quantum Sovereign Matrix" data-wb="vault">Quantum Workbench</button></div></header>
   <iframe id="studioF" title="Embedded tool" allow="microphone; camera; clipboard-write"></iframe>
 </div>
 
@@ -3564,13 +3600,13 @@ function c9Head(){
  +'<div class="card"><b>How the three centers divide the work.</b><div class="t2">Cloud9 works the leads and builds the proof. Proof Vault holds the records, credentials and claims. Greatz AI teaches and runs the workflows. Where a capability used to live in more than one app, it has ONE home now \u2014 nothing was cut.</div></div>'
 }
 function tehriPanel(){
- return '<div class="h2">Proof of Investigation · TEHRI Workbench — your original</div><div class="card"><b>TEHRI — claim investigation, folded in with the rest</b><div class="t2">Claim investigation: evidence for and against, source-quality grading, adversarial review, and what would change the assessment. Your original module, byte for byte — opens in the app frame, here in Claims alongside OEIP. Its automated Investigator runs in claude.ai; outside it, that button disables itself and the manual form still works — the file says so itself.</div><div class="acts"><button class="btn p sm" data-act="studio" data-id="modules/tehri.html" data-t="TEHRI Workbench">Open TEHRI</button></div></div>'+wlNote('TEHRI')
+ return '<div class="h2">Proof of Investigation · TEHRI Workbench — your original</div><div class="card"><b>TEHRI — claim investigation, folded in with the rest</b><div class="t2">Claim investigation: evidence for and against, source-quality grading, adversarial review, and what would change the assessment. Your original module, byte for byte — opens in the app frame, here in Claims alongside OEIP. Its automated Investigator runs in claude.ai; outside it, that button disables itself and the manual form still works — the file says so itself.</div><div class="acts"><button class="btn p sm" data-act="studio" data-id="modules/tehri.html" data-t="TEHRI Workbench" data-wb="vault">Open TEHRI</button></div></div>'+wlNote('TEHRI')
 }
 function pvPanel(){
- return '<div class="h2">Proof of Cryptographic Records · Proof Vault — your original</div><div class="card"><b>Proof Vault by Freight Greatz</b><div class="t2">Your own standalone file, kept byte for byte — SHA-256 aef739f1cb91c8db…. The full original: the hash-chained ledger, the 4-Gate qualification, the fail-closed Evidence Assessment, the tamper test, independent reviews, and JSON + CSV export. It keeps its own ledger on this device (fgproofvault.v1) — records sealed through the old module are still there, because both use the same store. A seal proves a record is unchanged; it does not prove the claim is true. NOT ANCHORED.</div><div class="acts"><button class="btn p sm" data-act="studio" data-id="proof-vault.html" data-t="Proof Vault">Open Proof Vault</button></div></div>'+wlNote('The Proof Vault')
+ return '<div class="h2">Proof of Cryptographic Records · Proof Vault — your original</div><div class="card"><b>Proof Vault by Freight Greatz</b><div class="t2">Your own standalone file, kept byte for byte — SHA-256 aef739f1cb91c8db…. The full original: the hash-chained ledger, the 4-Gate qualification, the fail-closed Evidence Assessment, the tamper test, independent reviews, and JSON + CSV export. It keeps its own ledger on this device (fgproofvault.v1) — records sealed through the old module are still there, because both use the same store. A seal proves a record is unchanged; it does not prove the claim is true. NOT ANCHORED.</div><div class="acts"><button class="btn p sm" data-act="studio" data-id="proof-vault.html" data-t="Proof Vault" data-wb="vault">Open Proof Vault</button></div></div>'+wlNote('The Proof Vault')
 }
 function qsmPanel(){
- return '<div class="h2">Proof of Covenant · Quantum Workbench — Quantum Sovereign Matrix</div><div class="card"><b>Quantum Workbench · Quantum Sovereign Matrix</b><div class="t2">The Quantum Sovereign Matrix build from your master folder, the file exactly as it shipped: evidence-file fingerprinting, covenant signing with a real ECDSA key pair, an affidavit and an evidence package, and the zero-trust digest inspector. Honest limit, in its own design: it stores nothing — keys and seals live only while it is open and are gone on reload.</div><div class="acts"><button class="btn p sm" data-act="studio" data-id="modules/proof-vault-local.html" data-t="Quantum Workbench — Quantum Sovereign Matrix">Open the Quantum Workbench</button></div></div>'+wlNote('The Quantum Workbench')
+ return '<div class="h2">Proof of Covenant · Quantum Workbench — Quantum Sovereign Matrix</div><div class="card"><b>Quantum Workbench · Quantum Sovereign Matrix</b><div class="t2">The Quantum Sovereign Matrix build from your master folder, the file exactly as it shipped: evidence-file fingerprinting, covenant signing with a real ECDSA key pair, an affidavit and an evidence package, and the zero-trust digest inspector. Honest limit, in its own design: it stores nothing — keys and seals live only while it is open and are gone on reload.</div><div class="acts"><button class="btn p sm" data-act="studio" data-id="modules/proof-vault-local.html" data-t="Quantum Workbench — Quantum Sovereign Matrix" data-wb="vault">Open the Quantum Workbench</button></div></div>'+wlNote('The Quantum Workbench')
 }
 function appClaimsHtml(){
  var h='<div class="h2" id="ws-claims">Proof of Insurance Claims · Claims sealed in this app ('+S.claims.length+')</div>';
@@ -3580,7 +3616,7 @@ function appClaimsHtml(){
  return h
 }
 function oeipPanel(){
- return '<div class="h2">Proof of Insurance Claims · OEIP Workbench — your original</div><div class="card"><b>OEIP Workbench</b><div class="t2">Your own uploaded file — the expanded build (Nov 30), kept byte for byte — SHA-256 89109d58a596de70…. Ed25519 signing and keyring, signed records and reviews, the claims engine, the sealed logic engine and the vault: the full original, not a copy. Its Ask and Contracts tabs use tools that only exist inside claude.ai, and the file says so itself; everything local — records, verify, reviews, keys — works here.</div><div class="acts"><button class="btn p sm" data-act="studio" data-id="oeip-workbench.html" data-t="OEIP Workbench">Open OEIP Workbench</button></div></div>'+wlNote('The OEIP Workbench')+appClaimsHtml()
+ return '<div class="h2">Proof of Insurance Claims · OEIP Workbench — your original</div><div class="card"><b>OEIP Workbench</b><div class="t2">Your own uploaded file — the expanded build (Nov 30), kept byte for byte — SHA-256 89109d58a596de70…. Ed25519 signing and keyring, signed records and reviews, the claims engine, the sealed logic engine and the vault: the full original, not a copy. Its Ask and Contracts tabs use tools that only exist inside claude.ai, and the file says so itself; everything local — records, verify, reviews, keys — works here.</div><div class="acts"><button class="btn p sm" data-act="studio" data-id="oeip-workbench.html" data-t="OEIP Workbench" data-wb="vault">Open OEIP Workbench</button></div></div>'+wlNote('The OEIP Workbench')+appClaimsHtml()
 }
 
 /* ---------- working lead, profile builder, evidence, How I Can Help, business profiles ---------- */
@@ -3873,7 +3909,7 @@ function rpPanel(){
  +(rec?ddHeadlineHtml(l):'<div class="t2">No deep dive on this lead yet — the prep is thin until one runs. The Deep Dive above builds the proof this bench practices on.</div>')
  +((rec&&rec.angles&&rec.angles.length)?'<div class="t2"><b>What you can sell this client:</b> '+esc(rec.angles[0].pitch)+' — '+esc(rec.angles[0].gap)+'</div>':'')
  +'<div class="t1" style="margin-top:8px">Live role play</div>'
- +'<div class="t2">The Cloud 9 sales coach plays the buyer at '+esc(l.name)+' — skeptical, in character — using only the prep above. It runs in the assistant inside AI ISR, right below in this same Cloud9 workbench. Say "stop" any time and it debriefs: what landed, what to fix, one line to try next time.</div>'
+ +'<div class="t2">The Cloud 9 sales coach plays the buyer at '+esc(l.name)+' — skeptical, in character — using only the prep above. It runs in the assistant inside AI ISR — step 2 of this Call System, SITH 9, opens that chat. Say "stop" any time and it debriefs: what landed, what to fix, one line to try next time.</div>'
  +'<div class="acts"><button class="btn ai" data-act="rpStart" data-id="'+esc(leadKey(l))+'">Start role play on this lead</button>'+(rec?'':'<button class="btn sm" data-act="ddRun" data-id="'+esc(leadKey(l))+'">Run the deep dive first</button>')+'<button class="btn sm" data-act="openLead" data-id="'+esc(leadKey(l))+'">Transition — open the live lead</button></div>'
  +'<div class="t1" style="margin-top:8px">Role-play workflows (Cloud 9 sales)</div><div class="acts"><button class="btn sm" data-act="gaiRun" data-id="coldcall">Cold-call script builder</button><button class="btn sm" data-act="gaiRun" data-id="roleplay">Objection roleplay</button><button class="btn sm" data-act="gaiRun" data-id="debrief">Post-call debrief</button></div></div>';
  return h;
@@ -3893,7 +3929,7 @@ function sith9Panel(){
  else{h+='<div class="row sb" style="margin-top:10px"><span class="t1">Reference blocks</span><button class="btn sm" data-act="sithBlocksHide">Store the blocks away</button></div>'
  +'<div class="t1" style="margin-top:10px">Functions — preparing the lead</div>'
  +kvRow('Live chat with the coach','The Cloud 9 sales coach, in the assistant below (inside AI ISR). Ask it for the cold-call script, the opener and the discovery questions for the working lead. It works only from facts on the record and names what is NOT verified instead of filling it in.')
- +kvRow('Role play on the real lead','The coach plays the buyer at the working lead\'s company — skeptical, in character — using only the recorded prep: why we call, who we call, the gate verdict, the deep-dive angle. Say "stop" and it debriefs: what landed, what to fix, one line to try next time. Start it from Role play preparation, right above.')
+ +kvRow('Role play on the real lead','The coach plays the buyer at the working lead\'s company — skeptical, in character — using only the recorded prep: why we call, who we call, the gate verdict, the deep-dive angle. Say "stop" and it debriefs: what landed, what to fix, one line to try next time. Start it from step 1, Role play preparation, above.')
  +kvRow('Deep Dive in the chat','"Take it into the SITH 9 chat" on a finished Deep Dive loads the Cloud Nine 4545-method audit into the chat: verified facts with their sources, FMCSA authority and safety status, how Freight Greatz fits, every gap named, and the first call — opener, 3 discovery questions, next step.')
  +kvRow('Coach modes','One chat window, modes picked in the chat: Cloud 9 sales coach · TEHRI investigator · OEIP (your instructions) · Tutor (learning) · Thinking partner · Greatz Intelligence · Greatz AI teacher · Help (this app).')
  +kvRow('Ask about a sealed record','"Ask SITH 9 about this" on any Vault record loads that record into the chat and works out what to check or do next with it.')
@@ -3922,32 +3958,40 @@ function c9FrameHtml(){
  +'<div class="kv"><span>KPIs — counted from real records</span><b>Leads '+total+' · HOT '+hot+' · WARM '+warm+' · COLD '+cold+' · Incomplete / unrated '+inc+' · With a phone to call '+callable+' · Clients '+clients+(stageTxt?' · Pipeline: '+stageTxt:'')+'</b></div>'
  +'<div class="t2">No invented metrics — every number above is counted from the lead records in this app right now. The revenue streams worked here: same-day delivery and dispatch, dispatch-only lanes, and the opportunities riding on each lead (financing preparation, NFT factoring readiness, fleet management, route intelligence, TMS and telematics options), gathered in the Opportunities place.</div></div>';
 }
+var C9SUB='';
+var C9SECS=['dd','calls','isr','trust','mkt','aiviz','aeo','growth'];
+var C9_ANCHORS={'au-dd':'dd','au-roleplay':'calls','au-sith9':'calls','au-rpperf':'calls','au-isr':'isr','au-sln':'isr','au-sln-data':'isr','au-trust':'trust','au-aiviz':'aiviz','au-aeo':'aeo','au-buyer':'growth','au-client':'growth','au-packages':'growth','au-mapsimp':'growth'};
+function c9Row(id,t,d){return '<button class="c9row" data-act="c9open" data-id="'+id+'"><span class="t"><b>'+t+'</b><span>'+d+'</span></span><span class="chev">›</span></button>'}
+function c9BackBar(t){return '<div class="c9back"><button class="btn sm" data-act="c9back">← Cloud9</button><span class="t">'+t+'</span></div>'}
+function c9Section(id){
+ if(id==='dd')return c9BackBar('Deep Dive')+'<div id="au-dd">'+ddPanel()+'</div>';
+ if(id==='calls')return c9BackBar('Call System')
+  +'<div class="card"><b>One call system.</b><div class="t2">Prep, practice and performance in one place, in that order: prepare on the lead\u2019s real proof, practice the call against the SITH 9 coach, then read the measured performance of the sessions you log.</div></div>'
+  +'<div class="c9step"><span class="n">1</span>Prep \u2014 role play preparation</div><div id="au-roleplay">'+rpPanel()+'</div>'
+  +'<div class="c9step"><span class="n">2</span>Practice \u2014 SITH 9, the coach</div><div id="au-sith9">'+sith9Panel()+'</div>'
+  +'<div class="c9step"><span class="n">3</span>Performance \u2014 measured from your sessions</div><div id="au-rpperf">'+rpPerfHtml()+'</div>';
+ if(id==='isr')return c9BackBar('AI ISR \u2014 research &amp; the assistant')+'<div id="au-isr">'+isrPanel()+'</div><div id="au-sln">'+slnPanel()+'</div><div id="au-sln-data">'+slnDataPanel()+'</div>';
+ if(id==='trust')return c9BackBar('Trust layer')+'<div id="au-trust">'+trustLayerHtml()+'</div>';
+ if(id==='mkt')return c9BackBar('Marketing &amp; video')+'<div class="card"><b>Marketing, video and music for the work.</b><div class="t2">The marketing content side runs from here: the Marketing page carries the channels and their true status, and video and music generation live in the Studio connection and the Greatz AI video shelf. Nothing here spends money or posts without your approval.</div><div class="acts"><button class="btn sm" data-act="nav" data-id="marketing">Marketing page</button><button class="btn sm" data-act="nav" data-id="gai">Greatz AI \u2014 video shelf</button></div></div>';
+ if(id==='aiviz')return c9BackBar('AI visibility')+'<div id="au-aiviz">'+aivizHtml()+'</div>';
+ if(id==='aeo')return c9BackBar('AEO 9 \u2014 the audit standard')+'<div id="au-aeo">'+aeoAuditHtml()+'</div>';
+ if(id==='growth')return c9BackBar('Growth systems')+'<div id="au-buyer">'+buyerHtml()+'</div><div id="au-client">'+clientReportHtml()+'</div><div id="au-packages">'+packagesHtml()+'</div><div id="au-mapsimp">'+mapsImportHtml()+'</div>';
+ return '';
+}
 function vSith(){
+ if(C9SECS.indexOf(C9SUB)>=0)return c9Section(C9SUB);
  var h=c9Head()+'<div class="acts" style="margin:6px 0 2px"><button class="btn sm" data-act="nav" data-id="gai">Greatz AI center</button><button class="btn sm" data-act="nav" data-id="more">All workspaces</button><button class="btn sm" data-act="nav" data-id="explore">Home</button></div>'+workBannerHtml();
  h+=c9FrameHtml();
- h+='<div class="h2" style="margin-top:14px">Deep Dive</div>';
- h+='<div id="au-dd">'+ddPanel()+'</div>';
- h+='<div class="h2" style="margin-top:14px">Calls \u2014 role-play prep &amp; SITH 9</div>';
- h+='<div id="au-roleplay">'+rpPanel()+'</div>';
- h+='<div id="au-sith9">'+sith9Panel()+'</div>';
- h+='<div class="h2" style="margin-top:14px">AI ISR \u2014 research &amp; the assistant</div>';
- h+='<div id="au-isr">'+isrPanel()+'</div>';
- h+='<div id="au-sln">'+slnPanel()+'</div>';
- h+='<div id="au-sln-data">'+slnDataPanel()+'</div>';
- h+='<div class="h2" style="margin-top:14px">Trust layer</div>';
- h+='<div id="au-trust">'+trustLayerHtml()+'</div>';
- h+='<div class="h2" style="margin-top:14px">Marketing &amp; video</div>';
- h+='<div class="card"><b>Marketing, video and music for the work.</b><div class="t2">The marketing content side runs from here: the Marketing page carries the channels and their true status, and video and music generation live in the Studio connection and the Greatz AI video shelf. Nothing here spends money or posts without your approval.</div><div class="acts"><button class="btn sm" data-act="nav" data-id="marketing">Marketing page</button><button class="btn sm" data-act="nav" data-id="gai">Greatz AI \u2014 video shelf</button></div></div>';
- h+='<div class="h2" style="margin-top:14px">AI visibility</div>';
- h+='<div id="au-aiviz">'+aivizHtml()+'</div>';
- h+='<div class="h2" style="margin-top:14px">AEO 9 \u2014 the audit standard</div>';
- h+='<div id="au-aeo">'+aeoAuditHtml()+'</div>';
- h+='<div class="h2" style="margin-top:14px">Growth systems</div>';
- h+='<div id="au-buyer">'+buyerHtml()+'</div>';
- h+='<div id="au-rpperf">'+rpPerfHtml()+'</div>';
- h+='<div id="au-client">'+clientReportHtml()+'</div>';
- h+='<div id="au-packages">'+packagesHtml()+'</div>';
- h+='<div id="au-mapsimp">'+mapsImportHtml()+'</div>';
+ h+='<div class="c9rows">'
+ +c9Row('dd','Deep Dive','The full company audit on a lead \u2014 FMCSA, website crawl, footprint and AI visibility, sealed to its profile.')
+ +c9Row('calls','Call System','One door for calls: prep on the lead\u2019s proof, practice against the SITH 9 coach, performance measured from the sessions you log.')
+ +c9Row('isr','AI ISR','The research workbench and the assistant \u2014 Cloud9\u2019s brain, with the Sovereign Logistics Network under it.')
+ +c9Row('trust','Trust layer','The working lead\u2019s Proof of Trust, read live from Proof Vault\u2019s records \u2014 no second trust store.')
+ +c9Row('mkt','Marketing &amp; video','The channels and their true status, and video and music generation through the Studio connection and the Greatz AI video shelf.')
+ +c9Row('aiviz','AI visibility','Who names this business when a buyer asks AI \u2014 checked platform by platform.')
+ +c9Row('aeo','AEO 9 \u2014 the audit standard','The standard the audits run on: findings stated as education points, each with its impact on the business.')
+ +c9Row('growth','Growth systems','Buyer reality, the client report, packages and the maps lead import.')
+ +'</div>';
  h+='<div class="card" style="margin-top:14px"><b>Proof Vault lives in the Vault tab.</b><div class="t2">Records, credentials, claims and the workbenches \u2014 the Proof Vault original, TEHRI, OEIP and the Quantum Workbench \u2014 are combined in Proof Vault, not here. Cloud9 works the leads; the Vault holds the proof.</div><div class="acts"><button class="btn p sm" data-act="nav" data-id="vault">Open Proof Vault</button></div></div>';
  return h
 }
@@ -3960,6 +4004,7 @@ function vVault(){
  h+=podVaultHtml()+formsVaultHtml();
  h+=pvComplianceHtml();
  h+='<div class="h2" style="margin-top:14px">Proof Vault \u2014 the workbenches, combined here</div>';
+ h+='<div class="card"><b>One engine, four workbenches.</b><div class="t2">Each workbench opens right here, in the app\'s frame \u2014 nothing opens as a separate app. The sealed records at the bottom of this page are the app\'s shared record layer.</div><div class="acts"><button class="btn p sm" data-act="studio" data-id="proof-vault.html" data-t="Proof Vault" data-wb="vault">Proof Vault</button><button class="btn sm" data-act="studio" data-id="oeip-workbench.html" data-t="OEIP Workbench" data-wb="vault">OEIP</button><button class="btn sm" data-act="studio" data-id="modules/tehri.html" data-t="TEHRI Workbench" data-wb="vault">TEHRI</button><button class="btn sm" data-act="studio" data-id="modules/proof-vault-local.html" data-t="Quantum Workbench \u2014 Quantum Sovereign Matrix" data-wb="vault">Quantum Workbench</button></div></div>';
  h+='<div id="au-pv">'+pvPanel()+'</div>';
  h+='<div id="au-claims">'+oeipPanel()+tehriPanel()+'</div>';
  h+='<div id="au-qsm">'+qsmPanel()+'</div>';
@@ -6071,7 +6116,7 @@ function rpPerfHtml(){
  var avg=scored.length?(scored.reduce(function(a,r){return a+Number(r.score)},0)/scored.length):0;
  var booked=rows.filter(function(r){return r.outcome==='Booked the meeting'}).length;
  var l=workLeadObj(),s=l?leadShown(l):null;
- var h='<div class="b44">'+b44Hero('rpperf','Role-Play Performance','Practice measured from the sessions you log — the role play itself lives in Cloud9 above (Role play preparation). Scores come from the debrief, never invented.');
+ var h='<div class="b44">'+b44Hero('rpperf','Role-Play Performance','Practice measured from the sessions you log — the role play itself lives in this same Call System (step 1, Role play preparation). Scores come from the debrief, never invented.');
  h+='<div class="vault-card"><div class="tiles"><div class="tile"><b>'+rows.length+'</b><span>Sessions logged</span></div><div class="tile"><b>'+(scored.length?avg.toFixed(1):'—')+'</b><span>Average debrief score</span></div><div class="tile"><b>'+booked+'</b><span>Meetings booked</span></div></div>'
  +'<div class="acts"><button class="btn sm" data-act="mbGo" data-id="au-roleplay">Go to role play</button></div></div>';
  h+='<div class="vault-card"><h3>Log a session</h3><label class="fld"><span>Lead practiced on</span><input id="rp-lead" value="'+esc(s?s.name:'')+'"></label><label class="fld"><span>Opener used</span><input id="rp-opener" placeholder="The first line you opened with"></label><div class="g2"><label class="fld"><span>Objections hit</span><input id="rp-obj" type="number" min="0"></label><label class="fld"><span>Debrief score (1–10)</span><input id="rp-score" type="number" min="1" max="10"></label></div><label class="fld"><span>Outcome</span><select id="rp-outcome"><option>Practice only</option><option>Booked the meeting</option><option>Callback set</option><option>Not interested</option><option>No answer</option></select></label><label class="fld"><span>Note — what landed, what to fix</span><input id="rp-note"></label><div class="acts"><button class="btn p sm" data-act="rpAdd">Log the session</button></div><div id="rp-msg"></div></div>';
@@ -6467,7 +6512,7 @@ Object.assign(A,{
 });
 
 /* ---------- study views and shell ---------- */
-function openStudio(path,t){$('studioT').textContent=t||'Tool';$('studioL').href=path;$('studioF').src=path;$('studio').hidden=false}
+function openStudio(path,t,wb){$('studioT').textContent=t||'Tool';$('studioF').src=path;$('studio').hidden=false;var w=$('studioWB');if(w){w.classList.toggle('on',wb==='vault');w.querySelectorAll('button').forEach(function(b){if(b.dataset.id===path)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')})}}
 function mkHash(s){return sha(s)}
 var VIEWS={explore:['Home',vExplore],map:['Live map',vMap],loads:['Find loads',vLoads],board:['Shipper board',vBoard],myloads:['My loads',vMyLoads],profile:['Profile',vProfile],more:['More',vMore],
  network:['Carrier network',vNetwork],fleet:['Drivers and fleet',vFleet],dispatch:['Dispatch center',vDispatchAll],routes:['Route planning',vRoutePlanning],rates:['Rate calculator',vRates],analytics:['Analytics',vAnalytics],messages:['Messages',vMessages],docs:['Documents',vDocs],notes:['Notifications',vNotes],help:['Help center',vHelp],tools:['Tools',vTools],
@@ -6493,6 +6538,8 @@ Object.assign(A,{
  showLoad:function(d){SELLOAD=d.id;var l=loadById(d.id);syncMarkers();map.fitBounds(L.latLngBounds([l.from.ll,l.to.ll]).pad(.4),{paddingTopLeft:[innerWidth>860?450:20,70]});if(CUR==='loads')render()},
  rateLoad:function(d){var l=loadById(d.id);RC.rate=l.rate;RC.loaded=loadMiles(l);setView('rates')},
  gaiOpen:function(){S.ai.persona='teacher';AI.tab='talk';save();setView('sith');auGo('au-isr')},
+ c9open:function(d){C9SUB=d.id;render();var b=$('pbody');if(b)b.scrollTop=0},
+ c9back:function(){C9SUB='';render();var b=$('pbody');if(b)b.scrollTop=0},
  sithOpen:function(){S.ai.persona='cloud9';AI.tab='talk';save();if(CUR!=='sith'){setView('sith')}else{render()}auGo('au-isr')},
  sithBlocksShow:function(){S.sith9Stored=false;save();render()},
  sithBlocksHide:function(){S.sith9Stored=true;save();render();toast('Blocks stored away — nothing deleted. They are one tap away in the SITH 9 section.')},
@@ -6609,7 +6656,7 @@ Object.assign(A,{
  pipeVerify:async function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}var r=await pipeVerifyChain(l);toast(r.ok?('Pipeline proof chain VERIFIED — '+r.n+' entries tied to the profile record.'):('Pipeline proof chain BROKEN at entry '+(r.at+1)+'.'))},
  leadOeip:async function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}setWorkLead(l);save();var p=profileOf(l);var facts=[];facts.push('Company: '+l.name);if(l.dba)facts.push('DBA: '+l.dba);if(l.dot)facts.push('US DOT: '+l.dot+' (FMCSA census via Leads Bank)');if(leadLoc(l))facts.push('Location: '+leadLoc(l)+' (Leads Bank)');if(l.phone)facts.push('Phone on record: '+l.phone+' (Leads Bank)');if(l.email)facts.push('Email on record: '+l.email+' (Leads Bank)');if(l.pu)facts.push('Power units: '+l.pu+' (FMCSA census)');if(l.drivers)facts.push('Drivers: '+l.drivers+' (FMCSA census)');if(p)facts.push('Cryptographic profile SHA-256: '+p.hash+' — PROSPECT · NOT ANCHORED');var claim={claim:'Business profile claim — '+l.name,statement:'Verified facts on record for '+l.name+': '+facts.join('; ')+'. Sources are labeled per fact. Anything not listed here is NOT VERIFIED and is not claimed.',source:'Leads Bank record'+(l.dot?' + FMCSA census (DOT '+l.dot+')':'')+(p?' + sealed profile '+p.hash.slice(0,16)+'…':''),at:now(),verdict:'UNRESOLVED',company:l.name};var id='OC-'+String(S.claims.length+1).padStart(4,'0');claim.hash=await sha(canon(claim));claim.id=id;S.claims.push(claim);S.claimlog.push({id:'CL-'+String(S.claimlog.length+1).padStart(4,'0'),at:now(),note:'Claim '+id+' sealed from lead '+l.name,prev:S.claimlog.length?S.claimlog[S.claimlog.length-1].h:'',h:claim.hash});save();setView('sith');setTimeout(function(){var el=document.getElementById('ws-claims');if(el)el.scrollIntoView({behavior:'smooth'})},60);toast('OEIP claim pre-filled from '+l.name+' — verdict UNRESOLVED.')},
  leadVault:function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}setWorkLead(l);save();A.svOpen({id:l.name})},
- leadTehri:function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}setWorkLead(l);save();setView('vault');setTimeout(function(){A.studio({id:'modules/tehri.html',t:'TEHRI Workbench'})},60);toast('TEHRI opens inside Proof Vault (Claims group) as its own original file — it cannot take typed input, so the Working lead banner at the top of Proof Vault carries '+l.name+' with you.')},
+ leadTehri:function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}setWorkLead(l);save();setView('vault');setTimeout(function(){A.studio({id:'modules/tehri.html',t:'TEHRI Workbench',wb:'vault'})},60);toast('TEHRI opens inside Proof Vault (Claims group) as its own original file — it cannot take typed input, so the Working lead banner at the top of Proof Vault carries '+l.name+' with you.')},
  leadIsr:function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}setWorkLead(l);save();setView('sith');setTimeout(function(){A.studio({id:'cloud9-isr.html',t:'Cloud 9 · AI ISR'})},60);toast('The AI ISR section of the one Cloud Nine opens with '+l.name+' set as the working lead.')},
  hpSave:function(d){var l=leadByKey(d.id);if(!l)return;function gv(id){var el=document.getElementById(id);if(!el)return '';var v=el.value;if(v==='found'){var n=(document.getElementById('auNotes')||{}).value||'';return n?'found — see notes':''}return v}S.leadAudit[leadKey(l)]={website:gv('auWeb'),socials:gv('auSoc'),reviews:gv('auRev'),notes:(document.getElementById('auNotes')||{}).value||''};save();render();toast('Findings saved on '+l.name+'.')},
  hpOffer:function(d){var l=leadByKey(d.id);if(!l)return;S.leadOffer[leadKey(l)]=d.v;save();render();toast('Offer picked. Next: the Freight Greatz Quote form — the one funnel.')},
@@ -6638,7 +6685,7 @@ Object.assign(A,{
  codeTest:function(){runCodeTest()},
  syncCreate:function(){syncCreate()},syncIn:function(){syncIn()},fgSbSave:function(){fgSbSave()},fgSbClear:function(){fgSbClear()},fgSbSaveGate:function(){fgSbSaveGate()},syncNow:function(){syncNow()},syncLoad:function(){syncLoad()},syncOut:function(){syncOut()},bankCodeReset:function(){bankCodeReset()},gateShowAct:function(){gateShow()},
  pkSignIn:function(){pkSignIn()},pkAdd:function(){pkAdd()},pkRemove:function(d){pkRemove(d.id)},totpSubmit:function(){totpSubmit()},totpCancel:function(){SYNC.totpStep=false;syncMsg('Two-step sign-in cancelled. Nothing was changed.');render()},totpBegin:function(){totpBegin()},totpConfirm:function(){totpConfirm()},totpDisable:function(){totpDisable()},totpSetupCancel:function(){SEC.pending=null;secMsg('Two-step setup cancelled before it was turned on. The unused secret was thrown away \u2014 start setup again for a fresh one.');render()},secLoadBtn:function(){secLoad()},vaultUnlock:function(){vaultUnlock()},oauthLink:function(d){oauthLink(d.id)},oauthUnlink:function(d){oauthUnlink(d.id)},oauthOff:function(d){toast((d.id==='github'?'GitHub':'Google')+' sign-in is not activated yet \u2014 it needs the owner\u2019s app keys on the server. See Sign-in security in Profile after signing in.')},sessRevokeAll:function(){sessRevokeAll()},
- studio:function(d){openStudio(d.id,d.t)},
+ studio:function(d){openStudio(d.id,d.t,d.wb)},
  aitab:function(d){AI.tab=d.id;render()},
  aisend:function(){var e=$('aitext');sendMsg(e?e.value:AI.draft)},
  dictate:function(){dictate()},live:function(){liveLoop()},
@@ -7444,7 +7491,7 @@ function ddLeadCard(l){
  if(rec)h+=ddHeadlineHtml(l);
  return h+(window.FGV?FGV.panelHtml(l):'')+'</div>';
 }
-function auGo(id){setTimeout(function(){var el=document.getElementById(id);if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'})},90)}
+function auGo(id){if(C9_ANCHORS[id]){C9SUB=C9_ANCHORS[id];if(CUR!=='sith'){setView('sith')}else{render()}}setTimeout(function(){var el=document.getElementById(id);if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'})},90)}
 function hotBannerHtml(){
  var a=(S.hotAlerts||[]);if(!a.length)return '';
  return '<div class="note bad"><b>HOT LEAD ALERT'+(a.length>1?'S':'')+'</b>'+a.map(function(x){return '<div class="row sb" style="margin-top:6px"><span><b>'+esc(x.name)+'</b> \u2014 '+esc(x.reason)+' <span class="t2">'+esc(String(x.at).replace('T',' ').slice(0,16))+' UTC</span></span><button class="btn sm" data-act="hotDismiss" data-id="'+x.id+'">Dismiss</button></div>'}).join('')+'</div>';

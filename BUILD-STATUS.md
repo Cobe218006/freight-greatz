@@ -219,3 +219,312 @@ above. `supabase/AUTH-WIRING.md` status header updated to match.
 - No visual/browser pass on the edited front was run in this pass; the
   unconfigured path is code-identical in behavior to v2, but "done" still
   means it works on his screen (see (b)).
+
+## 2026-12-30 — Gate connect-card fix (commit 7d9f9e41, LIVE on Pages)
+
+Owner hit "The server did not create the account" on the Pages copy: on an
+unconfigured device, Create account fell through to the old /api endpoint,
+which does not exist on GitHub Pages (static host) — and the only Supabase
+connect card lived in Profile, behind the gate he could not pass. Fix in
+greatz.html only: the gate now renders a "First, connect this device" card
+(container #gateSb, fgGateSbHtml/fgSbSaveGate, own input ids gSbUrl/gSbKey —
+no collision with the Profile card's fgsbUrl/fgsbKey) whenever the device has
+no Supabase config; the project URL is prefilled, the owner pastes only the
+anon key, save → localStorage fg_supabase_cfg → reload → gate runs on
+Supabase. Profile card unchanged. Verified: inline JS blocks node --check
+clean, transport tests still 14/14, pushed as commit 7d9f9e41, and the live
+Pages greatz.html confirmed to contain the new card. Still owner-side: paste
+the anon key on each device once, then the account round trip.
+
+## 2026-12-30 — Public company wording repositioned (commit d2346d09, LIVE on Pages)
+
+At the owner's direction, the PUBLIC company-information wording in
+greatz.html now presents Freight Greatz as a freight TECHNOLOGY company
+first — cryptographic profiles, verified credentials, sealed proof records,
+trust earned by receipts — not as a delivery/dispatch company, and never
+advertising the owner personally running loads. Surfaces changed (copy only;
+no functionality, internal operations screens, sample data, or JS logic
+touched):
+
+- Head metadata: meta description + og/twitter titles and descriptions.
+- JSON-LD LocalBusiness: new description (technology-first, "emergency
+  delivery carriers on deck", sealed-not-anchored honesty line) and a
+  reordered knowsAbout led by cryptographic profiles / verified credentials /
+  sealed proof records / Proof Vault. Name, URL, phone, founder and address
+  facts unchanged.
+- JSON-LD Services, reordered: (1) Cryptographic Profiles and Proof Vault,
+  (2) Freight Dispatch Services (dispatch FOR clients, carriers on deck),
+  (3) Driver and Carrier Network — on-demand, on-the-spot LIGHT freight with
+  the fit spec (small loads sized to fit comfortably inside the vehicle; no
+  forcing or cramming; nothing that damages the vehicle or puts wear and
+  tear on it). The two old delivery-company service entries (hot-shot
+  delivery, light freight & courier delivery — both framed around the
+  owner's own vehicle) were replaced by these. Pressure washing, barbecue,
+  airport drop-offs and group runs entries unchanged.
+- FAQPage JSON-LD answers reframed to match (incl. "What does Freight
+  Greatz do?" and "Who does same-day emergency delivery in Las Vegas?" —
+  the network carries the emergency promise, not the owner), and the
+  "How much weight can Freight Greatz carry?" answer now carries the fit
+  spec alongside the existing 15,000 lb cap. Question texts unchanged.
+- The visible no-JavaScript fallback block (H1 + intro + FAQ) rewritten to
+  mirror the new positioning.
+- The Discord share message string reworded to the same positioning
+  (phone and slogan kept).
+
+Verified before push: both JSON-LD blocks and the embedded pages JSON
+parse clean; all 4 inline JS blocks pass node --check; grep confirms no
+"delivery service"/"courier service" primary-identity copy remains in the
+edited surfaces and the Sequoia-as-the-offer framing is gone from the
+structured data. Pushed as commit d2346d09af17c335bbfd9d290fcd61f83a660feb;
+live Pages greatz.html re-fetched at HTTP 200 with the new meta description
+and positioning confirmed in the served bytes.
+
+Known remainder (owner decision, not changed): the in-app JS FAQ data array
+(var FAQ, ~line 4404) still carries the old delivery-company answers — it
+feeds the app's internal FAQ/assistant surface, outside the public-copy
+surfaces in this change's scope.
+
+## 2026-12-30 — Dead Vault tab fixed + in-app FAQ aligned (commit d68918f4)
+
+- **Vault tab fix:** the bottom nav has always included a Vault entry
+  (`['vault','Vault','shield']`), but no `VIEWS.vault` existed, so the nav
+  guard (`if(!VIEWS[d.id])return;`) silently swallowed the tap. Added a new
+  `vVault()` view that composes the Proof Vault center's own page from the
+  existing panels — pvFrameHtml, pvLeadBridgeHtml, pvPanel,
+  podVaultHtml+formsVaultHtml, oeipPanel+tehriPanel (claims), qsmPanel,
+  pvComplianceHtml, the Keystone 81 · AI Treasury · Revenue Validation
+  group, the Disputes & Payment Security Desk (deskHtml), and vaultPanel
+  under "Proof of Records · Vault — sealed records" — with Cloud9/Home nav
+  buttons on top. Registered as `VIEWS.vault=['Proof Vault',vVault];`
+  alongside the other late VIEWS assignments. Additive only: nothing inside
+  vSith (Cloud9) was removed or altered.
+- **In-app FAQ aligned:** the `var FAQ` data array (which feeds the app's
+  internal FAQ/assistant surface, flagged as a remainder in the d2346d09
+  entry above) now carries the new positioning, matching the live meta
+  description and JSON-LD FAQ in substance: technology platform first,
+  cryptographic profiles, dispatch for clients, emergency delivery carriers
+  on deck, on-demand light freight for drivers/carriers, and the fit spec
+  (small loads that fit comfortably inside, no cramming, no wear-and-tear
+  loads). Same questions, same structure. Honesty line kept: a seal proves
+  a record unchanged, not that a claim is true; records NOT ANCHORED.
+  No rates, no guarantees.
+
+Verified before push: all 4 inline JS blocks pass node --check; both
+JSON-LD blocks parse; grep confirms `VIEWS.vault` and `function vVault`
+present. Pushed as commit d68918f41b1938f6fead540650c3e648568bd94c;
+live Pages greatz.html re-fetched at HTTP 200 (1,264,899 bytes) with
+`VIEWS.vault`, `vVault` and the new FAQ wording confirmed in served bytes.
+
+## 2026-12-30 — Dead-tap sweep (commit 2e0885b2)
+
+Full audit of every tappable surface in greatz.html, in four classes plus
+two extra classes found along the way:
+
+- **Nav targets:** 47 literal nav ids + every dynamic menu source (bottom
+  rail, Home quick cards, More-menu sections, Tools rows, fgRail/site
+  index, SLN panel, doclib) checked against the final 68-key VIEWS map —
+  **0 missing** (the Vault registration in d68918f4 closed the last one).
+- **Actions:** 264 distinct `data-act` values, **0 without a handler** in
+  the A registry (273 handlers). The 5 registry-module acts built
+  dynamically (`dispute`, `attestation`, `correction`, `response`,
+  `redaction`) are handled by the Trust Registry's own delegated click
+  listener (`openForm`), not by A — verified, not dead.
+- **Inline onclick:** 45 real handler functions referenced, **all
+  defined** (one regex false positive, `if`). Journal category buttons,
+  registry tabs/buttons and the calculator are wired by the FG_INITS
+  initializers on view render — verified.
+- **Studio opens:** all 5 `data-act="studio"` files exist in the repo.
+- **FIXED — fgPages hash links (27 dead taps):** the embedded public-site
+  pages linked with old hash-router URLs (`href="#page-..."`) that
+  nothing in this shell answers. All 26 anchors plus the Capital page's
+  `location.hash` button now call the real in-app `nav()` to the matching
+  view (Load Board→loads, Live Tracking→telematics, Invoices→invoices,
+  Capital→capital, Platform→platform, Leads Bank→leads, Approval
+  Board→approvals, Careers→company, CRM→sith/Cloud9, Dashboard→explore,
+  OEIP→vault, Contact→sitecontact, Calculator→calculator, Launch
+  App→explore; the calculator page's Deep-Dive Audit link→sith).
+  The explainer modal's action button (fgXAction) had the same disease:
+  its 14 hash-target entries (`h:'#page-...'`) now route through nav()
+  with the same mapping.
+- **FIXED — Capital & factoring desk never initialized:** the DeFi
+  Factoring Desk invoice picker (`fgFactSel`) was only populated by a
+  DOMContentLoaded listener that ran before the Capital view existed, so
+  the select stayed empty and "Build funding package" could only alert
+  "Pick an invoice first." `FG_INITS.capital` now runs `fgFactorRender()`
+  every time the Capital view opens. The desk's own copy already states
+  the honest status (no DeFi network connected; Freight Greatz is not a
+  lender or factor; the desk prepares packages) — no relabeling needed.
+  Capital's scroll-jump buttons (fgCapGo), the factoring calculator, the
+  DeFi cover prep (saved as "PREPARED — cover not purchased") and the
+  video grid (YouTube links) were verified working as designed.
+- **Videos verified reachable:** Greatz AI "Watch — the education shelf"
+  (5 real YouTube videos) is two taps from Home (Home → Greatz AI) and
+  from More; the Capital page video grid opens via its Videos jump
+  button; every video link is a plain target=_blank anchor and fires.
+
+Verified before push: all inline JS blocks pass node --check (JSON data
+block excluded), both JSON-LD blocks parse, fgPages JSON parses, and a
+reverse-transform integrity check confirmed the fgPages edits changed
+nothing but the intended links. Pushed as commit
+2e0885b2410db4b424fac4e065cadb8cc4076b69; live Pages greatz.html
+re-fetched at HTTP 200 with all fixes confirmed in served bytes.
+
+## 2026-12-30 — Centers combined (owner's order) + Claude brain option — commit 8d0dd80a
+
+Owner's order: everything that pertains to Proof Vault goes in Proof Vault,
+everything that pertains to Cloud9 goes in Cloud9, workbenches no longer
+open as standalone apps, Cloud9 decluttered ("every option clear"), and
+Claude added as an option in the brain picker (not the engine — free lanes
+first, owned floor unchanged).
+
+- **Proof Vault is the ONLY home of the workbenches.** vVault now runs in
+  tidied order: records & proof (frame, lead bridge, POD/forms vault,
+  compliance) → the four workbenches as clear sections (Proof Vault
+  original, OEIP + TEHRI claims group, Quantum Workbench) → money
+  (Keystone 81, AI Treasury, Revenue Validation) → Disputes Desk → sealed
+  records. Call-site audit: all 14 Vault panel functions are now called
+  ONLY from vVault.
+- **Standalone doors closed:** (1) the entire embedded Proof Vault stack
+  was removed from the Cloud9 view (it rendered the workbench panels a
+  second time); (2) the lead-card "TEHRI Workbench" action (leadTehri)
+  now routes through the Vault view (setView('vault')) before opening
+  TEHRI in the app frame, with its toast reworded to match. Inside the
+  Vault the workbenches keep opening in the app frame exactly as before.
+  The workbench FILES are byte-for-byte untouched (md5s unchanged).
+  cloud9-isr.html (AI ISR) stays in Cloud9, its home.
+- **Cloud9 decluttered.** c9Head's wall-of-text paragraph and the
+  ledger card were replaced with a two-part plain orientation. vSith is
+  now eight clearly headed sections in order: Deep Dive → Calls
+  (role-play prep + SITH 9) → AI ISR (+ SLN and SLN data) → Trust layer
+  → Marketing & video (a clear card to the Marketing page and the Greatz
+  AI video shelf — no dedicated marketing panel existed in the growth
+  block) → AI visibility → "AEO 9 — the audit standard" (aeoAuditHtml,
+  heading now states AEO 9 is the standard the center runs on) → Growth
+  systems. One pointer card at the bottom sends records/credentials/
+  claims/workbenches to the Vault tab. All au-* anchors other code jumps
+  to (au-dd, au-roleplay, au-isr, au-aeo, au-buyer) are preserved. No
+  panel internals rewritten; NOT CONNECTED states still say so — no
+  engine connection, score or ML claim was fabricated.
+- **Claude in the brain picker (Phase C).** `anthropic` added to PNAME
+  ("Claude") and DEVP, so the chat provider select gains Claude and the
+  key is handled exactly like the other device-key providers: Profile →
+  AI setup now renders a key field + Test button for every DEVP provider
+  (was FREE_ORDER-only), and the Automations page gained the matching
+  keyRow('anthropic') test card. devChat calls the Anthropic Messages
+  API directly from the device (x-api-key, anthropic-version 2023-06-01,
+  anthropic-dangerous-direct-browser-access: true; system passed as the
+  top-level system field; text + base64 image parts converted;
+  content[].text parsed). devModels reads /v1/models with the same
+  headers. Model stays free-text; when the model list can't be fetched
+  the datalist offers claude-sonnet-4-5 / claude-haiku-4-5 /
+  claude-opus-4-5, and auto-pick prefers a sonnet model. Lane order is
+  UNCHANGED (FREE_ORDER and FGAI.chain are still gemini→groq→openrouter;
+  Claude runs only when the user picks it, never as an automatic
+  fallback). AI-setup and AI-ISR copy updated to say exactly that,
+  including that Anthropic bills the key per use. Replies are credited
+  to the answering brain by the existing credit path (PNAME).
+- **Verification:** all 4 inline JS blocks pass node --check; both
+  JSON-LD blocks and the fgPages JSON parse; dead-tap audit re-run —
+  77 VIEWS keys, 32 literal nav ids + all setView/nav() targets 0 dead,
+  264 data-act values vs 284 handlers 0 dead, 47 onclick functions 0
+  dead, all 5 studio files present; vSith contains no Vault panel calls.
+- **Live check note:** the push landed as commit
+  8d0dd80accef31805f2000d21551aab3daed3039 and the file served from
+  GitHub main is byte-identical to the local file. The repo now carries
+  a CNAME (freightgreatz.com), so cobe218006.github.io 301-redirects to
+  the custom domain; Pages answers, but freightgreatz.com itself does
+  not resolve/fetch from this sandbox, so an end-to-end fetch of the
+  rendered page could not be completed from here.
+
+## AEO 9 Academy course removed from Freight Greatz (2026-12-30, commit fe5e4ade)
+
+Owner direction (2026-12-30): the AEO certification COURSE does not live
+inside Freight Greatz — only its capabilities and technologies as working
+features. The AEO 9 Academy is a separate app and is untouched.
+
+- **Removed (greatz.html only, 10,823 bytes):** the Greatz AI section
+  headed "AEO 9 Academy — the full curriculum, in the app" and the whole
+  curriculum block behind it — the `ACAD` subject list (19 subjects with
+  lesson text, test questions/answers and workstation tasks), the
+  five-stage Watch → Read → Test → Workstation → Call Lab lesson cards
+  with progress tracking (`academyHtml`, `acadProg`, `ACAD_STAGES`), the
+  four course actions (`acadDone`, `acadReveal`, `acadWatch`, `acadLab`),
+  the now-unused `.acad-*` CSS, and the `MB.acadShow` state slot. The
+  Greatz AI view now flows Learn → Workflows with no hole.
+- **Kept, untouched:** every capability — the Cloud9 section "AEO 9 — the
+  audit standard" (`aeoAuditHtml`, `aeoRun`/`aeoView`, the `AEOEDU` /
+  `AEOBRIEF` education-and-impact content the audit report itself
+  renders), AI Visibility, Deep Dive, lead generation, and all
+  NOT CONNECTED honesty states. Pointer references to the separate
+  Academy stay: the Learn view card ("AEO 9 Academy offers additional
+  training. It is a separate product.") and the public-pages pointer
+  ("that training lives at AEO 9 Academy"). `S.academy` state default
+  left in place (harmless; saved device state may carry it). One code
+  comment updated so it no longer claims the course lives in Greatz AI.
+- **Verification:** all 4 inline JS blocks pass node --check; both
+  JSON-LD blocks and the fgPages JSON parse. Dead-tap audit run as a
+  differential against the pre-edit file: the four removed acad* actions
+  left the used set (264→260) and the handler set (269→265) together,
+  and the edit introduced zero new unresolved nav targets, data-act
+  values, or onclick functions. Workbench files (proof-vault.html,
+  oeip-workbench.html, cloud9-isr.html, modules/tehri.html,
+  modules/proof-vault-local.html) byte-identical (md5-verified).
+
+## 2026-12-30 — Cloud9 condense, one Call System, Vault frame + design cleanup (owner's order)
+
+One push, `greatz.html` only. The workbench files are byte-identical
+(md5-verified, listed at the end).
+
+- **Cloud9 is an index now, not a stacked page.** `vSith` renders a short
+  header, the KPI frame card, and eight tappable rows — Deep Dive ·
+  Call System · AI ISR · Trust layer · Marketing & video · AI visibility ·
+  AEO 9 — the audit standard · Growth systems — with the Proof Vault
+  pointer card last. A row (`data-act="c9open"`) swaps the view in place
+  to just that tool, topped by a "← Cloud9" back control
+  (`data-act="c9back"`). State is the in-memory `C9SUB`; nothing was
+  removed — every panel renders inside its sub-view exactly as before.
+  All `au-*` anchors survive inside their sub-views, and `auGo` now
+  routes Cloud9 anchors (`C9_ANCHORS` map): it sets the right sub-view,
+  switches to Cloud9 if needed, renders, then scrolls — so lead-card
+  actions (Deep Dive, role play, debriefs) and every existing jump land
+  on Cloud9 with the right tool open.
+- **One Call System.** Role-play prep (`rpPanel`), SITH 9 (`sith9Panel`)
+  and role-play performance (`rpPerfHtml`) are merged under a single
+  "Call System" door, presented as steps 1 Prep → 2 Practice →
+  3 Performance with their logic unchanged. Performance was pulled out
+  of Growth systems; no call panel exists anywhere else in Cloud9
+  (verified: exactly one call site each). Three positional phrases were
+  adjusted to match the new layout ("right below" → step references);
+  no claim in any line changed.
+- **Proof Vault workbenches live in the app's frame.** The studio frame
+  no longer takes over the screen: `#studio` is docked as a pane beside
+  the panel (desktop) / a framed sheet above the bottom nav (mobile),
+  styled with the app's own panel, border and shadow, so the rail, the
+  Vault panel and the bottom nav stay on screen — one app, one engine.
+  The header's "Open in its own tab" escape link is gone; in its place,
+  when a Vault workbench is open, the header carries a switcher row
+  (Proof Vault · OEIP · TEHRI · Quantum Workbench, `data-wb="vault"`)
+  so the four move between each other without leaving the frame.
+  `leadTehri` joins the same group. The Vault view gained a matching
+  "One engine, four workbenches" strip above the combined workbenches.
+  Workbench file internals untouched.
+- **Design cleanup.** One visual language for the two centers: new
+  `.c9row` / `.c9back` / `.c9step` components in app tokens, and the
+  `.b44` surfaces (used only by Cloud9 + Vault panels) quieted to the
+  app language — the animated gradient hero and its canvas are off,
+  hero and cards sit on the app's panel colors with app fonts, buttons
+  back to the app's 8px radius, progress bars solid instead of gradient.
+  Bottoms end on content, not stacked decoration. Honesty copy
+  (NOT CONNECTED / NOT ANCHORED / NOT MINTED / FAIL) untouched.
+- **Verification:** all 4 inline JS blocks pass node --check; both
+  JSON-LD blocks and the fgPages JSON parse. Dead-tap audit run as a
+  differential against the pre-edit file: no data-act values lost, two
+  added (`c9open`, `c9back` — both handled), zero new dead acts or
+  onclick targets. The Cloud9 index → sub-view → back flow and every
+  `auGo` route were exercised in a node harness with stubbed panels
+  (32 checks, all pass). Workbench md5s: proof-vault.html
+  a229c47e7781de6f109d7be75ae93d25 · oeip-workbench.html
+  35c58153475fa509fc4a808393dd27af · modules/tehri.html
+  c2c3088a1b2fa9d56f10ccb670f60e02 · modules/proof-vault-local.html
+  f1eec84611264aabba16ca6d5e8329 · cloud9-isr.html
+  a6d8f0b5727ae0952e78e09b962836c3 — all unchanged.
