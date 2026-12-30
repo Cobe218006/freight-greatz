@@ -109,3 +109,11 @@ body.fg-wb-qsm .eyebrow { color: var(--accent); }
 body.fg-wb-qsm .tagline { color: var(--muted); }
 body.fg-wb-qsm .principle { color: var(--accent); }
 body.fg-wb-qsm .topbar h1 { color: var(--ink); }
+
+/* ---- shared motion layer (modules/fg-motion.js): the Keystone 81 hero
+   line-grid behind each workbench's header band. Lines only, app accent,
+   low opacity, behind the content, never interactive. A band opts in with
+   class "fg-mhead" and a <canvas class="fg-mcv"> as its first child. ---- */
+canvas.fg-mcv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; opacity: .55; }
+.fg-mhead { position: relative; overflow: hidden; }
+.fg-mhead > *:not(canvas) { position: relative; z-index: 1; }

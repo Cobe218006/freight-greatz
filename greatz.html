@@ -437,7 +437,7 @@ button.logo{background:none;border:0;padding:0;cursor:pointer}
 /* .b44 surfaces (Cloud9 + Vault panels only) quieted to the one app language */
 .b44{font-family:var(--font)}
 .b44-hero{background:var(--panel2);border-color:var(--line);animation:none}
-.b44-hero canvas{display:none}
+.b44-hero canvas{display:block;opacity:.55} /* owner's ruling 2026-12-30: the Keystone 81 moving lines are loved — canvas restored, here and app-wide via modules/fg-motion.js */
 .b44-hero h3{font-family:var(--disp);color:var(--ink)}
 .b44-hero .sub{color:var(--muted)}
 .b44 .vault-card{background:var(--panel);border-color:var(--line)}
@@ -447,6 +447,14 @@ button.logo{background:none;border:0;padding:0;cursor:pointer}
 .b44 .bar>i.warn{background:#F59F00}
 .b44 .bar>i.bad{background:#E03131}
 .b44 input,.b44 select,.b44 textarea{background:var(--panel2);border-color:var(--line);color:var(--ink)}
+/* Shared motion layer (modules/fg-motion.js): the Keystone 81 hero line-grid
+   behind header bands app-wide — the panel header (#phead, every view), the
+   Home hero card and the Profile face card opt in with class fg-mhead and a
+   canvas.fg-mcv first child; .b44 heroes carry their own canvas.b44-cv.
+   Lines only — the b44flow animated gradient stays off. */
+canvas.fg-mcv{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;opacity:.55}
+.fg-mhead{position:relative;overflow:hidden}
+.fg-mhead>*:not(canvas){position:relative;z-index:1}
 </style>
 <style>
 /* ===== transplanted page styles (scoped) ===== */
@@ -2070,7 +2078,7 @@ try{var _ge=localStorage.getItem('fg_sync_email');var _gok=!!((_ge&&localStorage
     <div id="sres" hidden></div>
   </div>
   <div id="pwrap">
-    <div id="phead" style="display:flex;align-items:center;gap:8px"><button class="ib" type="button" data-act="navBack" aria-label="Back to the previous view" title="Back"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-7l-7 7 7 7"/></svg></button><h1 id="ptitle" style="flex:1">Home</h1><button class="ib" type="button" data-act="navClose" aria-label="Close this panel" title="Close"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div id="phead" class="fg-mhead" style="display:flex;align-items:center;gap:8px"><canvas class="fg-mcv" aria-hidden="true"></canvas><button class="ib" type="button" data-act="navBack" aria-label="Back to the previous view" title="Back"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-7l-7 7 7 7"/></svg></button><h1 id="ptitle" style="flex:1">Home</h1><button class="ib" type="button" data-act="navClose" aria-label="Close this panel" title="Close"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div id="pbody"></div>
   </div>
 </section>
@@ -2135,6 +2143,7 @@ try{var _ge=localStorage.getItem('fg_sync_email');var _gok=!!((_ge&&localStorage
 <script src="modules/vault-client.js"></script>
 <script>window.FG_NO_BANNER=1;</script>
 <script src="modules/fg-lead.js"></script>
+<script src="modules/fg-motion.js"></script>
 <script>
 (function(){
 'use strict';
@@ -3379,7 +3388,7 @@ function vExplore(){
  var c=counts(),open=S.loads.filter(function(l){return ['POSTED','OFFERED','MATCHED'].indexOf(l.status)>=0}).length,act=S.loads.filter(function(l){var i=stIdx(l.status);return i>=5&&i<8}).length+c.run,done=S.loads.filter(function(l){return stIdx(l.status)>=8}).length+c.deliv;
  var al=S.reefers.filter(function(r){return rfAlert(r)&&!r.ack});
  return '<div class="dash"><p class="sub">One command center for loads, carriers, dispatch, cold chain, trust checks and AI. Everything is also on the map.</p>'+
- '<div class="card" style="border-color:var(--accent)"><div class="t2" style="letter-spacing:.18em"><b>UNDER PROMISING. OVER DELIVERING.</b></div><b style="font-size:17px">Need something moved today?</b><div class="t2">Emergency freight — on demand, same day. When it is urgent, Freight Greatz is the team that answers. Call the business line, or get a quote: the quote request lands in the same funnel Freight Greatz works every lead from.</div><div class="acts"><a class="btn p" href="tel:+17022797682">Call (702) 279-7682</a><button class="btn ai" data-act="ctaQuote">Get a Quote</button></div></div>'+
+ '<div class="card fg-mhead" style="border-color:var(--accent)"><canvas class="fg-mcv" aria-hidden="true"></canvas><div class="t2" style="letter-spacing:.18em"><b>UNDER PROMISING. OVER DELIVERING.</b></div><b style="font-size:17px">Need something moved today?</b><div class="t2">Emergency freight — on demand, same day. When it is urgent, Freight Greatz is the team that answers. Call the business line, or get a quote: the quote request lands in the same funnel Freight Greatz works every lead from.</div><div class="acts"><a class="btn p" href="tel:+17022797682">Call (702) 279-7682</a><button class="btn ai" data-act="ctaQuote">Get a Quote</button></div></div>'+
  dashHtml()+(window.FGV?FGV.stripHtml():'')+
  '<div class="tiles"><button class="tile" data-act="nav" data-id="loads"><b>'+S.loads.length+'</b><span>Total loads</span></button><button class="tile" data-act="nav" data-id="loads"><b>'+open+'</b><span>Available loads</span></button><button class="tile" data-act="nav" data-id="myloads"><b>'+act+'</b><span>Active shipments</span></button><button class="tile" data-act="nav" data-id="analytics"><b>'+done+'</b><span>Completed deliveries</span></button></div>'+
  (al.length?'<div class="note bad">'+al.map(function(r){return esc(r.name)+': '+rfRun(r)+' readings outside '+r.band[0]+' to '+r.band[1]+' °C (sample)'}).join('<br>')+'</div>':'')+
@@ -4075,7 +4084,7 @@ function pfFaceHtml(){
  var logo=(t!=='person'&&S.logoPic)?'<img src="'+S.logoPic+'" alt="Company logo" style="width:72px;height:72px;object-fit:contain;border-radius:14px;flex:none">':'';
  if(!face&&!logo)logo='<img src="assets/logo-full.png" alt="Freight Greatz logo" style="width:72px;height:72px;object-fit:contain;flex:none">';
  var creds=own?own.records.filter(function(r){return r.type==='credential'}).length:0;
- var h='<div class="card" id="pf-face"><div class="row" style="gap:14px;align-items:flex-start">'+logo+face+'<div class="grow"><div style="font-size:20px"><b>'+esc(name)+'</b></div>'
+ var h='<div class="card fg-mhead" id="pf-face"><canvas class="fg-mcv" aria-hidden="true"></canvas><div class="row" style="gap:14px;align-items:flex-start">'+logo+face+'<div class="grow"><div style="font-size:20px"><b>'+esc(name)+'</b></div>'
  +(sub?'<div class="t2">'+sub+'</div>':'')
  +(m.headline?'<div>'+esc(m.headline)+'</div>':'<div class="t2">Add a headline in the editor below — what you do, in one line.</div>')
  +'<div class="t2">'+[m.city,m.area].filter(Boolean).map(esc).join(' · ')+'</div>'
@@ -6067,32 +6076,14 @@ async function testEverything(){
 
 /* ---------- motion helpers (decoration only) ---------- */
 function b44Hero(id,title,sub){
- return '<div class="b44-hero b44-flow"><canvas class="b44-cv" aria-hidden="true"></canvas><div class="b44-hero-in"><h3>'+title+'</h3><div class="sub">'+sub+'</div></div></div>';
+ return '<div class="b44-hero"><canvas class="b44-cv" aria-hidden="true"></canvas><div class="b44-hero-in"><h3>'+title+'</h3><div class="sub">'+sub+'</div></div></div>';
 }
 function b44Fx(){
  if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- if(typeof CanvasRenderingContext2D==='undefined')return; /* no real canvas 2D (headless/test DOM) — CSS hero motion still applies */
- document.querySelectorAll('canvas.b44-cv').forEach(function(cv){
-  if(cv._b44run)return;cv._b44run=true;
-  var ctx=cv.getContext('2d');if(!ctx)return;
-  var W,H,t0=Date.now();
-  function size(){W=cv.width=cv.offsetWidth*1||300;H=cv.height=cv.offsetHeight*1||120}
-  size();
-  (function loop(){
-   if(!document.body.contains(cv))return;
-   if(cv.offsetWidth&&cv.width!==cv.offsetWidth)size();
-   var t=(Date.now()-t0)/1000;ctx.clearRect(0,0,W,H);
-   ctx.strokeStyle='rgba(56,189,248,0.16)';ctx.lineWidth=1;
-   var gap=34,off=(t*12)%gap;
-   ctx.beginPath();
-   for(var x=-gap+off;x<W+gap;x+=gap){ctx.moveTo(x,0);ctx.lineTo(x+26,H)}
-   for(var y=0;y<H+gap;y+=gap){ctx.moveTo(0,y);ctx.lineTo(W,y)}
-   ctx.stroke();
-   ctx.fillStyle='rgba(56,189,248,0.5)';
-   for(var i=0;i<14;i++){var px=(Math.sin(i*12.9898+t*0.35)*0.5+0.5)*W,py=(Math.cos(i*78.233+t*0.27)*0.5+0.5)*H;ctx.fillRect(px,py,2,2)}
-   requestAnimationFrame(loop);
-  })();
- });
+ /* Hero line-grid: the shared motion layer (modules/fg-motion.js) owns every
+    canvas now — one rAF loop for the whole document, the Keystone 81 grid.
+    The per-canvas loops that used to live here were retired into it. */
+ if(window.FGMotion)FGMotion.scan(document);
  document.querySelectorAll('.b44-count').forEach(function(el){
   if(el._b44c)return;el._b44c=true;
   var to=parseFloat(el.getAttribute('data-to'))||0,dec=parseInt(el.getAttribute('data-dec')||'0'),t0=null;

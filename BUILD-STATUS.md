@@ -831,3 +831,62 @@ data is RLS-gated) — the SECRET key is not in the app and never will be
   multiset all IDENTICAL — 0 new dead. Honesty counts in greatz.html
   unchanged (PROSPECT 29, NOT_ANCHORED 6, NOT ANCHORED 74, NOT MINTED
   31, FAIL 46 — before and after).
+
+## 2026-12-30 — Keystone 81 moving lines, app-wide (owner's order)
+
+Owner's words: "The little design you had with the moving lines and stuff
+for Keystone 81 was fire. If you could put that throughout the whole app."
+The motif is the b44 hero canvas grid (drifting slanted line grid + motes)
+that renders behind `b44Hero(...)` heroes like Keystone 81's. The bcecef31
+cleanup had switched the hero canvas off in the shell; this build restores
+it and carries the same treatment through the whole app. The animated
+gradient (`b44flow`) stays OFF — lines only, per the same ruling.
+
+- **One shared engine — `modules/fg-motion.js` (new).** The line-grid was
+  extracted from `b44Fx()`'s per-canvas rAF loops into a single engine
+  every surface loads: ONE requestAnimationFrame loop per document drives
+  every registered canvas (`canvas.fg-mcv` + the heroes' `canvas.b44-cv`),
+  pauses while the document is hidden, caps devicePixelRatio at 2, draws
+  one static frame under prefers-reduced-motion, prunes canvases removed
+  from the document, and auto-attaches canvases inserted later (the shell
+  re-renders views in place; a MutationObserver picks new bands up, and
+  `b44Fx()` still calls `FGMotion.scan(document)` after every render).
+  Motif math is the original's: gap 34, slant +26, drift 12px/s, 14 motes —
+  recolored to the app accent, rgba(61,184,245,…) (#3DB8F5). Decoration
+  only: the engine reads and writes no app state and no record.
+- **Shell (greatz.html).** `.b44-hero canvas` restored
+  (`display:block;opacity:.55`); `b44Hero` no longer emits the `b44-flow`
+  gradient class. Every b44 hero now carries the lines: Keystone 81, AI
+  Treasury, Revenue Validation, AEO 9 Audit, AI Visibility, Buyer Reality,
+  Role-Play Performance, Client Report, Packages, Maps Lead Import,
+  Disputes Desk. Header bands that opt in via the shared classes
+  (styles inline in greatz.html, mirroring fg-app.css): the panel header
+  `#phead` (the header band of every view), the Home hero card
+  ("Need something moved today?"), and the Profile face card `#pf-face`.
+  `b44Fx()` keeps its count-ups; its canvas loops are retired into the
+  engine.
+- **Workbenches.** Styles in `modules/fg-app.css` (`canvas.fg-mcv`,
+  `.fg-mhead`); each workbench loads `modules/fg-motion.js` after
+  fg-lead.js and carries the canvas in its header band: Proof Vault
+  (`header.hero`), OEIP (`header.brand`), TEHRI (`header.top`), Quantum
+  Workbench (`header.topbar`). Canvas is absolutely positioned behind the
+  content (band children lift to z-index 1), pointer-events:none.
+- **Verification:** JS parse — all inline blocks clean (greatz 5, PV 2,
+  OEIP 2, TEHRI 1, QSM 3) + fg-motion.js + fg-lead.js; JSON-LD ×2 parses.
+  Dead-tap differential on greatz.html vs the pre-change tree: data-act
+  multiset, onclick function set, handler-key set all IDENTICAL — 0 new
+  dead. Honesty-string counts IDENTICAL in all five files (greatz FAIL 46
+  / NOT ANCHORED 74 / NOT CONNECTED 42 / NOT MINTED 31 / NOT VERIFIED 5 /
+  PROSPECT 29; PV FAIL 5; OEIP FAIL 8; TEHRI 0; QSM FAIL 1). jsdom smoke
+  16/16: engine initializes error-free in a shell-shaped DOM (real #phead
+  markup + a b44 hero) and in TEHRI's real document, scans are no-throw,
+  dynamic canvas insertion is clean. Stubbed-context engine test: exactly
+  1 rAF chain drives 2 canvases; 5 frames produce 10 grid strokes and 140
+  mote fills (14 per canvas per frame) — one loop, both canvases drawing.
+  (jsdom reports document.hidden=true, so the live-draw proof runs under
+  the stub with hidden=false; the pause-on-hidden path is the same code
+  path that produced zero draws before the stub overrode it.)
+- Owner-side check still owed, as with every push: reload
+  freightgreatz.com on his Mac — the lines should drift behind the panel
+  header on every view, behind the Home hero card and Profile face, in
+  every b44 hero (Keystone 81 first), and in each workbench's header.
