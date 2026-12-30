@@ -1,0 +1,45 @@
+# Freight Greatz — robots.txt
+# Search engines and AI crawlers are welcome on this site.
+# The plain-language brief written for AI tools is at /llms.txt
+
+User-agent: *
+Allow: /
+
+# AI crawlers and answer engines — explicitly allowed
+User-agent: GPTBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+User-agent: Meta-ExternalAgent
+Allow: /
+
+Sitemap: https://freight-greatz-map-jc-majors.vercel.app/sitemap.xml

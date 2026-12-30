@@ -1,0 +1,11 @@
+# Real keys and local config never enter this repo (owner's key discipline:
+# keys per device, never committed). The Supabase anon key is RLS-gated and
+# public by design, but it is still entered per device — keep filled copies
+# and env files out of git.
+.env
+.env.*
+!.env.example
+supabase/.env
+supabase/config.local.toml
+node_modules/
+.DS_Store

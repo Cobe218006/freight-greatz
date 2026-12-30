@@ -1,0 +1,1367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>Proof Vault by Freight Godz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#0a0a0d;
+    --bg2:#0e0e12;
+    --panel:#131318;
+    --panel2:#17171e;
+    --line:#26262e;
+    --line-gold:rgba(212,175,55,.45);
+    --gold:#D4AF37;
+    --gold-dim:#a8862a;
+    --ink:#ece8dd;
+    --muted:#a49e90;
+    --faint:#6f6a5f;
+    --green:#3ecf7a;
+    --green-bg:rgba(62,207,122,.10);
+    --yellow:#e8b93c;
+    --yellow-bg:rgba(232,185,60,.10);
+    --red:#e5484d;
+    --red-bg:rgba(229,72,77,.10);
+    --radius:10px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{transition:none !important} }
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Barlow", system-ui, sans-serif; font-size:16px; line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:var(--gold); color:#0a0a0d}
+  a{color:var(--gold)}
+  button, input, select, textarea{font:inherit; color:inherit}
+  button, select, input, textarea, summary{min-height:2.25rem}
+  button{cursor:pointer}
+  :focus-visible{outline:2px solid var(--gold); outline-offset:2px}
+
+  /* ---------- nav ---------- */
+  nav.top{
+    position:sticky; top:0; z-index:50;
+    background:rgba(10,10,13,.92); backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line-gold);
+  }
+  .nav-in{max-width:1180px; margin:0 auto; padding:0 20px; display:flex; align-items:center; gap:18px; min-height:60px; flex-wrap:wrap}
+  .brand{font-family:"Barlow Condensed", sans-serif; font-weight:700; letter-spacing:.14em; font-size:1.05rem; color:var(--ink); text-decoration:none; white-space:nowrap}
+  .brand b{color:var(--gold); font-weight:700}
+  .nav-links{display:flex; gap:2px; flex-wrap:wrap; margin-left:auto}
+  .nav-links a{
+    color:var(--muted); text-decoration:none; font-size:.86rem; font-weight:600; letter-spacing:.04em;
+    padding:10px 10px; min-height:2.25rem; display:inline-flex; align-items:center;
+  }
+  .nav-links a:hover{color:var(--gold)}
+
+  .wrap{max-width:1180px; margin:0 auto; padding:0 20px}
+  section{padding:64px 0 8px; scroll-margin-top:76px}
+  .kicker{font-family:"IBM Plex Mono", monospace; font-size:.72rem; letter-spacing:.28em; color:var(--gold); text-transform:uppercase; margin:0 0 10px}
+  h1,h2,h3{font-family:"Barlow Condensed", sans-serif; margin:0; line-height:1.05; letter-spacing:.01em}
+  h2{font-size:clamp(2rem, 4.5vw, 3rem); font-weight:700; text-transform:uppercase}
+  h2 .gold{color:var(--gold)}
+  h3{font-size:1.35rem; font-weight:600; text-transform:uppercase; letter-spacing:.03em}
+  .lede{color:var(--muted); max-width:72ch; font-size:1.06rem}
+  .rule{height:1px; background:linear-gradient(90deg, var(--gold), transparent 70%); margin:18px 0 26px; border:0}
+
+  /* ---------- hero ---------- */
+  .hero{padding:84px 0 30px; background:
+    radial-gradient(900px 420px at 85% -10%, rgba(212,175,55,.10), transparent 60%),
+    linear-gradient(180deg, var(--bg2), var(--bg));}
+  .hero h1{font-size:clamp(3rem, 8vw, 5.6rem); font-weight:700; text-transform:uppercase}
+  .hero h1 .gold{color:var(--gold)}
+  .hero .tagline{font-size:clamp(1.15rem, 2.4vw, 1.5rem); color:var(--ink); max-width:46ch; margin:18px 0 6px; font-weight:500}
+  .chain{display:flex; flex-wrap:wrap; align-items:stretch; gap:0; margin:38px 0 10px}
+  .chain .node{
+    border:1px solid var(--line); background:var(--panel); padding:12px 14px;
+    font-family:"Barlow Condensed", sans-serif; font-weight:600; letter-spacing:.12em; font-size:.95rem;
+    display:flex; align-items:center;
+  }
+  .chain .node:first-child{border-radius:8px 0 0 8px}
+  .chain .node.last{border-color:var(--gold); color:#0a0a0d; background:var(--gold); border-radius:0 8px 8px 0}
+  .chain .arr{display:flex; align-items:center; padding:0 7px; color:var(--gold); font-weight:700}
+  .honest{
+    border:1px solid var(--line-gold); background:rgba(212,175,55,.05);
+    padding:18px 20px; border-radius:var(--radius); margin:26px 0 14px; max-width:860px;
+  }
+  .honest p{margin:0 0 8px}
+  .honest p:last-child{margin-bottom:0}
+  .honest .mono{font-family:"IBM Plex Mono", monospace; font-size:.82rem; color:var(--muted)}
+
+  /* ---------- generic panels ---------- */
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:22px}
+  .panel h3{margin-bottom:6px}
+  .panel .sub{color:var(--muted); font-size:.94rem; margin:0 0 16px}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:20px}
+  .grid3{display:grid; grid-template-columns:repeat(3, 1fr); gap:20px}
+  @media (max-width:880px){ .grid2,.grid3{grid-template-columns:1fr} }
+
+  label.fl{display:block; font-size:.8rem; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:0 0 6px}
+  input[type=text], input[type=number], select, textarea{
+    width:100%; background:var(--bg2); border:1px solid var(--line); border-radius:6px;
+    padding:9px 11px; color:var(--ink);
+  }
+  textarea{resize:vertical; min-height:84px}
+  input:focus, select:focus, textarea:focus{border-color:var(--gold); outline:none}
+  .frow{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+  @media (max-width:640px){ .frow{grid-template-columns:1fr} }
+  .field{margin-bottom:14px}
+
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    background:var(--gold); color:#0d0c07; border:1px solid var(--gold);
+    font-weight:700; letter-spacing:.05em; padding:10px 20px; border-radius:6px; min-height:2.75rem;
+    text-transform:uppercase; font-size:.9rem;
+  }
+  .btn:hover{background:#e6c65a}
+  .btn.ghost{background:transparent; color:var(--gold)}
+  .btn.ghost:hover{background:rgba(212,175,55,.10); color:var(--gold)}
+  .btn.small{padding:7px 13px; min-height:2.25rem; font-size:.8rem}
+  .btn.dark{background:var(--panel2); color:var(--ink); border-color:var(--line)}
+  .btn.dark:hover{border-color:var(--gold); color:var(--gold)}
+
+  .badge{
+    display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:999px;
+    font-family:"IBM Plex Mono", monospace; font-size:.72rem; font-weight:600; letter-spacing:.06em;
+    border:1px solid var(--line); color:var(--muted); white-space:nowrap;
+  }
+  .badge.green{color:var(--green); border-color:rgba(62,207,122,.5); background:var(--green-bg)}
+  .badge.yellow{color:var(--yellow); border-color:rgba(232,185,60,.5); background:var(--yellow-bg)}
+  .badge.red{color:var(--red); border-color:rgba(229,72,77,.5); background:var(--red-bg)}
+  .badge.gold{color:var(--gold); border-color:var(--line-gold); background:rgba(212,175,55,.08)}
+  .mono{font-family:"IBM Plex Mono", monospace}
+
+  /* ---------- stats ---------- */
+  .stats{display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; margin:22px 0}
+  @media (max-width:640px){ .stats{grid-template-columns:1fr} }
+  .stat{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px}
+  .stat .n{font-family:"Barlow Condensed", sans-serif; font-size:2rem; font-weight:700; color:var(--gold); line-height:1}
+  .stat .l{font-size:.78rem; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin-top:6px}
+  .stat .h{font-family:"IBM Plex Mono", monospace; font-size:.8rem; color:var(--ink); word-break:break-all}
+
+  /* ---------- records ---------- */
+  .rec{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:20px; margin-bottom:16px;
+  }
+  .rec-head{display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px}
+  .rec-head .rid{font-family:"Barlow Condensed", sans-serif; font-size:1.4rem; font-weight:700; letter-spacing:.05em}
+  .rec-head .rtype{color:var(--gold); font-weight:600; letter-spacing:.06em; text-transform:uppercase; font-size:.85rem}
+  .rec-head .spacer{flex:1}
+  .rec-grid{display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px 22px; margin-bottom:12px}
+  .rec-grid .k{font-size:.72rem; letter-spacing:.12em; text-transform:uppercase; color:var(--faint)}
+  .rec-grid .v{font-weight:500}
+  .hashline{font-family:"IBM Plex Mono", monospace; font-size:.76rem; color:var(--muted); word-break:break-all; margin:3px 0}
+  .hashline b{color:var(--faint); font-weight:500}
+  .rec-actions{display:flex; flex-wrap:wrap; gap:10px; margin-top:14px}
+  .verify-out{margin-top:16px}
+  .dim{
+    display:grid; grid-template-columns:190px 130px 1fr; gap:8px 14px; align-items:baseline;
+    padding:9px 0; border-top:1px solid var(--line); font-size:.92rem;
+  }
+  @media (max-width:700px){ .dim{grid-template-columns:1fr} .dim .dst{margin:2px 0} }
+  .dim .dq{font-weight:600}
+  .dim .dst{font-family:"IBM Plex Mono", monospace; font-size:.74rem; font-weight:600; letter-spacing:.05em}
+  .dim .dd{color:var(--muted)}
+  .st-proven{color:var(--green)} .st-not{color:var(--red)} .st-sup{color:var(--yellow)} .st-na{color:var(--muted)}
+  .verdict-banner{
+    padding:12px 16px; border-radius:8px; font-family:"Barlow Condensed", sans-serif;
+    font-size:1.25rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; margin-bottom:6px;
+  }
+  .verdict-banner.pass{background:var(--green-bg); color:var(--green); border:1px solid rgba(62,207,122,.5)}
+  .verdict-banner.fail{background:var(--red-bg); color:var(--red); border:1px solid rgba(229,72,77,.5)}
+  .reviews{margin-top:16px; border-top:1px dashed var(--line); padding-top:14px}
+  .reviews h4{margin:0 0 8px; font-size:.85rem; letter-spacing:.1em; text-transform:uppercase; color:var(--muted)}
+  .review-item{padding:8px 0; border-top:1px solid var(--line); font-size:.92rem}
+  .review-item .rv{font-weight:700}
+  .review-item .rm{color:var(--faint); font-size:.8rem}
+  .review-item p{margin:3px 0 0; color:var(--muted)}
+  .review-form{display:grid; grid-template-columns:1fr 170px; gap:10px; margin-top:12px}
+  .review-form .wide{grid-column:1 / -1}
+  @media (max-width:640px){ .review-form{grid-template-columns:1fr} }
+  .note-small{font-size:.84rem; color:var(--faint)}
+
+  /* ---------- audit log ---------- */
+  .audit{max-height:340px; overflow:auto; font-family:"IBM Plex Mono", monospace; font-size:.8rem}
+  .audit .row{display:flex; gap:12px; padding:7px 0; border-top:1px solid var(--line); flex-wrap:wrap}
+  .audit .t{color:var(--faint); white-space:nowrap}
+  .audit .e{font-weight:600; color:var(--gold); white-space:nowrap}
+  .audit .d{color:var(--muted)}
+
+  /* ---------- gates ---------- */
+  .gate-grid{display:grid; grid-template-columns:1fr 1fr; gap:20px}
+  @media (max-width:880px){ .gate-grid{grid-template-columns:1fr} }
+  .gate{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:20px}
+  .gate-head{display:flex; align-items:center; gap:10px; margin-bottom:6px}
+  .gate-head .gnum{font-family:"IBM Plex Mono", monospace; color:var(--gold); font-size:.8rem; letter-spacing:.15em}
+  .gate-item{display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--line); flex-wrap:wrap}
+  .gate-item .gi-name{flex:1 1 170px; font-weight:500}
+  .seg{display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden}
+  .seg button{
+    background:var(--bg2); border:0; color:var(--muted); padding:8px 14px; font-weight:600; font-size:.85rem;
+    min-height:2.25rem; border-right:1px solid var(--line);
+  }
+  .seg button:last-child{border-right:0}
+  .seg button[aria-pressed="true"].p-pass{background:var(--green-bg); color:var(--green)}
+  .seg button[aria-pressed="true"].p-pend{background:var(--yellow-bg); color:var(--yellow)}
+  .seg button[aria-pressed="true"].p-fail{background:var(--red-bg); color:var(--red)}
+  .big-status{
+    margin-top:22px; border-radius:var(--radius); padding:26px; text-align:center;
+    border:1px solid var(--line); background:var(--panel);
+  }
+  .big-status .bs-label{font-family:"Barlow Condensed", sans-serif; font-size:clamp(2.2rem, 6vw, 3.4rem); font-weight:700; letter-spacing:.06em; text-transform:uppercase; line-height:1}
+  .big-status .bs-sub{font-size:1rem; margin-top:6px}
+  .big-status.green{border-color:rgba(62,207,122,.55)} .big-status.green .bs-label{color:var(--green)}
+  .big-status.yellow{border-color:rgba(232,185,60,.55)} .big-status.yellow .bs-label{color:var(--yellow)}
+  .big-status.red{border-color:rgba(229,72,77,.55)} .big-status.red .bs-label{color:var(--red)}
+  .big-status .bs-sub{color:var(--muted)}
+
+  /* ---------- steps / lists ---------- */
+  .steps{display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:14px; margin:22px 0}
+  .step{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:16px}
+  .step .sn{font-family:"IBM Plex Mono", monospace; color:var(--gold); font-size:.78rem; letter-spacing:.15em}
+  .step h4{margin:6px 0 4px; font-family:"Barlow Condensed", sans-serif; font-size:1.15rem; letter-spacing:.03em; text-transform:uppercase}
+  .step p{margin:0; color:var(--muted); font-size:.9rem}
+  .flow{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:18px 0}
+  .flow .fstep{border:1px solid var(--line); background:var(--panel); border-radius:6px; padding:9px 13px; font-weight:600; font-size:.92rem}
+  .flow .fstep small{display:block; color:var(--muted); font-weight:400; font-size:.8rem}
+  .flow .arr{color:var(--gold); font-weight:700}
+  ul.clean{list-style:none; padding:0; margin:0}
+  ul.clean li{padding:9px 0 9px 22px; border-top:1px solid var(--line); position:relative; color:var(--muted)}
+  ul.clean li::before{content:"—"; position:absolute; left:0; color:var(--gold)}
+  ul.clean li b{color:var(--ink)}
+  .ask-nums{display:flex; gap:20px; flex-wrap:wrap; margin:20px 0}
+  .ask-num{background:var(--panel); border:1px solid var(--line-gold); border-radius:var(--radius); padding:18px 24px; text-align:center; min-width:170px}
+  .ask-num .n{font-family:"Barlow Condensed", sans-serif; font-size:3rem; font-weight:700; color:var(--gold); line-height:1}
+  .ask-num .l{color:var(--muted); font-size:.88rem; margin-top:4px}
+  .disclaimer{
+    border:1px solid var(--line); border-left:3px solid var(--gold); background:var(--bg2);
+    padding:13px 16px; font-family:"IBM Plex Mono", monospace; font-size:.82rem; color:var(--muted); margin:24px 0;
+  }
+  .obj{border-top:1px solid var(--line); padding:16px 0}
+  .obj .q{font-family:"Barlow Condensed", sans-serif; font-size:1.3rem; font-weight:600; letter-spacing:.02em}
+  .obj .a{color:var(--muted); margin:6px 0 0; max-width:78ch}
+  table.moat{width:100%; border-collapse:collapse; margin:14px 0}
+  table.moat th, table.moat td{padding:11px 12px; border-top:1px solid var(--line); text-align:left; vertical-align:top}
+  table.moat th{font-size:.78rem; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); border-top:0}
+  table.moat td.t{font-family:"IBM Plex Mono", monospace; color:var(--gold); white-space:nowrap}
+  .loop{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:18px 0}
+  .loop .lnode{border:1px solid var(--line-gold); background:rgba(212,175,55,.06); border-radius:6px; padding:10px 14px; font-weight:600}
+  .loop .arr{color:var(--gold); font-weight:700}
+  blockquote.big{
+    margin:22px 0; padding:6px 0 6px 22px; border-left:3px solid var(--gold);
+    font-family:"Barlow Condensed", sans-serif; font-size:clamp(1.5rem, 3.4vw, 2.1rem); font-weight:600; line-height:1.25;
+  }
+  .covenant-quote{
+    border:1px solid var(--line-gold); background:rgba(212,175,55,.05); border-radius:var(--radius);
+    padding:22px 24px; margin:20px 0;
+    font-family:"Barlow Condensed", sans-serif; font-size:clamp(1.4rem, 3vw, 1.9rem); font-weight:600; line-height:1.3;
+  }
+  /* ---------- blueprint ---------- */
+  .spec-v{display:inline-block; font-family:"IBM Plex Mono", monospace; font-size:.74rem; border:1px solid var(--line); border-radius:999px; padding:3px 9px; margin:0 4px 6px 0; color:var(--ink); background:var(--bg2)}
+  table.moat td.wrap{white-space:normal; word-break:break-word}
+  ol.rules{margin:0; padding-left:20px; color:var(--muted)}
+  ol.rules li{padding:7px 0; border-top:1px solid var(--line)}
+  ol.rules li:first-child{border-top:0}
+  ol.rules li b{color:var(--ink)}
+  .toast{
+    position:fixed; left:50%; bottom:22px; transform:translateX(-50%) translateY(20px);
+    background:var(--panel2); border:1px solid var(--gold); color:var(--ink);
+    padding:12px 20px; border-radius:8px; font-weight:600; opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; z-index:99;
+    max-width:92vw; text-align:center;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+  .empty{border:1px dashed var(--line); border-radius:var(--radius); padding:28px; text-align:center; color:var(--muted)}
+  footer{border-top:1px solid var(--line); margin-top:70px; padding:28px 0 40px; color:var(--faint); font-size:.9rem}
+  .supersede-banner{
+    display:none; border:1px solid var(--yellow); background:var(--yellow-bg); color:var(--ink);
+    border-radius:8px; padding:12px 16px; margin-bottom:16px; font-size:.94rem;
+  }
+  .supersede-banner.show{display:block}
+</style>
+</head>
+<body>
+
+<nav class="top">
+  <div class="nav-in">
+    <a class="brand" href="#top">FREIGHT&nbsp;GODZ <b>· PROOF VAULT</b></a>
+    <div class="nav-links">
+      <a href="#vault">The Vault</a>
+      <a href="#covenant">The Covenant</a>
+      <a href="#gates">4-Gate</a>
+      <a href="#sell">Sell the Vault</a>
+      <a href="#moat">The Moat</a>
+      <a href="#blueprint">Blueprint</a>
+      <a href="#company">Company</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <p class="kicker">Freight Godz · Sovereign Operating System</p>
+    <h1>Proof Vault<br /><span class="gold">by Freight Godz</span></h1>
+    <p class="tagline">The sealed, tamper-evident ledger every Freight Godz job lands in.</p>
+    <p class="lede">Every quote, spec, dispatch, delivery, and invoice is sealed the moment it happens — hashed, chained to the record before it, and open to independent review. Not a screenshot. Not a group text. A record anyone can re-verify, character by character.</p>
+
+    <div class="chain" aria-label="The Freight Godz chain: quote, spec, set, dispatch, proof of delivery, invoice, proof vault">
+      <span class="node">QUOTE</span><span class="arr">→</span>
+      <span class="node">SPEC</span><span class="arr">→</span>
+      <span class="node">SET</span><span class="arr">→</span>
+      <span class="node">DISPATCH</span><span class="arr">→</span>
+      <span class="node">POD</span><span class="arr">→</span>
+      <span class="node">INVOICE</span><span class="arr">→</span>
+      <span class="node last">PROOF VAULT</span>
+    </div>
+
+    <div class="honest">
+      <p><strong>The honesty line, up front:</strong> a hash proves a record is unchanged. It does <em>not</em> prove a claim is true — that is what the gates and the reviewers are for. Proof Vault never confuses the two.</p>
+      <p class="mono">THIS STANDALONE RUNS THE LEDGER ON-DEVICE, IN YOUR BROWSER. THE BRIEFING'S SERVER-SIDE SET AND LEDGER ARE THE PRODUCTION STEP — NOTHING HERE PRETENDS TO BE A SERVER.</p>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ================= THE VAULT ================= -->
+  <section id="vault">
+    <p class="kicker">Working Core</p>
+    <h2>The <span class="gold">Vault</span></h2>
+    <hr class="rule" />
+    <p class="lede">Seal a record and it is hashed with SHA-256 (WebCrypto), chained to the previous record's hash, and stored append-only on this device. Records can never be edited — a correction is a new record that supersedes the old one. The old one stays, marked, forever.</p>
+    <p class="lede">One rule from the production spec, applied here: <strong>customer-submitted evidence is labeled as such until independently checked.</strong> Every record below carries a CUSTOMER-SUBMITTED — NOT INDEPENDENTLY CHECKED label until an independent review attaches to it.</p>
+
+    <div class="stats">
+      <div class="stat"><div class="n" id="statCount">0</div><div class="l">Records sealed</div></div>
+      <div class="stat"><div class="h" id="statHead">GENESIS</div><div class="l">Chain head hash</div></div>
+      <div class="stat"><div class="n" id="statReviews">0</div><div class="l">Independent reviews</div></div>
+    </div>
+
+    <div class="panel" style="margin-bottom:22px">
+      <h3>Seal a new record</h3>
+      <p class="sub">The seal covers the exact contents below plus the previous record's hash. Change one character anywhere and verification fails.</p>
+      <div class="supersede-banner" id="supersedeBanner"></div>
+      <form id="sealForm">
+        <div class="frow">
+          <div class="field">
+            <label class="fl" for="fType">Record type</label>
+            <select id="fType">
+              <option>Load proof</option>
+              <option>Invoice</option>
+              <option>Gate run</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="fl" for="fRef">Reference / job number</label>
+            <input type="text" id="fRef" placeholder="e.g. FG-4821" required />
+          </div>
+        </div>
+        <div class="frow">
+          <div class="field">
+            <label class="fl" for="fPartyA">Party A — carrier / operator</label>
+            <input type="text" id="fPartyA" placeholder="Carrier or operator name" />
+          </div>
+          <div class="field">
+            <label class="fl" for="fPartyB">Party B — shipper / broker / customer</label>
+            <input type="text" id="fPartyB" placeholder="Shipper, broker, or customer name" />
+          </div>
+        </div>
+        <div class="frow">
+          <div class="field">
+            <label class="fl" for="fFrom">From</label>
+            <input type="text" id="fFrom" placeholder="Origin" />
+          </div>
+          <div class="field">
+            <label class="fl" for="fTo">To</label>
+            <input type="text" id="fTo" placeholder="Destination" />
+          </div>
+        </div>
+        <div class="frow">
+          <div class="field">
+            <label class="fl" for="fAmount">Amount</label>
+            <input type="text" id="fAmount" placeholder="e.g. $5,000" />
+          </div>
+          <div class="field">
+            <label class="fl" for="fGate">Gate status</label>
+            <select id="fGate">
+              <option>Not run</option>
+              <option>GREEN</option>
+              <option>YELLOW</option>
+              <option>RED</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label class="fl" for="fDesc">Description</label>
+          <textarea id="fDesc" placeholder="What this record attests to — load, terms, evidence attached"></textarea>
+        </div>
+        <input type="hidden" id="fSupersedes" value="" />
+        <button class="btn" type="submit" id="sealBtn">Seal record</button>
+        <button class="btn ghost" type="button" id="cancelSupersede" style="display:none">Cancel supersede</button>
+      </form>
+    </div>
+
+    <div id="recordsList"></div>
+
+    <div class="grid2" style="margin-top:22px">
+      <div class="panel">
+        <h3>Tamper test</h3>
+        <p class="sub">Load a sealed record's exact canonical contents, edit anything — one character is enough — and check it against the sealed hash.</p>
+        <div class="field">
+          <label class="fl" for="tamperSelect">Record</label>
+          <select id="tamperSelect"></select>
+        </div>
+        <div class="field">
+          <label class="fl" for="tamperText">Canonical contents (editable)</label>
+          <textarea id="tamperText" class="mono" style="min-height:170px; font-size:.8rem" spellcheck="false"></textarea>
+        </div>
+        <button class="btn ghost" type="button" id="tamperBtn">Check against sealed hash</button>
+        <button class="btn dark" type="button" id="tamperReload">Reload sealed contents</button>
+        <div class="verify-out" id="tamperOut"></div>
+      </div>
+
+      <div class="panel">
+        <h3>Tell me what this proof actually proves</h3>
+        <p class="sub">Zero-trust inspection. Pick any sealed record — or paste its SHA-256 hash — and get the dimension-by-dimension breakdown: what is proven, what is supported, and what remains unproven. No generic green badge.</p>
+        <div class="field">
+          <label class="fl" for="inspectSelect">Record</label>
+          <select id="inspectSelect"></select>
+        </div>
+        <div class="field">
+          <label class="fl" for="inspectHash">…or paste a record's SHA-256 hash</label>
+        <input type="text" id="inspectHash" class="mono" placeholder="64-character hex digest" spellcheck="false" />
+        </div>
+        <button class="btn" type="button" id="inspectBtn">Inspect proof</button>
+        <div class="verify-out" id="inspectOut"></div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:22px">
+      <h3>Audit log</h3>
+      <p class="sub">Every event on this device, timestamped: seals, verifications, reviews, supersedes, gate runs, exports.</p>
+      <div class="audit" id="auditLog"></div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px">
+        <button class="btn ghost" type="button" id="exportJson">Export JSON</button>
+        <button class="btn ghost" type="button" id="exportCsv">Export CSV</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= THE COVENANT ================= -->
+  <section id="covenant">
+    <p class="kicker">The Standing Agreement</p>
+    <h2>The <span class="gold">Covenant</span></h2>
+    <hr class="rule" />
+    <p class="lede">Every Proof Vault record is sealed under one standing honesty agreement — the discipline that keeps the ledger worth trusting. It is printed here, and it governs every Evidence Assessment on this page.</p>
+
+    <div class="covenant-quote">Proof is separable from claim.</div>
+
+    <div class="grid2">
+      <div class="panel">
+        <h3>What a seal proves</h3>
+        <ul class="clean">
+          <li><b>The record is unchanged</b> — the bytes you verify today are the bytes that were sealed.</li>
+          <li><b>Who sealed it</b> — control of the sealing process on this device, at seal time.</li>
+          <li><b>When it was sealed</b> — a timestamp was recorded with the seal.</li>
+          <li><b>Where it sits in the chain</b> — each record carries the hash of the one before it, so history can't be quietly reordered or dropped.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>What a seal does not prove</h3>
+        <ul class="clean">
+          <li><b>That the underlying claim is true.</b> Whether a load really moved or an invoice is really owed rests on the 4-Gate qualification and the independent reviews — not on the hash.</li>
+          <li><b>A real-world identity.</b> A seal establishes control of a process, not who a person is.</li>
+          <li><b>An external timestamp.</b> In this on-device build the clock is the device's own — there is no outside timestamp authority anchoring it.</li>
+          <li><b>That anyone else vouches for it.</b> A first-person assertion never becomes a third-party attestation. Only attached independent reviews count as vouching.</li>
+        </ul>
+      </div>
+    </div>
+
+    <blockquote class="big">"Evidence is not truth. A cryptographic proof establishes only what its verification method actually supports."</blockquote>
+    <p class="lede">That is why every Evidence Assessment in the Vault is claim-aware and fail-closed: each dimension stands on its own line with its own status, and if the digest check fails, nothing else on that record is presented as proven. Per the production spec's display rule, the output is titled "Evidence Assessment" — never a bare verdict, and never a legal finding.</p>
+  </section>
+
+  <!-- ================= 4-GATE QUALIFICATION ================= -->
+  <section id="gates">
+    <p class="kicker">Before Anything Moves</p>
+    <h2>4-Gate <span class="gold">Qualification</span></h2>
+    <hr class="rule" />
+    <p class="lede">Blind dispatch is how loads go wrong: power mismatch, missing locks, an unconfirmed site. Every job clears four gates — Asset, Truck, Power, Site — before it can move. Mark each item Pass, Pending, or Fail; the status computes itself. Any Fail anywhere is a hard block. Any Pending holds the job for review. All Pass is the only road to dispatch.</p>
+
+    <div class="gate-grid" id="gateGrid"></div>
+
+    <div class="big-status yellow" id="bigStatus">
+      <div class="bs-label" id="bsLabel">YELLOW</div>
+      <div class="bs-sub" id="bsSub">Held for review</div>
+    </div>
+
+    <div style="margin-top:18px; display:flex; gap:10px; flex-wrap:wrap">
+      <button class="btn" type="button" id="sealGateBtn">Seal this gate run into the Vault</button>
+      <button class="btn dark" type="button" id="resetGatesBtn">Reset all gates</button>
+    </div>
+    <p class="note-small" style="margin-top:10px">Sealing writes a Gate run record into the Vault above — gate-by-gate results and the overall status, hash-chained like every other record.</p>
+  </section>
+
+  <!-- ================= SELL THE VAULT ================= -->
+  <section id="sell">
+    <p class="kicker">The Call System</p>
+    <h2>Sell the <span class="gold">Vault</span></h2>
+    <hr class="rule" />
+
+    <blockquote class="big">"We give your operation a sealed proof ledger that turns every quote, dispatch, delivery, and invoice into a tamper-evident record — so when anyone asks who verified what, and when, you don't argue, you show them."</blockquote>
+
+    <p class="lede">Most freight still runs on blind dispatch and group-text confirmations: a load is "confirmed" in a chat thread, a delivery is "done" because someone said so, and the invoice rests on whatever anyone can reconstruct later. When a shipper disputes it, a factor questions it, or a carrier is left holding the bag, there is no proof — only memories and screenshots. Proof Vault seals each step as it happens: quote, spec, gate check, dispatch, POD, invoice — hashed, chained, and reviewable. The argument ends because the record speaks.</p>
+
+    <h3 style="margin-top:28px">The call flow — eleven steps</h3>
+    <div class="flow">
+      <span class="fstep">1 · Objective<small>Know what this call must produce before you dial.</small></span><span class="arr">→</span>
+      <span class="fstep">2 · Temperature Check<small>Read the room: rushed, burned before, or shopping?</small></span><span class="arr">→</span>
+      <span class="fstep">3 · Pattern Interrupt<small>Open on proof, not on another software pitch.</small></span><span class="arr">→</span>
+      <span class="fstep">4 · Elevator Pitch<small>The one-sentence pitch, delivered clean.</small></span><span class="arr">→</span>
+      <span class="fstep">5 · Needs Analysis<small>How do they confirm a job today, end to end?</small></span><span class="arr">→</span>
+      <span class="fstep">6 · Gap &amp; Leak Diagnosis<small>Find where proof leaks between quote and invoice.</small></span><span class="arr">→</span>
+      <span class="fstep">7 · Proof Mapping<small>Walk one real job from quote to invoice against the chain.</small></span><span class="arr">→</span>
+      <span class="fstep">8 · Objection Handling<small>Answer straight; never oversell the hash.</small></span><span class="arr">→</span>
+      <span class="fstep">9 · Tie-Down<small>Confirm the gap is real and worth closing.</small></span><span class="arr">→</span>
+      <span class="fstep">10 · Verification Standard<small>Agree on what "proven" means before anyone signs anything.</small></span><span class="arr">→</span>
+      <span class="fstep">11 · Appointment<small>Book the working session. Specific day, specific job to map.</small></span>
+    </div>
+
+    <div class="grid2" style="margin-top:8px">
+      <div class="panel">
+        <h3>What a buyer gets</h3>
+        <ul class="clean">
+          <li><b>A single-file vault that runs on-device today</b> — this page is the working core, not a mockup.</li>
+          <li><b>Every job sealed into a hash-chained ledger</b> — quote to invoice, each record carrying the hash of the one before it.</li>
+          <li><b>4-gate qualification before dispatch</b> — Asset, Truck, Power, Site, with a computed GREEN / YELLOW / RED status.</li>
+          <li><b>Independent review on any record</b> — timestamped verdicts attached without touching the sealed contents.</li>
+          <li><b>JSON + CSV export</b> for factoring and underwriting handoff.</li>
+          <li><b>Positioned around proof, not promises</b> — every claim the vault makes, it shows its work for.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>The universal bridge</h3>
+        <p style="color:var(--muted)">Every objection gets the same honest frame before it gets a specific answer:</p>
+        <blockquote class="big" style="font-size:1.35rem">"If everything is covered, the vault proves it. If we find nothing, you've lost fifteen minutes. If we find a gap, you have something concrete to take back."</blockquote>
+        <p style="color:var(--muted); margin:0">No pressure either way — the walk itself is the pitch. Either the proof holds up in front of both of you, or it doesn't, and now you know.</p>
+      </div>
+    </div>
+
+    <h3 style="margin-top:28px">Objections, answered straight</h3>
+    <div>
+      <div class="obj"><p class="q">"We already track everything in our TMS."</p><p class="a">Good — keep it. A TMS tracks operations; it isn't built to prove them. The vault sits beside it and seals the moments that get disputed: who confirmed the gate checks, what the invoice rested on, when. If your TMS records already prove all of that, the fifteen-minute walk will show it — and the vault will say so.</p></div>
+      <div class="obj"><p class="q">"Our factoring company handles verification."</p><p class="a">They verify what you hand them — after the job is done. The vault is what you hand them: a sealed, hash-chained packet with gate results and timestamps already attached, instead of a folder of screenshots. Cleaner evidence in means fewer questions back.</p></div>
+      <div class="obj"><p class="q">"We don't have a proof problem."</p><p class="a">Maybe not — most operations find out during a dispute, not before one. The walk is the test: pick one finished job and reconstruct who verified what, and when, from quote to invoice. If it takes five minutes and holds together, you don't have a proof problem, and we'll tell you that.</p></div>
+      <div class="obj"><p class="q">"Just send me information."</p><p class="a">Fair — but information about a proof system isn't proof of anything. Fifteen minutes walking one of your own jobs through the chain tells you more than any one-pager. Take the walk first; the information reads differently after it.</p></div>
+      <div class="obj"><p class="q">"How much does it cost?"</p><p class="a">Honest answer: it depends on scope — how many operators, how much volume, how deep the verification standard goes. We won't quote a number before we know whether there's a gap worth closing. The first step is the walk; if there's no gap, there's nothing to price.</p></div>
+      <div class="obj"><p class="q">"We're too small for this."</p><p class="a">Small is exactly who gets hurt by a proof gap — one disputed invoice can be a month of margin for a one-truck operation, and big carriers have departments to argue with. The vault runs on-device, in a single file. It was built for operators your size first.</p></div>
+    </div>
+  </section>
+
+  <!-- ================= THE MOAT, HONESTLY ================= -->
+  <section id="moat">
+    <p class="kicker">The Honest Answer</p>
+    <h2>The Moat, <span class="gold">Honestly</span></h2>
+    <hr class="rule" />
+    <p class="lede">From the Proof Vault competitive briefing, without the varnish. Anyone evaluating this network — and every competitor deciding whether to copy it — deserves the same answer.</p>
+
+    <div class="grid2">
+      <div class="panel">
+        <h3>Copyable — any competent IT shop, in weeks</h3>
+        <table class="moat">
+          <tr><th>Component</th><th>Build time</th></tr>
+          <tr><td>4-gate checklist logic</td><td class="t">Days</td></tr>
+          <tr><td>GREEN / YELLOW / RED status machine</td><td class="t">Days</td></tr>
+          <tr><td>Role-based access control</td><td class="t">Days</td></tr>
+          <tr><td>Hash-chained event ledger</td><td class="t">1–2 weeks</td></tr>
+        </table>
+        <blockquote class="big" style="font-size:1.4rem; margin-bottom:0">"This is infrastructure, not intellectual property."</blockquote>
+      </div>
+      <div class="panel">
+        <h3>Not copyable</h3>
+        <ul class="clean">
+          <li><b>Verified history.</b> A hash-chained ledger is empty on day one. The accumulated sealed history can't be cloned — a competitor can copy the schema, never the months of verified records inside it.</li>
+          <li><b>Evidence-to-capital pipeline.</b> Sealed evidence converting into factoring-eligible collateral needs financial partnerships and underwriting relationships — not a repo clone.</li>
+          <li><b>Insider timing.</b> Direct knowledge of the pain points inside these operations — real leverage today, and it decays fast. Every week without volume in the ledger is a week it gets less exclusive.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3 style="margin-top:26px">The compounding loop</h3>
+    <div class="loop">
+      <span class="lnode">Job sealed</span><span class="arr">→</span>
+      <span class="lnode">History grows</span><span class="arr">→</span>
+      <span class="lnode">Trust compounds</span><span class="arr">→</span>
+      <span class="lnode">Network attracts more</span><span class="arr">↺</span>
+    </div>
+    <p class="lede">The checklist logic is not the business. The verified ledger, the financing pipeline behind it, and moving faster than anyone else — that's the edge worth defending. The earlier the volume, the harder it is to catch.</p>
+  </section>
+
+  <!-- ================= TECHNICAL BLUEPRINT — SPEC V0.1 ================= -->
+  <section id="blueprint">
+    <p class="kicker">Production Blueprint</p>
+    <h2>Technical Blueprint — <span class="gold">Spec v0.1</span></h2>
+    <hr class="rule" />
+    <p class="lede"><strong>Proof Vault + Proof of Reality — Technical Spec v0.1</strong> · Nov 3, 2026 · @JC Majors. This section is the production blueprint, stated faithfully. The page you are using is the <strong>on-device working model</strong> of it — a real SHA-256 hash chain, real gates, and real reviews, running in your browser. The server build described below is the production step: nothing here is presented as already connected, and anything not connected shows <span class="mono">not_connected</span> — never a simulated pass.</p>
+
+    <div class="grid2">
+      <div class="panel">
+        <h3>The five rules the design never breaks</h3>
+        <ol class="rules">
+          <li><b>Integrity, claim truth and issuer status are three separate fields.</b> A valid hash never implies a true claim.</li>
+          <li><b>An integration that is not connected shows <span class="mono">not_connected</span></b>, never a simulated pass.</li>
+          <li><b>Every finding links to the source it came from</b> and the time it was checked.</li>
+          <li><b>Customer-submitted evidence is labeled as such</b> until independently checked.</li>
+          <li><b>Verification logic does not depend on any one blockchain or storage vendor.</b></li>
+        </ol>
+      </div>
+      <div class="panel">
+        <h3>Scope — v1 builds one thing</h3>
+        <p class="sub">Verified carrier-credential evidence packages for freight, on a data model that can later hold any claim, document or asset.</p>
+        <ul class="clean">
+          <li><b>In scope:</b> submit and preserve evidence — operating authority, insurance certificates, cold-chain certifications, delivery records.</li>
+          <li><b>In scope:</b> hash, timestamp and store each item with an audit trail.</li>
+          <li><b>In scope:</b> check issuer and credential status where an authoritative source is connected.</li>
+          <li><b>In scope:</b> produce a portable verification record that a lender or broker can check without our software.</li>
+          <li><b>Out of scope for v1:</b> legal-effect analysis, general fact-checking, RWA and token integrations, and any blockchain beyond OpenTimestamps.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3 style="margin-top:28px">The seven core objects</h3>
+    <p class="lede">Each is a Postgres table with an immutable ID and a created-at time. Evidence files live in object storage; the database holds only the hash and a pointer.</p>
+    <table class="moat">
+      <tr><th>Object</th><th>Purpose</th><th>Key fields</th></tr>
+      <tr><td><b>Tenant</b></td><td>Customer organization (multi-tenant isolation)</td><td class="t wrap">id, name, plan, key_ref</td></tr>
+      <tr><td><b>Subject</b></td><td>Entity the claims are about (carrier, company, person, later an asset)</td><td class="t wrap">id, type, legal_name, external_ids (MC#, DOT#, EIN)</td></tr>
+      <tr><td><b>Claim</b></td><td>One testable proposition about a subject</td><td class="t wrap">id, subject_id, text, claim_type, asserted_by, asserted_at</td></tr>
+      <tr><td><b>Evidence</b></td><td>A stored artifact supporting or contradicting a claim</td><td class="t wrap">id, claim_id, sha256, storage_ref, mime, submitted_by, captured_at, provenance (submitted / fetched / issuer-signed)</td></tr>
+      <tr><td><b>Issuer</b></td><td>Authority that issues credentials (FMCSA, insurer, certifier)</td><td class="t wrap">id, name, authority_type, verification_adapter, key_refs</td></tr>
+      <tr><td><b>Credential</b></td><td>A document or record issued by an issuer to a subject</td><td class="t wrap">id, issuer_id, subject_id, number, issued_at, expires_at, revocation_ref</td></tr>
+      <tr><td><b>VerificationEvent</b></td><td>Append-only record of one check</td><td class="t wrap">id, target_type, target_id, check_type, result, source_url, checked_at, checked_by, adapter_version</td></tr>
+    </table>
+    <p class="lede">VerificationEvent is the audit backbone: nothing is overwritten, and current status is derived from the latest events.</p>
+
+    <h3 style="margin-top:28px">The three-axis status model</h3>
+    <p class="lede">Every claim carries three independent statuses plus a limitations block. They are stored and shown separately, because a signed, unchanged certificate can still assert something false.</p>
+    <div class="grid3">
+      <div class="panel">
+        <h3>Integrity</h3>
+        <p class="sub">Has this evidence changed, and can we prove when it existed?</p>
+        <span class="spec-v">hash_matches</span><span class="spec-v">signature_valid</span><span class="spec-v">timestamp_anchored</span><span class="spec-v">provenance_incomplete</span><span class="spec-v">integrity_failed</span><span class="spec-v">not_connected</span>
+      </div>
+      <div class="panel">
+        <h3>Issuer</h3>
+        <p class="sub">Is the issuer real, authorized and is the credential current?</p>
+        <span class="spec-v">issuer_verified</span><span class="spec-v">authority_confirmed</span><span class="spec-v">credential_active</span><span class="spec-v">credential_expired</span><span class="spec-v">credential_revoked</span><span class="spec-v">issuer_unknown</span><span class="spec-v">not_connected</span>
+      </div>
+      <div class="panel">
+        <h3>Claim</h3>
+        <p class="sub">What does the available evidence support?</p>
+        <span class="spec-v">supported_by_primary_evidence</span><span class="spec-v">contradicted</span><span class="spec-v">uncorroborated_assertion</span><span class="spec-v">insufficient_evidence</span><span class="spec-v">not_independently_testable</span>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:20px">
+      <h3>Limitations block — required on every assessment</h3>
+      <ul class="clean">
+        <li><b>Evidence coverage</b></li>
+        <li><b>Source independence</b></li>
+        <li><b>Conflicting evidence found</b></li>
+        <li><b>Last verification date</b></li>
+      </ul>
+      <p style="color:var(--muted); margin:12px 0 0">Display rule: integrity values name the exact thing checked (hash, signature, issuer key or timestamp), never a bare "verified". Output is titled <b style="color:var(--ink)">"Evidence Assessment"</b>, not a verdict or legal finding — which is why the Vault's verify output on this page now carries that title.</p>
+    </div>
+
+    <div class="grid2" style="margin-top:20px">
+      <div class="panel">
+        <h3>Verification state machine</h3>
+        <ul class="clean">
+          <li><b>A hash mismatch rejects the evidence outright.</b></li>
+          <li><b>An offline adapter parks the claim as <span class="mono">not_connected</span> and retries</b> — it never advances to a passing state.</li>
+          <li><b>Only a completed assessment is published.</b></li>
+          <li><b>Expiry, revocation or new evidence</b> sends the claim back to assessment.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Reality Graph</h3>
+        <p style="color:var(--muted); margin:0">Example: a carrier's cargo-insurance claim. The certificate is stored as evidence and tied to a credential, which is checked against its issuer. Each check is a separate verification event, so the claim's three statuses can be rebuilt from the log at any time. The same shape holds for other claim types — which is what lets the graph grow beyond freight later.</p>
+      </div>
+    </div>
+
+    <h3 style="margin-top:28px">API contracts</h3>
+    <p class="lede">REST with JSON; the public record also serves JSON-LD. All write calls are tenant-scoped and idempotent via an <span class="mono">Idempotency-Key</span> header. Any check without a live adapter returns <span class="mono">result: not_connected</span>.</p>
+    <table class="moat">
+      <tr><th>Endpoint</th><th>Purpose</th><th>Returns</th></tr>
+      <tr><td class="t wrap">POST /v1/subjects</td><td>Create a carrier or company record</td><td>subject id</td></tr>
+      <tr><td class="t wrap">POST /v1/claims</td><td>Assert a claim about a subject</td><td>claim id, status unassessed</td></tr>
+      <tr><td class="t wrap">POST /v1/evidence</td><td>Upload a file for a claim (multipart)</td><td>evidence id, sha256, timestamp status</td></tr>
+      <tr><td class="t wrap">POST /v1/claims/{id}/verify</td><td>Run integrity, issuer and claim checks</td><td>job id (async)</td></tr>
+      <tr><td class="t wrap">GET /v1/claims/{id}</td><td>Current three-axis status, limitations, event history</td><td>assessment object</td></tr>
+      <tr><td class="t wrap">GET /v1/records/{id}</td><td>Portable proof record, signed by the platform</td><td>JSON-LD document</td></tr>
+      <tr><td class="t wrap">GET /p/{public_id}</td><td>Public verification page for third parties</td><td>HTML, no login</td></tr>
+      <tr><td class="t wrap">POST /v1/webhooks</td><td>Notify on expiry, revocation or status change</td><td>subscription id</td></tr>
+    </table>
+    <p class="lede">Assessment object (abridged): <span class="mono">claim_status</span>, <span class="mono">integrity</span> (list of exact checks with result), <span class="mono">issuer</span> (list with source and checked_at), <span class="mono">limitations</span> (coverage, independence, conflicts, last_verified), and <span class="mono">events</span> (ordered verification event ids).</p>
+
+    <div class="grid2" style="margin-top:8px">
+      <div class="panel">
+        <h3>Security model &amp; key management</h3>
+        <p class="sub">The riskiest assets are the platform signing key and the evidence files. Keys never live in the application database or on Vercel.</p>
+        <ul class="clean">
+          <li><b>Tampered evidence after upload</b> — SHA-256 at ingest, stored apart from the file; object storage in write-once mode with versioning.</li>
+          <li><b>Forged platform records</b> — records signed with a key held in a managed KMS or HSM; signing key rotated on a schedule, old public keys kept for verification.</li>
+          <li><b>Cross-tenant data leaks</b> — tenant id on every row, Postgres row-level security, per-tenant storage prefixes.</li>
+          <li><b>Compromised adapter returns false pass</b> — adapters return raw source response plus checked_at; assessment logic never trusts a bare boolean.</li>
+          <li><b>Silent integration failure</b> — <span class="mono">not_connected</span> is a first-class state; health checks alert when an adapter is down.</li>
+          <li><b>Insider edits to history</b> — VerificationEvent is append-only; corrections are new events that reference the old one.</li>
+          <li><b>Evidence containing malware</b> — scan on upload; files served only from a separate download domain.</li>
+          <li><b>Disputed findings</b> — human review step for any contradicted result before publication; reviewer id logged.</li>
+        </ul>
+        <p style="color:var(--muted); margin:12px 0 0">Access: managed identity provider with SSO for business tenants, role-based access (admin, submitter, reviewer, read-only), and signed, expiring links for evidence downloads.</p>
+      </div>
+      <div>
+        <h3 style="margin-bottom:10px">Deployment stack</h3>
+        <p class="lede" style="font-size:.98rem">Vercel hosts the app and API, but every other layer is a standard service that can move.</p>
+        <table class="moat">
+          <tr><th>Layer</th><th>Choice</th><th>Portability note</th></tr>
+          <tr><td>Frontend and API routes</td><td class="t wrap">Next.js, TypeScript on Vercel</td><td>Standard Node runtime; no Vercel-only data features</td></tr>
+          <tr><td>Database</td><td class="t wrap">Managed PostgreSQL</td><td>Plain SQL and migrations in the repo</td></tr>
+          <tr><td>Evidence storage</td><td class="t wrap">S3-compatible object storage, write-once</td><td>Any S3-compatible vendor</td></tr>
+          <tr><td>Auth</td><td class="t wrap">Managed identity provider with SSO</td><td>OIDC standard</td></tr>
+          <tr><td>Signing keys</td><td class="t wrap">Cloud KMS or HSM</td><td>Public keys published so records verify offline</td></tr>
+          <tr><td>Background jobs</td><td class="t wrap">Queue plus worker</td><td>For adapter calls and retries — long checks must not run in request handlers</td></tr>
+          <tr><td>Timestamping</td><td class="t wrap">OpenTimestamps from v1</td><td>Free, independently verifiable; other anchors added behind the same adapter interface</td></tr>
+          <tr><td>Interop</td><td class="t wrap">JSON-LD records; C2PA and W3C Verifiable Credentials</td><td>Where the source supports them — optional adapters, not core</td></tr>
+        </table>
+        <p style="color:var(--muted); margin:0">Adapter interface: each source (FMCSA registry, insurer, certifier) implements <span class="mono">lookup(subject)</span> and returns the raw response, a parsed result, a source URL and checked_at. Start with the sources freight customers already use and confirm each one's access terms before building.</p>
+      </div>
+    </div>
+
+    <div class="grid2" style="margin-top:20px">
+      <div class="panel">
+        <h3>Open questions — open decisions</h3>
+        <ul class="clean">
+          <li><span class="badge yellow">OPEN DECISION</span> Which authoritative sources does v1 connect first (FMCSA registry, insurer verification, cold-chain certifiers), and are their access terms workable?</li>
+          <li><span class="badge yellow">OPEN DECISION</span> Is the platform's own signature on records enough for lenders, or do they require a third-party anchor?</li>
+          <li><span class="badge yellow">OPEN DECISION</span> Who performs human review of contradicted findings at launch, and under what written methodology?</li>
+          <li><span class="badge yellow">OPEN DECISION</span> How long is evidence retained, and how are deletion requests handled against append-only logs?</li>
+          <li><span class="badge yellow">OPEN DECISION</span> Does Proof Vault ship as the brand, with Proof of Reality as the "verification report" feature, as recommended earlier?</li>
+          <li><span class="badge yellow">OPEN DECISION</span> Which counsel and insurance review the "Evidence Assessment" wording before any customer sees it?</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>"Proof of Reality" — the report feature</h3>
+        <p style="color:var(--muted); margin:0 0 12px">The spec's recommended naming: <b style="color:var(--ink)">Proof Vault</b> ships as the brand, and <b style="color:var(--ink)">Proof of Reality</b> is the name of the verification-report feature — the Evidence Assessment a lender, broker or third party reads, including the portable record at <span class="mono">GET /p/{public_id}</span>. Whether that naming ships is open question five above: an open decision, presented here as the spec frames it — not a settled name.</p>
+        <h3 style="margin-top:18px">Still to build</h3>
+        <ul class="clean">
+          <li><b>The anchoring worker</b> that moves timestamp_status from pending to anchored (uses the service role).</li>
+          <li><b>The first real issuer adapter.</b></li>
+          <li><b>A human review step</b> for contradicted results.</li>
+          <li><b>The report page</b> that renders the assessment.</li>
+        </ul>
+        <p style="color:var(--muted); margin:12px 0 0">Until an adapter exists, every claim correctly ends as <span class="mono">uncorroborated_assertion</span> with the limitation stated.</p>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:20px">
+      <h3>Supplier blueprint review — five fixes in the rewrite</h3>
+      <table class="moat">
+        <tr><th>Blueprint issue</th><th>Fix in the rewrite</th></tr>
+        <tr><td>Assessment route hardcoded every status to verified</td><td>Defaults are <span class="mono">not_connected</span>; only a real hash recompute and registered issuer adapters can change a status</td></tr>
+        <tr><td>File hashed but never uploaded</td><td>Ingest uploads to a private storage bucket first, then records the hash; orphaned uploads are removed on failure</td></tr>
+        <tr><td>Service-role key plus organization_id from the request body</td><td>Routes run as the signed-in user; organization comes from the session profile and RLS applies</td></tr>
+        <tr><td>RLS on three of seven tables; global unique hash</td><td>RLS on every table and the storage bucket; hash unique per organization</td></tr>
+        <tr><td>Single overall_verdict; "immutable" log not enforced</td><td>Three axes stored separately, no combined verdict; triggers and revoked privileges make history append-only</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <!-- ================= COMPANY ================= -->
+  <section id="company">
+    <p class="kicker">Freight Godz</p>
+    <h2>Under promising. <span class="gold">Over delivering.</span></h2>
+    <hr class="rule" />
+    <p class="lede">Freight Godz was built by operators who were tired of net-30 terms, black-box tracking, and carriers left holding the bag. We built the fortress we wished we had.</p>
+
+    <h3 style="margin-top:26px">Backed by names that move freight</h3>
+    <p class="lede">We integrate with the carriers, insurers, and financial rails that already run the industry — not around them.</p>
+    <div class="grid2" style="margin-top:18px">
+      <div class="panel"><h3>Carrier Network</h3><p style="color:var(--muted); margin:0">Direct integrations with vetted regional and national carrier fleets across North America, Europe, and Asia.</p></div>
+      <div class="panel"><h3>Records &amp; Verification</h3><p style="color:var(--muted); margin:0">On-chain record partners providing a tamper-evident, auditable history for every load in the network.</p></div>
+      <div class="panel"><h3>Financial Rails</h3><p style="color:var(--muted); margin:0">Banking and settlement partners powering T+0 invoice payout and revolving capital lines.</p></div>
+      <div class="panel"><h3>Technology</h3><p style="color:var(--muted); margin:0">Smart contract infrastructure and telematics partners keeping every portal synced in real time.</p></div>
+    </div>
+
+    <div class="panel" style="margin-top:20px; border-color:var(--line-gold)">
+      <h3>Build the fortress with us</h3>
+      <p style="color:var(--muted); margin:0">We're hiring operators, engineers, and dispatchers who don't flinch under pressure.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap" style="display:flex; justify-content:space-between; gap:14px; flex-wrap:wrap">
+    <span>© 2026 Freight Godz Inc.</span>
+    <span class="mono" style="font-size:.8rem">PROOF VAULT · ON-DEVICE LEDGER · SHA-256 HASH CHAIN</span>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+"use strict";
+var LS_KEY = "fgproofvault.v1";
+var GENESIS = "GENESIS";
+var enc = new TextEncoder();
+
+/* ---------- state ---------- */
+var S = { records: [], audit: [] };
+function load(){
+  try{
+    var raw = localStorage.getItem(LS_KEY);
+    if(raw){ var o = JSON.parse(raw); if(o && Array.isArray(o.records)) S.records = o.records; if(o && Array.isArray(o.audit)) S.audit = o.audit; }
+  }catch(e){}
+}
+function save(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){}
+}
+
+/* ---------- helpers ---------- */
+function $(id){ return document.getElementById(id); }
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+async function sha256hex(text){
+  var buf = await crypto.subtle.digest("SHA-256", enc.encode(text));
+  var bytes = new Uint8Array(buf), out = "";
+  for(var i=0;i<bytes.length;i++){ out += bytes[i].toString(16).padStart(2,"0"); }
+  return out;
+}
+function truncHash(h){
+  if(!h) return "—";
+  if(h === GENESIS) return "GENESIS";
+  return h.length > 26 ? h.slice(0,16) + "…" + h.slice(-8) : h;
+}
+function nowISO(){ return new Date().toISOString(); }
+function fmtTime(iso){
+  try{ return new Date(iso).toLocaleString(); }catch(e){ return iso; }
+}
+function toast(msg){
+  var t = $("toast"); t.textContent = msg; t.classList.add("show");
+  setTimeout(function(){ t.classList.remove("show"); }, 3200);
+}
+
+/* ---------- canonical form + sealing ---------- */
+var CONTENT_FIELDS = ["type","reference","partyA","partyB","from","to","amount","description","gateStatus","supersedes","sealedAt"];
+function canonicalOf(c){
+  var lines = [];
+  for(var i=0;i<CONTENT_FIELDS.length;i++){
+    var k = CONTENT_FIELDS[i];
+    lines.push(k + "=" + String(c[k] == null ? "" : c[k]));
+  }
+  return lines.join("\n");
+}
+function hashInput(canonical, prevHash){ return canonical + "\nPREV:" + prevHash; }
+
+function audit(event, detail){
+  S.audit.push({ at: nowISO(), event: event, detail: detail || "" });
+}
+function headHash(){
+  return S.records.length ? S.records[S.records.length-1].hash : GENESIS;
+}
+function nextId(){
+  return "PV-" + String(S.records.length + 1).padStart(4,"0");
+}
+
+async function sealRecord(contents, opts){
+  opts = opts || {};
+  var rec = {
+    id: nextId(),
+    seq: S.records.length + 1,
+    type: contents.type || "Load proof",
+    reference: contents.reference || "",
+    partyA: contents.partyA || "",
+    partyB: contents.partyB || "",
+    from: contents.from || "",
+    to: contents.to || "",
+    amount: contents.amount || "",
+    description: contents.description || "",
+    gateStatus: contents.gateStatus || "Not run",
+    supersedes: contents.supersedes || "",
+    sealedAt: nowISO(),
+    prevHash: headHash(),
+    hash: "",
+    reviews: []
+  };
+  rec.hash = await sha256hex(hashInput(canonicalOf(rec), rec.prevHash));
+  S.records.push(rec);
+  if(opts.gateRun){ audit("GATE RUN SEALED", rec.id + " · " + rec.reference + " · " + rec.gateStatus); }
+  else { audit("SEAL", rec.id + " · " + rec.type + " · " + rec.reference); }
+  if(rec.supersedes){ audit("SUPERSEDE", rec.id + " supersedes " + rec.supersedes); }
+  save();
+  return rec;
+}
+
+/* ---------- verification: claim-aware, fail-closed ---------- */
+async function verifyRecord(rec){
+  var recomputed = await sha256hex(hashInput(canonicalOf(rec), rec.prevHash));
+  var digestOk = (recomputed === rec.hash);
+  var expectedPrev = rec.seq <= 1 ? GENESIS : (S.records[rec.seq-2] ? S.records[rec.seq-2].hash : null);
+  var chainOk = (rec.prevHash === expectedPrev);
+  return { digestOk: digestOk, chainOk: chainOk, pass: digestOk && chainOk };
+}
+function supersededBy(rec){
+  for(var i=0;i<S.records.length;i++){ if(S.records[i].supersedes === rec.id) return S.records[i]; }
+  return null;
+}
+function dimensionsHTML(rec, v){
+  var rows = [];
+  function row(q, status, cls, detail){ rows.push({q:q, status:status, cls:cls, detail:detail}); }
+  if(!v.digestOk){
+    /* Fail-closed: nothing else on this record may be presented as proven. */
+    row("Was it altered?", "FAIL — DIGEST MISMATCH", "st-not",
+      "The recomputed SHA-256 does not match the sealed digest. The stored contents differ from what was sealed — even one changed character breaks this. Every dimension below is therefore not proven.");
+    row("Chain intact?", "NOT PROVEN", "st-not", "Fail-closed: a failed digest voids the whole verification. The chain position of this record cannot be relied on.");
+    row("Who sealed it?", "NOT PROVEN", "st-not", "Fail-closed: with the digest broken, no sealing claim survives.");
+    row("When was it sealed?", "NOT PROVEN", "st-not", "Fail-closed: the recorded timestamp sits inside contents that no longer match their seal.");
+    row("Has it been revoked?", "NOT PROVEN", "st-not", "Fail-closed: lifecycle state cannot be trusted for a record whose contents changed after sealing.");
+    row("Does a third party vouch?", "NOT PROVEN", "st-not", "Fail-closed: reviews attach to a record; they cannot rescue a broken seal.");
+    row("Is the underlying claim true?", "NOT DETERMINED", "st-na", "A proof never determines this — and here the proof itself has failed.");
+  } else {
+    row("Was it altered?", "PROVEN UNCHANGED", "st-proven",
+      "The recomputed SHA-256 over the stored contents + stored previous hash matches the sealed digest exactly.");
+    if(v.chainOk){
+      row("Chain intact?", "PROVEN", "st-proven",
+        rec.seq <= 1 ? "This is the first record; its previous hash is GENESIS, as required." :
+        "The stored previous hash matches the actual hash of " + S.records[rec.seq-2].id + ", the record before it.");
+    } else {
+      row("Chain intact?", "FAIL — CHAIN BREAK", "st-not",
+        "The stored previous hash does not match the actual previous record's hash. The chain has been disturbed even though this record's own contents are unchanged.");
+    }
+    row("Who sealed it?", "NOT PROVEN (IDENTITY)", "st-sup",
+      "The seal establishes control of the sealing process on this device at seal time. It does not prove a real-world identity — no identity is established by a hash.");
+    row("When was it sealed?", "NO EXTERNAL ANCHOR", "st-sup",
+      "Sealed " + fmtTime(rec.sealedAt) + " by the local device clock. In this on-device build there is no external timestamp authority anchoring that time.");
+    var sup = supersededBy(rec);
+    if(sup){
+      row("Has it been revoked?", "SUPERSEDED BY " + sup.id, "st-sup",
+        "There is no revocation registry in this on-device build. This record was superseded by " + sup.id + " — it is marked, never deleted, and remains verifiable.");
+    } else {
+      row("Has it been revoked?", "NO REGISTRY", "st-sup",
+        "No revocation registry exists in this on-device build, and no later record supersedes this one. Nothing in the Vault is ever deleted.");
+    }
+    if(rec.reviews && rec.reviews.length){
+      var conf = rec.reviews.filter(function(r){ return r.verdict === "Confirmed"; }).length;
+      row("Does a third party vouch?", "SUPPORTED — " + rec.reviews.length + " REVIEW" + (rec.reviews.length===1?"":"S"), "st-sup",
+        rec.reviews.length + " independent review entr" + (rec.reviews.length===1?"y is":"ies are") + " attached (" + conf + " confirmed). Reviews are the only vouching a record can carry — a first-person assertion never becomes a third-party attestation.");
+    } else {
+      row("Does a third party vouch?", "NOT PROVEN", "st-not",
+        "No independent reviews are attached to this record. Until a reviewer attaches one, nothing here counts as a third party vouching for it.");
+    }
+    row("Is the underlying claim true?", "NOT DETERMINED", "st-na",
+      "Not determined by the proof — by design. Whether the load really moved or the invoice is really owed rests on the 4-Gate qualification and the independent reviews, not on the hash.");
+  }
+  var html = "";
+  for(var i=0;i<rows.length;i++){
+    html += '<div class="dim"><span class="dq">' + esc(rows[i].q) + '</span>' +
+      '<span class="dst ' + rows[i].cls + '">' + esc(rows[i].status) + '</span>' +
+      '<span class="dd">' + esc(rows[i].detail) + '</span></div>';
+  }
+  return html;
+}
+function verdictBanner(v, rec){
+  if(v.pass){
+    return '<div class="verdict-banner pass">Evidence Assessment — PASS · ' + esc(rec.id) + '</div>' +
+      '<p class="note-small" style="margin:0 0 4px">This is an Evidence Assessment — not a verdict or legal finding. The SHA-256 digest and the hash chain both check out. Read the dimensions below for exactly what that does — and does not — prove.</p>';
+  }
+  return '<div class="verdict-banner fail">Evidence Assessment — FAIL · ' + esc(rec.id) + '</div>' +
+    '<p class="note-small" style="margin:0 0 4px">This is an Evidence Assessment — not a verdict or legal finding. Fail-closed: because verification failed, no dimension of this record is presented as proven.</p>';
+}
+
+/* ---------- rendering ---------- */
+function gateBadge(gs){
+  if(gs === "GREEN") return '<span class="badge green">GATE · GREEN</span>';
+  if(gs === "YELLOW") return '<span class="badge yellow">GATE · YELLOW</span>';
+  if(gs === "RED") return '<span class="badge red">GATE · RED</span>';
+  return '<span class="badge">GATE · NOT RUN</span>';
+}
+function dash(v){ return v ? esc(v) : "—"; }
+
+function renderRecords(){
+  var list = $("recordsList");
+  if(!S.records.length){
+    list.innerHTML = '<div class="empty">The vault is empty. Seal the first record above — its previous hash will be GENESIS, and every record after it chains to the one before.</div>';
+  } else {
+    var html = "";
+    for(var i=S.records.length-1; i>=0; i--){
+      var r = S.records[i];
+      var sup = supersededBy(r);
+      html += '<article class="rec" id="rec-' + r.id + '">';
+      html += '<div class="rec-head"><span class="rid">' + r.id + '</span><span class="rtype">' + esc(r.type) + '</span>' +
+        gateBadge(r.gateStatus) +
+        ((r.reviews && r.reviews.length) ? '' : '<span class="badge yellow">CUSTOMER-SUBMITTED — NOT INDEPENDENTLY CHECKED</span>') +
+        (r.supersedes ? '<span class="badge gold">SUPERSEDES ' + esc(r.supersedes) + '</span>' : '') +
+        (sup ? '<span class="badge yellow">SUPERSEDED BY ' + sup.id + '</span>' : '') +
+        '<span class="spacer"></span><span class="note-small">Sealed ' + fmtTime(r.sealedAt) + '</span></div>';
+      html += '<div class="rec-grid">' +
+        '<div><div class="k">Reference</div><div class="v">' + dash(r.reference) + '</div></div>' +
+        '<div><div class="k">Party A — carrier / operator</div><div class="v">' + dash(r.partyA) + '</div></div>' +
+        '<div><div class="k">Party B — shipper / broker / customer</div><div class="v">' + dash(r.partyB) + '</div></div>' +
+        '<div><div class="k">Route</div><div class="v">' + dash(r.from) + ' → ' + dash(r.to) + '</div></div>' +
+        '<div><div class="k">Amount</div><div class="v">' + dash(r.amount) + '</div></div>' +
+        '</div>';
+      if(r.description){ html += '<p style="color:var(--muted); margin:0 0 10px">' + esc(r.description) + '</p>'; }
+      html += '<div class="hashline"><b>HASH&nbsp;&nbsp;</b>' + truncHash(r.hash) + '</div>';
+      html += '<div class="hashline"><b>PREV&nbsp;&nbsp;</b>' + truncHash(r.prevHash) + '</div>';
+      html += '<div class="rec-actions">' +
+        '<button class="btn small" type="button" data-act="verify" data-id="' + r.id + '">Verify</button>' +
+        '<button class="btn small dark" type="button" data-act="supersede" data-id="' + r.id + '">Supersede</button>' +
+        '<button class="btn small dark" type="button" data-act="inspect" data-id="' + r.id + '">Inspect proof</button>' +
+        '</div>';
+      html += '<div class="verify-out" id="vout-' + r.id + '"></div>';
+
+      /* reviews */
+      html += '<div class="reviews"><h4>Independent reviews — display only</h4>';
+      html += '<p class="note-small" style="margin:0 0 6px">Reviews attach to this record\'s display. They never change the sealed contents or the hash — verify the record after any review and the digest is untouched.</p>';
+      if(r.reviews && r.reviews.length){
+        for(var j=0;j<r.reviews.length;j++){
+          var rv = r.reviews[j];
+          var cls = rv.verdict === "Confirmed" ? "green" : (rv.verdict === "Rejected" ? "red" : "yellow");
+          html += '<div class="review-item"><span class="rv">' + esc(rv.reviewer) + '</span> ' +
+            '<span class="badge ' + cls + '">' + esc(rv.verdict.toUpperCase()) + '</span> ' +
+            '<span class="rm">' + fmtTime(rv.at) + '</span>' +
+            (rv.note ? '<p>' + esc(rv.note) + '</p>' : '') + '</div>';
+        }
+      } else {
+        html += '<p class="note-small" style="margin:4px 0">No reviews attached yet. Until one is, no third party vouches for this record.</p>';
+      }
+      html += '<form class="review-form" data-review-for="' + r.id + '">' +
+        '<div><label class="fl" for="rv-name-' + r.id + '">Reviewer name</label><input type="text" id="rv-name-' + r.id + '" required placeholder="Reviewer" /></div>' +
+        '<div><label class="fl" for="rv-verdict-' + r.id + '">Verdict</label><select id="rv-verdict-' + r.id + '"><option>Confirmed</option><option>Questioned</option><option>Rejected</option></select></div>' +
+        '<div class="wide"><label class="fl" for="rv-note-' + r.id + '">Note</label><input type="text" id="rv-note-' + r.id + '" placeholder="What was checked, what was seen" /></div>' +
+        '<div class="wide"><button class="btn small ghost" type="submit">Attach review</button></div>' +
+        '</form>';
+      html += '</div></article>';
+    }
+    list.innerHTML = html;
+  }
+  renderStats(); renderAudit(); fillRecordSelects();
+}
+function renderStats(){
+  $("statCount").textContent = S.records.length;
+  $("statHead").textContent = S.records.length ? truncHash(headHash()) : "GENESIS";
+  var n = 0;
+  for(var i=0;i<S.records.length;i++){ n += (S.records[i].reviews || []).length; }
+  $("statReviews").textContent = n;
+}
+function renderAudit(){
+  var el = $("auditLog");
+  if(!S.audit.length){ el.innerHTML = '<div class="row"><span class="d">No events yet. The first seal opens the log.</span></div>'; return; }
+  var html = "";
+  for(var i=S.audit.length-1;i>=0;i--){
+    var a = S.audit[i];
+    html += '<div class="row"><span class="t">' + esc(fmtTime(a.at)) + '</span><span class="e">' + esc(a.event) + '</span><span class="d">' + esc(a.detail) + '</span></div>';
+  }
+  el.innerHTML = html;
+}
+function fillRecordSelects(){
+  var opts = "";
+  for(var i=0;i<S.records.length;i++){ opts += '<option value="' + S.records[i].id + '">' + S.records[i].id + ' — ' + esc(S.records[i].type) + ' · ' + esc(S.records[i].reference || "no ref") + '</option>'; }
+  var ts = $("tamperSelect"), is = $("inspectSelect");
+  var tVal = ts.value, iVal = is.value;
+  ts.innerHTML = opts || '<option value="">No records yet</option>';
+  is.innerHTML = opts || '<option value="">No records yet</option>';
+  if(tVal && findRecord(tVal)) ts.value = tVal;
+  if(iVal && findRecord(iVal)) is.value = iVal;
+  loadTamper();
+}
+function findRecord(id){
+  for(var i=0;i<S.records.length;i++){ if(S.records[i].id === id) return S.records[i]; }
+  return null;
+}
+function findByHash(h){
+  h = String(h || "").trim().toLowerCase();
+  for(var i=0;i<S.records.length;i++){ if(S.records[i].hash.toLowerCase() === h) return S.records[i]; }
+  return null;
+}
+
+/* ---------- seal form ---------- */
+$("sealForm").addEventListener("submit", async function(e){
+  e.preventDefault();
+  var contents = {
+    type: $("fType").value,
+    reference: $("fRef").value.trim(),
+    partyA: $("fPartyA").value.trim(),
+    partyB: $("fPartyB").value.trim(),
+    from: $("fFrom").value.trim(),
+    to: $("fTo").value.trim(),
+    amount: $("fAmount").value.trim(),
+    description: $("fDesc").value.trim(),
+    gateStatus: $("fGate").value,
+    supersedes: $("fSupersedes").value
+  };
+  if(!contents.reference){ toast("Give the record a reference / job number first."); return; }
+  var rec = await sealRecord(contents);
+  clearSupersede();
+  e.target.reset();
+  $("fSupersedes").value = "";
+  renderRecords();
+  toast(rec.id + " sealed into the chain.");
+  var el = $("rec-" + rec.id);
+  if(el) el.scrollIntoView({ block: "center" });
+});
+
+function setSupersede(rec){
+  $("fType").value = rec.type;
+  $("fRef").value = rec.reference;
+  $("fPartyA").value = rec.partyA;
+  $("fPartyB").value = rec.partyB;
+  $("fFrom").value = rec.from;
+  $("fTo").value = rec.to;
+  $("fAmount").value = rec.amount;
+  $("fDesc").value = rec.description;
+  $("fGate").value = rec.gateStatus;
+  $("fSupersedes").value = rec.id;
+  var b = $("supersedeBanner");
+  b.innerHTML = "Superseding <b>" + rec.id + "</b> — edit the contents and seal. The new record will carry <span class='mono'>supersedes:" + rec.id + "</span>; the original stays sealed and untouched.";
+  b.classList.add("show");
+  $("cancelSupersede").style.display = "";
+  $("sealBtn").textContent = "Seal replacement record";
+  $("vault").scrollIntoView();
+  $("fRef").focus();
+}
+function clearSupersede(){
+  $("fSupersedes").value = "";
+  $("supersedeBanner").classList.remove("show");
+  $("cancelSupersede").style.display = "none";
+  $("sealBtn").textContent = "Seal record";
+}
+$("cancelSupersede").addEventListener("click", function(){ clearSupersede(); $("sealForm").reset(); });
+
+/* ---------- record actions (delegated) ---------- */
+$("recordsList").addEventListener("click", async function(e){
+  var btn = e.target.closest("button[data-act]");
+  if(!btn) return;
+  var rec = findRecord(btn.getAttribute("data-id"));
+  if(!rec) return;
+  var act = btn.getAttribute("data-act");
+  if(act === "supersede"){ setSupersede(rec); return; }
+  if(act === "inspect"){
+    $("inspectSelect").value = rec.id;
+    $("inspectHash").value = "";
+    await runInspect(rec);
+    $("inspectOut").scrollIntoView({ block: "center" });
+    return;
+  }
+  if(act === "verify"){
+    var v = await verifyRecord(rec);
+    audit(v.pass ? "VERIFY PASS" : "VERIFY FAIL", rec.id + (v.digestOk ? "" : " · digest mismatch") + (!v.chainOk && v.digestOk ? " · chain break" : ""));
+    save();
+    $("vout-" + rec.id).innerHTML = verdictBanner(v, rec) + dimensionsHTML(rec, v);
+    renderAudit(); renderStats();
+  }
+});
+$("recordsList").addEventListener("submit", function(e){
+  var form = e.target.closest("form[data-review-for]");
+  if(!form) return;
+  e.preventDefault();
+  var rec = findRecord(form.getAttribute("data-review-for"));
+  if(!rec) return;
+  var name = form.querySelector("input[type=text]").value.trim();
+  var selects = form.querySelector("select");
+  var noteInput = form.querySelectorAll("input[type=text]")[1];
+  if(!name){ toast("A review needs a reviewer name."); return; }
+  rec.reviews.push({ reviewer: name, verdict: selects.value, note: noteInput ? noteInput.value.trim() : "", at: nowISO() });
+  audit("REVIEW", rec.id + " · " + selects.value + " by " + name);
+  save();
+  renderRecords();
+  toast("Review attached to " + rec.id + ". Sealed contents and hash unchanged.");
+});
+
+/* ---------- tamper test ---------- */
+function loadTamper(){
+  var rec = findRecord($("tamperSelect").value);
+  $("tamperText").value = rec ? canonicalOf(rec) : "";
+  $("tamperOut").innerHTML = "";
+}
+$("tamperSelect").addEventListener("change", loadTamper);
+$("tamperReload").addEventListener("click", loadTamper);
+$("tamperBtn").addEventListener("click", async function(){
+  var rec = findRecord($("tamperSelect").value);
+  if(!rec){ $("tamperOut").innerHTML = '<p class="note-small">Seal a record first, then run the tamper test on it.</p>'; return; }
+  var h = await sha256hex(hashInput($("tamperText").value, rec.prevHash));
+  if(h === rec.hash){
+    $("tamperOut").innerHTML = '<div class="verdict-banner pass">Evidence Assessment · Integrity — PASS · SHA-256 digest matches</div><p class="note-small" style="margin:0">Untouched. The text above hashes to exactly the digest sealed in ' + rec.id + '.</p>';
+  } else {
+    $("tamperOut").innerHTML = '<div class="verdict-banner fail">Evidence Assessment · Integrity — FAIL · SHA-256 digest mismatch</div><p class="note-small" style="margin:0">Something in the text above differs from what was sealed in ' + rec.id + ' — one character is enough. This is the tamper evidence working as designed.</p>';
+  }
+});
+
+/* ---------- inspect proof ---------- */
+async function runInspect(rec){
+  var v = await verifyRecord(rec);
+  $("inspectOut").innerHTML =
+    '<p style="margin:2px 0 6px"><b>' + rec.id + '</b> · ' + esc(rec.type) + ' · ' + esc(rec.reference || "—") + '<br /><span class="mono" style="font-size:.76rem; color:var(--muted)">' + rec.hash + '</span></p>' +
+    verdictBanner(v, rec) + dimensionsHTML(rec, v);
+}
+$("inspectBtn").addEventListener("click", async function(){
+  var pasted = $("inspectHash").value.trim();
+  var rec = null;
+  if(pasted){
+    rec = findByHash(pasted);
+    if(!rec){
+      $("inspectOut").innerHTML = '<div class="verdict-banner fail">Evidence Assessment — no record carries that digest</div><p class="note-small" style="margin:0">Nothing in this vault matches the pasted hash, so nothing can be proven about it here. A digest with no record behind it proves nothing at all.</p>';
+      return;
+    }
+    $("inspectSelect").value = rec.id;
+  } else {
+    rec = findRecord($("inspectSelect").value);
+    if(!rec){ $("inspectOut").innerHTML = '<p class="note-small">Seal a record first, then inspect its proof.</p>'; return; }
+  }
+  await runInspect(rec);
+});
+
+/* ---------- export ---------- */
+function download(name, text, mime){
+  var blob = new Blob([text], { type: mime });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 800);
+}
+function csvCell(v){
+  v = String(v == null ? "" : v);
+  return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+}
+$("exportJson").addEventListener("click", function(){
+  var payload = { exportedAt: nowISO(), source: "Proof Vault by Freight Godz (on-device)", records: S.records, audit: S.audit };
+  download("proof-vault-records.json", JSON.stringify(payload, null, 2), "application/json");
+  audit("EXPORT", "JSON · " + S.records.length + " records");
+  save(); renderAudit();
+  toast("JSON export downloaded.");
+});
+$("exportCsv").addEventListener("click", function(){
+  var cols = ["id","type","reference","partyA","partyB","from","to","amount","description","gateStatus","supersedes","sealedAt","prevHash","hash","reviews"];
+  var lines = [cols.join(",")];
+  for(var i=0;i<S.records.length;i++){
+    var r = S.records[i], row = [];
+    for(var j=0;j<cols.length;j++){
+      row.push(csvCell(cols[j] === "reviews" ? (r.reviews || []).map(function(x){ return x.reviewer + ": " + x.verdict; }).join("; ") : r[cols[j]]));
+    }
+    lines.push(row.join(","));
+  }
+  download("proof-vault-records.csv", lines.join("\n"), "text/csv");
+  audit("EXPORT", "CSV · " + S.records.length + " records");
+  save(); renderAudit();
+  toast("CSV export downloaded.");
+});
+
+/* ---------- 4-gate qualification ---------- */
+var GATES = [
+  { name: "Asset", items: ["Trailer confirmed", "Refrigeration performance verified", "Locks in place", "Temperature logging active"] },
+  { name: "Truck", items: ["VIN verified", "Weight ratings confirmed", "Insurance current", "CDL status valid"] },
+  { name: "Power", items: ["Voltage match", "Phase match", "Connector match", "Generator match"] },
+  { name: "Site", items: ["Delivery pin set", "Delivery window confirmed", "Named contact on file", "Site clearance confirmed"] }
+];
+var gateState = [];
+function buildGates(){
+  gateState = GATES.map(function(g){ return g.items.map(function(){ return "Pending"; }); });
+  var html = "";
+  GATES.forEach(function(g, gi){
+    html += '<div class="gate"><div class="gate-head"><span class="gnum">GATE ' + (gi+1) + '</span><h3>' + g.name + '</h3><span class="spacer" style="flex:1"></span><span id="gateBadge-' + gi + '"></span></div>';
+    g.items.forEach(function(item, ii){
+      html += '<div class="gate-item"><span class="gi-name">' + esc(item) + '</span>' +
+        '<span class="seg" role="group" aria-label="' + esc(item) + '">' +
+        '<button type="button" class="p-pass" data-g="' + gi + '" data-i="' + ii + '" data-v="Pass" aria-pressed="false">Pass</button>' +
+        '<button type="button" class="p-pend" data-g="' + gi + '" data-i="' + ii + '" data-v="Pending" aria-pressed="true">Pending</button>' +
+        '<button type="button" class="p-fail" data-g="' + gi + '" data-i="' + ii + '" data-v="Fail" aria-pressed="false">Fail</button>' +
+        '</span></div>';
+    });
+    html += '</div>';
+  });
+  $("gateGrid").innerHTML = html;
+  updateGateStatus();
+}
+function gateStatusOf(states){
+  if(states.indexOf("Fail") >= 0) return "RED";
+  if(states.indexOf("Pending") >= 0) return "YELLOW";
+  return "GREEN";
+}
+function gateSummaries(){
+  return GATES.map(function(g, gi){ return { name: g.name, status: gateStatusOf(gateState[gi]) }; });
+}
+function overallStatus(){
+  var all = [];
+  gateState.forEach(function(g){ all = all.concat(g); });
+  return gateStatusOf(all);
+}
+var STATUS_TEXT = {
+  GREEN: ["GREEN", "Dispatch authorized"],
+  YELLOW: ["YELLOW", "Held for review"],
+  RED: ["RED", "Hard blocked"]
+};
+function updateGateStatus(){
+  var sums = gateSummaries();
+  sums.forEach(function(s, gi){
+    var b = $("gateBadge-" + gi);
+    if(b) b.innerHTML = gateBadge(s.status);
+  });
+  var ov = overallStatus();
+  var box = $("bigStatus");
+  box.className = "big-status " + ov.toLowerCase();
+  $("bsLabel").textContent = STATUS_TEXT[ov][0];
+  $("bsSub").textContent = STATUS_TEXT[ov][1];
+  return ov;
+}
+$("gateGrid").addEventListener("click", function(e){
+  var btn = e.target.closest("button[data-g]");
+  if(!btn) return;
+  var gi = +btn.getAttribute("data-g"), ii = +btn.getAttribute("data-i");
+  gateState[gi][ii] = btn.getAttribute("data-v");
+  var seg = btn.parentElement;
+  var kids = seg.querySelectorAll("button");
+  for(var k=0;k<kids.length;k++){ kids[k].setAttribute("aria-pressed", kids[k] === btn ? "true" : "false"); }
+  updateGateStatus();
+});
+$("resetGatesBtn").addEventListener("click", function(){ buildGates(); toast("All gates reset to Pending."); });
+$("sealGateBtn").addEventListener("click", async function(){
+  var ov = updateGateStatus();
+  var sums = gateSummaries();
+  var desc = sums.map(function(s, i){ return "Gate " + (i+1) + " " + s.name + ": " + s.status; }).join(" · ") +
+    " · Overall: " + ov + " — " + STATUS_TEXT[ov][1].toLowerCase() + ".";
+  var rec = await sealRecord({
+    type: "Gate run",
+    reference: "GATE-" + new Date().toISOString().slice(0,10) + "-" + String(S.records.length + 1).padStart(3, "0"),
+    partyA: "Gate operator (this device)",
+    partyB: "",
+    from: "", to: "", amount: "",
+    description: desc,
+    gateStatus: ov,
+    supersedes: ""
+  }, { gateRun: true });
+  renderRecords();
+  toast("Gate run sealed as " + rec.id + " — overall " + ov + ".");
+  var el = $("rec-" + rec.id);
+  if(el) el.scrollIntoView({ block: "center" });
+});
+
+/* ---------- init ---------- */
+load();
+buildGates();
+renderRecords();
+})();
+</script>
+</body>
+</html>

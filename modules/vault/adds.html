@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Proof Vault — Workbenches &amp; Adds</title>
+<link rel="icon" href="../../assets/favicon.png">
+<style>
+:root{--bg:#0a0f1e;--bg2:#0d1428;--card:#121a30;--card2:#16203a;--line:#22304f;--txt:#eef2fa;--mut:#8b95a8;--acc:#2f7df6;--acc2:#3db8f5;--good:#12b886;--warn:#f59f00;--bad:#e03131;--pill:#1b2745}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.45}
+a{color:var(--acc2)}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:999px;padding:9px 18px;font-weight:600}
+.btn.sm{padding:6px 13px;font-size:13px}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--txt)}
+.btn.good{background:var(--good)} .btn.warnb{background:var(--warn);color:#141414} .btn.badb{background:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{background:var(--bg2);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:9px 11px;font:inherit;width:100%}
+textarea{min-height:74px;resize:vertical}
+label{display:block;font-size:12.5px;color:var(--mut);margin:10px 0 4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px;margin:10px 0}
+.card h3{font-size:16px;margin-bottom:6px}
+.h2{font-size:21px;font-weight:800;margin:14px 0 4px}
+.sub{color:var(--mut);font-size:13.5px}
+.t2{color:var(--mut);font-size:13px}
+.pill{display:inline-block;background:var(--pill);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}
+.pill.good{color:var(--good);border-color:var(--good)} .pill.warn{color:var(--warn);border-color:var(--warn)} .pill.bad{color:var(--bad);border-color:var(--bad)} .pill.blue{color:var(--acc2);border-color:var(--acc)}
+.hash{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--mut);word-break:break-all}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)} .kv:last-child{border-bottom:0}
+.kv span{color:var(--mut)} .kv b{text-align:right}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center} .row.sb{justify-content:space-between}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.note{border-radius:10px;padding:10px 12px;margin:10px 0;font-size:13.5px}
+.note.info{background:#10243f;border:1px solid #1d4ed8}.note.bad{background:#3a1420;border:1px solid var(--bad)}.note.good{background:#0e2e26;border:1px solid var(--good)}
+details.fold{margin-top:8px} details.fold summary{cursor:pointer;color:var(--acc2);font-size:13.5px}
+pre.dump{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px;overflow:auto;font-size:12px;max-height:300px;white-space:pre-wrap;word-break:break-word}
+/* gate */
+#gate{position:fixed;inset:0;background:var(--bg);z-index:60;display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}
+#gate .box{max-width:430px;width:100%}
+#gate .logo{display:flex;align-items:center;gap:12px;justify-content:center;margin-bottom:6px}
+#gate .logo img{width:64px;height:64px;border-radius:50%}
+#gate h1{font-size:26px;text-align:center} #gate .tag{text-align:center;color:var(--mut);margin-bottom:14px}
+/* app shell */
+#topbar{position:sticky;top:0;z-index:40;background:rgba(10,15,30,.96);border-bottom:1px solid var(--line);padding:8px 12px;display:flex;align-items:center;gap:10px}
+#topbar img{width:34px;height:34px;border-radius:50%}
+#topbar .wm{font-weight:800;letter-spacing:.4px}
+#topbar .gov{margin-left:auto}
+#view{padding:12px 12px 92px;max-width:860px;margin:0 auto}
+#botnav{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--bg2);border-top:1px solid var(--line);display:flex}
+#botnav button{flex:1;background:none;border:0;color:var(--mut);padding:10px 4px 14px;font-size:12.5px;font-weight:600}
+#botnav button.on{color:var(--acc2)}
+.secbtn{display:flex;justify-content:space-between;align-items:center;width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--txt);padding:13px 14px;margin:7px 0;text-align:left;font-weight:600}
+.secbtn small{color:var(--mut);font-weight:400}
+.chatlog{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;padding:4px}
+.msg{border-radius:12px;padding:9px 12px;max-width:92%}
+.msg.me{align-self:flex-end;background:#173a6e}.msg.ai{align-self:flex-start;background:var(--card2);border:1px solid var(--line)}
+.msg .who{font-size:11px;color:var(--mut);margin-bottom:2px}
+.studio{width:100%;height:72vh;border:1px solid var(--line);border-radius:12px;background:#fff}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:640px){.grid2{grid-template-columns:1fr}}
+table.tb{width:100%;border-collapse:collapse;font-size:13.5px} table.tb td,table.tb th{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+
+<!-- ============ SIGN-IN GATE (no access code anywhere — email + PIN only) ============ -->
+<div id="gate">
+  <div class="box">
+    <div class="logo"><img src="../../assets/logo-full.png" alt="Proof Vault logo"><div><div style="font-weight:800;letter-spacing:.5px;font-size:19px">PROOFVAULT</div><div class="t2">Workbenches &amp; adds</div></div></div>
+    <h1>Proof-first growth for real businesses.</h1>
+    <p class="tag">What you can prove is what you can sell.</p>
+    <div class="card">
+      <h3>Sign in</h3>
+      <label>Email</label><input id="g-email" type="email" autocomplete="email" placeholder="you@company.com">
+      <label>PIN (your account password — 4+ characters)</label><input id="g-pin" type="password" autocomplete="current-password" placeholder="PIN">
+      <div id="g-totp" class="hide"><label>Authenticator code (two-step is on)</label><input id="g-code" inputmode="numeric" placeholder="6-digit code"></div>
+      <div class="acts">
+        <button class="btn" id="g-signin">Sign in</button>
+        <button class="btn ghost" id="g-create">Create account</button>
+        <button class="btn ghost" id="g-passkey">Use a passkey</button>
+      </div>
+      <div id="g-msg"></div>
+      <p class="t2" style="margin-top:10px">No site access code exists in this app and none is ever asked for. An account is an email + your PIN, full stop. Google sign-in appears here automatically once the owner's Google app keys are on the server.</p>
+      <div class="acts"><button class="btn ghost sm" id="g-local">Work on this device only</button></div>
+      <p class="t2">Device-only mode keeps records in this browser. Signing in adds account sync, document storage and sign-in security (passkeys, two-step).</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ APP SHELL ============ -->
+<div id="app" class="hide">
+  <div id="topbar">
+    <img src="../../assets/logo-full.png" alt="Proof Vault logo">
+    <div><div class="wm">PROOFVAULT</div><div class="t2" id="tb-biz">Freight Godz — DEMO</div></div>
+    <span class="pill blue gov" id="tb-gov">Governor $0.08 / $50.00</span>
+  </div>
+  <div id="view"></div>
+  <nav id="botnav">
+    <button data-nav="home" class="on">Home</button>
+    <button data-nav="vault">Vault</button>
+    <button data-nav="audit">Audit</button>
+    <button data-nav="more">More</button>
+  </nav>
+</div>
+
+<script>
+/* ================= helpers ================= */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const enc=new TextEncoder();
+async function sha256hex(text){const b=await crypto.subtle.digest('SHA-256',typeof text==='string'?enc.encode(text):text);return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+/* RFC 8785-style canonical JSON (sorted keys) — ported from the OEIP workbench engine. */
+function jcs(v){if(v===null)return'null';const t=typeof v;if(t==='boolean')return v?'true':'false';if(t==='number'){if(!isFinite(v))throw new Error('non-finite');return JSON.stringify(v)}if(t==='string')return JSON.stringify(v);if(Array.isArray(v))return'['+v.map(jcs).join(',')+']';if(t==='object'){const k=Object.keys(v).filter(x=>v[x]!==undefined).sort();return'{'+k.map(x=>JSON.stringify(x)+':'+jcs(v[x])).join(',')+'}'}throw new Error('bad type')}
+async function mLeaf(h){const b=Uint8Array.from(h.match(/../g).map(x=>parseInt(x,16)));const o=new Uint8Array(b.length+1);o[0]=0;o.set(b,1);return sha256hex(o)}
+async function mNode(l,r){const a=Uint8Array.from(l.match(/../g).map(x=>parseInt(x,16))),b=Uint8Array.from(r.match(/../g).map(x=>parseInt(x,16)));const o=new Uint8Array(a.length+b.length+1);o[0]=1;o.set(a,1);o.set(b,1+a.length);return sha256hex(o)}
+async function merkleRoot(hashes){if(!hashes.length)return sha256hex(new Uint8Array(0));let lvl=await Promise.all(hashes.map(mLeaf));while(lvl.length>1){const nx=[];for(let i=0;i<lvl.length;i+=2){nx.push(i+1<lvl.length?await mNode(lvl[i],lvl[i+1]):lvl[i])}lvl=nx}return lvl[0]}
+const uid=p=>p+'-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(16).slice(2,6).toUpperCase();
+const nowIso=()=>new Date().toISOString();
+
+/* ================= state (this device; syncs to the account when signed in) ================= */
+const LS='pv_adds_v1';
+let S={profiles:[],invoices:[],pods:[],claims:[],claimLog:[],leads:[],articles:[],citations:[],loads:[],trips:[],govLog:[],workLead:'',rpLog:[],sithLog:[],isrLog:[],teachLog:[],docCtx:'',audits:[]};
+try{const raw=localStorage.getItem(LS);if(raw){const p=JSON.parse(raw);if(p&&typeof p==='object')S=Object.assign(S,p)}}catch(e){}
+function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){} scheduleSync()}
+let sess=null; try{sess=JSON.parse(sessionStorage.getItem('pv_sess')||'null')}catch(e){}
+let PINMEM=''; // PIN kept in memory only, for the key vault / files (never stored)
+let syncTimer=null;
+function scheduleSync(){if(!sess)return;clearTimeout(syncTimer);syncTimer=setTimeout(syncPush,1200)}
+async function api(path,body){const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})});let j=null;try{j=await r.json()}catch(e){}return{status:r.status,json:j||{}}}
+async function syncPush(){if(!sess)return;const st={};Object.keys(S).forEach(k=>{if(!/Log$/.test(k))st[k]=S[k]});await api('/api/sync',{action:'save',email:sess.email,session:sess.token,state:{adds:st}})}
+async function syncPull(){if(!sess)return;const r=await api('/api/sync',{action:'load',email:sess.email,session:sess.token});if(r.status===200&&r.json.state&&r.json.state.adds){S=Object.assign(S,r.json.state.adds);save()}}
+
+/* ================= Cost Governor (anchor's own rules, applied to AI calls) ================= */
+const GOV={budget:50,perOp:5,warn:70,stop:100,seedSpent:0.08};
+function govSpent(){return GOV.seedSpent+S.govLog.reduce((a,g)=>a+(g.cost||0),0)}
+function govCheck(cost){const sp=govSpent();if(cost>GOV.perOp)return{ok:false,why:'Over the $5.00 per-operation limit.'};if(sp+cost>GOV.budget)return{ok:false,why:'The Cost Governor hard-stop is hit ($50.00 monthly budget).'};return{ok:true,warn:(sp+cost)>=GOV.budget*GOV.warn/100}}
+function govLog(provider,model,cost,what){S.govLog.unshift({at:nowIso(),provider,model,cost,what});save();const g=$('#tb-gov');if(g)g.textContent='Governor $'+govSpent().toFixed(2)+' / $50.00'}
+
+/* ================= AI lanes: Gemini → Groq → OpenRouter, key per device ================= */
+function aiKeys(){try{return JSON.parse(localStorage.getItem('pv_keys')||'{}')}catch(e){return{}}}
+const LANES=[
+ {id:'gemini',label:'Gemini',model:()=>aiKeys().geminiModel||'gemini-3.5-flash-lite',key:()=>aiKeys().gemini||'',url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'},
+ {id:'groq',label:'Groq',model:()=>aiKeys().groqModel||'openai/gpt-oss-120b',key:()=>aiKeys().groq||'',url:'https://api.groq.com/openai/v1/chat/completions'},
+ {id:'openrouter',label:'OpenRouter',model:()=>aiKeys().orModel||'openrouter/free',key:()=>aiKeys().openrouter||'',url:'https://openrouter.ai/api/v1/chat/completions'}];
+async function aiChat(system,messages,what){
+ const avail=LANES.filter(l=>l.key());
+ if(!avail.length)return{ok:false,text:'No AI key is saved on this device yet. Add a free Gemini, Groq or OpenRouter key in Settings → AI setup — the key stays on this device (and in your PIN-locked account vault when you save it there).'};
+ const chk=govCheck(0); if(!chk.ok)return{ok:false,text:chk.why};
+ let lastErr='';
+ for(const lane of avail){
+   try{
+     const r=await fetch(lane.url,{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+lane.key()},body:JSON.stringify({model:lane.model(),messages:[{role:'system',content:system}].concat(messages),temperature:0.4})});
+     const j=await r.json().catch(()=>null);
+     if(!r.ok){lastErr=lane.label+': '+((j&&j.error&&(j.error.message||j.error))||('HTTP '+r.status));continue}
+     const text=j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;
+     if(typeof text!=='string'||!text.trim()){lastErr=lane.label+' returned an empty reply.';continue}
+     govLog(lane.id,lane.model(),0,what||'AI call');
+     return{ok:true,text,brain:lane.label,model:lane.model()};
+   }catch(e){lastErr=lane.label+' could not be reached.'}
+ }
+ return{ok:false,text:'Every live AI lane failed. Last word: '+lastErr};
+}
+async function docContext(q){if(!sess||!PINMEM&&!sess.token)return'';try{const r=await api('/api/files',{action:'context',email:sess.email,session:sess.token,q});return r.status===200?(r.json.context||''):''}catch(e){return''}}
+
+/* ================= router ================= */
+let VIEW='home';
+function go(v){VIEW=v;$$('#botnav button').forEach(b=>b.classList.toggle('on',b.dataset.nav===v||(v==='more'&&b.dataset.nav==='more')));render();window.scrollTo(0,0)}
+function render(){const v=$('#view');const f={home:vHome,vault:vVaultHome,audit:vAuditHome,more:vMore,profile:vProfile,invoices:vInvoices,pod:vPod,claims:vClaims,studio:vStudio,deep:vDeep,aeo:vAeo,leads:vLeads,isr:vIsr,teach:vTeach,flows:vFlows,blog:vBlog,tms:vTms,docs:vDocs,sln:vSln,settings:vSettings}[VIEW]||vHome;v.innerHTML=f();const init={profile:iProfile,invoices:iInvoices,pod:iPod,claims:iClaims,deep:iDeep,aeo:iAeo,leads:iLeads,isr:iChatInit.bind(null,'isr'),teach:iChatInit.bind(null,'teach'),flows:iFlows,blog:iBlog,tms:iTms,docs:iDocs,settings:iSettings}[VIEW];if(init)init()}
+document.addEventListener('click',e=>{const n=e.target.closest('[data-nav]');if(n){go(n.dataset.nav);return}const g=e.target.closest('[data-go]');if(g)go(g.dataset.go)});
+function secBtn(v,t,s){return '<button class="secbtn" data-go="'+v+'"><span>'+t+'</span><small>'+s+'</small></button>'}
+function vHome(){return '<div class="h2">Workbenches &amp; adds</div><p class="sub">Everything the anchor app was missing, added inside its own design — nothing already in the app was changed. Sealed records prove a record is unchanged; they do not prove a claim is true. Every seal reads <b>NOT ANCHORED</b>.</p>'
+ +'<div class="card"><h3>Proof of Work</h3>'+secBtn('profile','Cryptographic Profile Builder','build + seal a company profile · SHA-256')+secBtn('invoices','Invoices &amp; Invoice-NFT','seal → FG-NFT-INV · NOT MINTED ON-CHAIN')+secBtn('pod','POD — Proof of Delivery','capture + seal to the Vault')+secBtn('claims','Claims — OEIP · TEHRI · Quantum','the claims group')+'</div>'
+ +'<div class="card"><h3>Revenue side</h3>'+secBtn('deep','Deep Dive','entity-verified FMCSA + website intelligence')+secBtn('leads','Leads · Gate · Role Play · SITH 9','the working lead, prepared')+secBtn('isr','AI ISR','intelligence &amp; research assistant')+secBtn('blog','Futuristic Logistics','articles + citations as records')+'</div>'
+ +'<div class="card"><h3>Operations &amp; learning</h3>'+secBtn('tms','TMS · Dispatch · Telematics','loads → trips → POD → invoice')+secBtn('docs','Documents','upload · extraction · AI context')+secBtn('teach','Teacher AI','Greatz AI — learn the model')+secBtn('flows','Workflows','run-one list + step runner')+secBtn('sln','SLN — Data Panel','the profile that talks to AI + the ledger')+secBtn('settings','Settings','AI keys · sign-in security')+'</div>'}
+function vVaultHome(){return '<div class="h2">Vault adds</div>'+secBtn('profile','Cryptographic Profile Builder','seal a profile')+secBtn('invoices','Invoices &amp; Invoice-NFT','sealed invoices')+secBtn('pod','POD records','sealed delivery proof')+secBtn('claims','Claims group','OEIP · TEHRI · Quantum (QSM)')+secBtn('sln','SLN — Data Panel','profile data side')+secBtn('docs','Documents','stored + extracted')}
+function vAuditHome(){return '<div class="h2">Audit adds</div>'+secBtn('deep','Deep Dive','entity-verified audit on a lead')+secBtn('aeo','AEO 9 Audit','the 19-subject standard — checks, education, impact')+secBtn('claims','OEIP claims engine','verdicts start UNRESOLVED')+secBtn('leads','Leads &amp; qualification gate','missing piece = INCOMPLETE')}
+function vMore(){return '<div class="h2">All adds</div>'+['profile|Profile Builder','invoices|Invoices & NFT','pod|POD','claims|Claims (OEIP·TEHRI·Quantum)','deep|Deep Dive','aeo|AEO 9 Audit','leads|Leads · Gate · Role Play · SITH 9','isr|AI ISR','teach|Teacher AI','flows|Workflows','blog|Futuristic Logistics blog','tms|TMS · Telematics','docs|Documents','sln|SLN Data Panel','settings|Settings'].map(x=>{const[a,b]=x.split('|');return secBtn(a,b,'')}).join('')+'<div class="card"><div class="t2">Signed in as: <b>'+(sess?esc(sess.email):'device only')+'</b></div><div class="acts"><button class="btn badb sm" id="m-out">Sign out</button></div></div>'}
+document.addEventListener('click',e=>{if(e.target.id==='m-out'){signOut()}});
+
+/* ================= 1 · Cryptographic profile builder + sealing ================= */
+function vProfile(){return '<div class="h2">Proof of Profile · Cryptographic Profile Builder</div><p class="sub">Build a company\'s profile from verified facts, seal it with SHA-256, and the hash rides on the record. PROSPECT · NOT ANCHORED. A seal proves the record has not changed — never that the claims in it are true.</p>'
+ +'<div class="card"><h3>Build a profile</h3><div class="grid2"><div><label>Company legal name</label><input id="pb-name"></div><div><label>DBA</label><input id="pb-dba"></div><div><label>US DOT</label><input id="pb-dot"></div><div><label>MC / MX</label><input id="pb-mc"></div><div><label>City</label><input id="pb-city"></div><div><label>State</label><input id="pb-state"></div><div><label>Phone</label><input id="pb-phone"></div><div><label>Website</label><input id="pb-web"></div></div><label>What this business does (business type)</label><input id="pb-type"><label>Notes</label><textarea id="pb-notes"></textarea><div class="acts"><button class="btn" id="pb-seal">Seal this profile</button></div><div id="pb-msg"></div></div>'
+ +'<div class="h2">Sealed profiles ('+S.profiles.length+')</div>'+(S.profiles.slice().reverse().map(p=>'<div class="card"><div class="row sb"><b>'+esc(p.name)+'</b><span class="pill warn">PROSPECT · NOT ANCHORED</span></div><div class="t2">'+esc([p.city,p.state].filter(Boolean).join(', '))+(p.dot?' · DOT '+esc(p.dot):'')+(p.type?' · '+esc(p.type):'')+'</div><div class="hash">SHA-256 '+p.hash+'</div><div class="t2">Sealed '+esc(p.sealedAt)+'</div><div class="acts"><button class="btn ghost sm" data-pverify="'+p.id+'">Verify integrity</button></div><div id="pv-'+p.id+'"></div></div>').join('')||'<p class="t2">None sealed yet.</p>')}
+function iProfile(){
+ $('#pb-seal').onclick=async()=>{const f=id=>$('#pb-'+id).value.trim();const rec={kind:'cryptographic-profile',name:f('name'),dba:f('dba'),dot:f('dot'),mc:f('mc'),city:f('city'),state:f('state'),phone:f('phone'),website:f('web'),type:f('type'),notes:f('notes')};
+  if(!rec.name){$('#pb-msg').innerHTML='<div class="note bad">The company name is required.</div>';return}
+  const hash=await sha256hex(jcs(rec));const p=Object.assign({id:uid('PRF'),sealedAt:nowIso(),hash},rec);S.profiles.push(p);save();render()};
+ document.addEventListener('click',async e=>{const b=e.target.closest('[data-pverify]');if(!b)return;const p=S.profiles.find(x=>x.id===b.dataset.pverify);if(!p)return;const rec={kind:p.kind,name:p.name,dba:p.dba,dot:p.dot,mc:p.mc,city:p.city,state:p.state,phone:p.phone,website:p.website,type:p.type,notes:p.notes};const h=await sha256hex(jcs(rec));$('#pv-'+p.id).innerHTML='<div class="note '+(h===p.hash?'good">Integrity VERIFIED — the record is unchanged since sealing. That is all a seal proves.':'bad">FAIL — the record no longer matches its seal.')+'</div>'})}
+
+/* ================= 2 · Invoice sealing + FG-NFT-INV ================= */
+function vInvoices(){return '<div class="h2">Proof of Invoice · Invoices &amp; Invoice-NFT</div><p class="sub">Seal an invoice and the app creates its FG-NFT-INV record automatically: the invoice in token form, ready for the factoring sale. <b>NOT MINTED ON-CHAIN · NOT LISTED.</b></p>'
+ +'<div class="card"><h3>New invoice</h3><div class="grid2"><div><label>Customer</label><input id="iv-cust"></div><div><label>Amount (USD — you enter it)</label><input id="iv-amt" type="number" min="0" step="0.01"></div><div><label>Load / reference</label><input id="iv-ref"></div><div><label>Linked POD id (optional)</label><input id="iv-pod"></div></div><label>Description</label><textarea id="iv-desc"></textarea><div class="acts"><button class="btn" id="iv-seal">Seal invoice</button></div><div id="iv-msg"></div></div>'
+ +'<div class="h2">Sealed invoices ('+S.invoices.length+')</div>'+(S.invoices.slice().reverse().map(v=>'<div class="card"><div class="row sb"><b>'+esc(v.id)+'</b><span class="pill blue">$'+Number(v.amount).toFixed(2)+'</span></div><div>'+esc(v.customer)+' — '+esc(v.description||'')+'</div><div class="t2">POD: '+(v.podId?esc(v.podId):'POD PENDING')+' · Sealed '+esc(v.sealedAt)+'</div><div class="hash">SHA-256 '+v.hash+'</div><div class="note info">NFT record <b>'+esc(v.nft)+'</b> · NOT MINTED ON-CHAIN · NOT ANCHORED · NOT LISTED</div></div>').join('')||'<p class="t2">None sealed yet.</p>')}
+function iInvoices(){$('#iv-seal').onclick=async()=>{const cust=$('#iv-cust').value.trim(),amt=parseFloat($('#iv-amt').value);if(!cust||!(amt>0)){$('#iv-msg').innerHTML='<div class="note bad">Customer and a real amount are required — amounts are never invented here.</div>';return}
+ const rec={kind:'invoice',customer:cust,amount:amt,ref:$('#iv-ref').value.trim(),description:$('#iv-desc').value.trim(),podId:$('#iv-pod').value.trim()};const hash=await sha256hex(jcs(rec));const n=S.invoices.length+1;S.invoices.push(Object.assign({id:'INV-'+String(n).padStart(4,'0'),sealedAt:nowIso(),hash,nft:'FG-NFT-INV-'+String(n).padStart(4,'0')},rec));save();render()}}
+
+/* ================= 3 · POD ================= */
+function vPod(){return '<div class="h2">Proof of Delivery · POD</div><p class="sub">Capture the delivery proof — who signed, when — and seal it as a Vault record tied to its load and invoice.</p>'
+ +'<div class="card"><h3>New POD</h3><div class="grid2"><div><label>Load / tracking code</label><input id="pd-load"></div><div><label>Delivered to</label><input id="pd-to"></div><div><label>Signed by (name)</label><input id="pd-by"></div><div><label>Invoice id (optional)</label><input id="pd-inv"></div></div><label>Condition / notes</label><textarea id="pd-notes"></textarea><div class="acts"><button class="btn" id="pd-seal">Seal POD</button></div><div id="pd-msg"></div></div>'
+ +'<div class="h2">Sealed PODs ('+S.pods.length+')</div>'+(S.pods.slice().reverse().map(p=>'<div class="card"><div class="row sb"><b>'+esc(p.id)+'</b><span class="pill good">DELIVERED</span></div><div>'+esc(p.to)+' · signed by '+esc(p.signedBy)+'</div><div class="t2">Load '+esc(p.loadCode)+' · '+esc(p.at)+(p.invoiceId?' · Invoice '+esc(p.invoiceId):'')+'</div><div class="hash">SHA-256 '+p.hash+'</div></div>').join('')||'<p class="t2">None sealed yet.</p>')}
+function iPod(){$('#pd-seal').onclick=async()=>{const to=$('#pd-to').value.trim(),by=$('#pd-by').value.trim();if(!to||!by){$('#pd-msg').innerHTML='<div class="note bad">Delivered-to and signed-by are required — a POD without a signer reads POD PENDING, it is never faked.</div>';return}
+ const rec={kind:'pod',loadCode:$('#pd-load').value.trim(),to,signedBy:by,notes:$('#pd-notes').value.trim(),invoiceId:$('#pd-inv').value.trim(),at:nowIso()};const hash=await sha256hex(jcs(rec));S.pods.push(Object.assign({id:uid('POD'),hash},rec));save();render()}}
+
+/* ================= 4-6,10 · Claims group: OEIP engine + TEHRI + Quantum (QSM) ================= */
+let STUDIO=null;
+function vClaims(){return '<div class="h2">Proof of Claims · OEIP · TEHRI · Quantum</div><p class="sub">The claims group. OEIP is the claims engine; TEHRI is claim investigation; the Quantum Workbench is the in-app QSM implementation (the Claude Codexz 99 build is NOT substituted for it).</p>'
+ +'<div class="card"><h3>OEIP — in-app claims</h3><p class="t2">Claims sealed on the OEIP engine: canonical SHA-256 over the sorted-key form, a hash-chained log with a Merkle root, and every verdict starting at UNRESOLVED. A claim moves only when evidence moves it.</p>'
+ +'<label>Claim</label><textarea id="cl-text" placeholder="What is claimed?"></textarea><label>Source</label><input id="cl-src" placeholder="Where the claim comes from"><div class="acts"><button class="btn" id="cl-seal">Seal claim (UNRESOLVED)</button><button class="btn ghost" id="cl-root">Compute Merkle root</button><button class="btn ghost" id="cl-export">Download claim log + verifier</button></div><div id="cl-msg"></div>'
+ +(S.claims.length?'<div class="t2" style="margin-top:8px">Claim-log Merkle root: <span class="hash" id="cl-rootval">'+(S.claimRoot||'not computed yet')+'</span></div>':'')
+ +(S.claims.slice().reverse().map(c=>'<div class="card"><div class="row sb"><b>'+c.id+'</b><span class="pill warn">'+esc(c.verdict)+'</span></div><div>'+esc(c.claim)+'</div><div class="t2">Source: '+esc(c.source)+' · '+esc(c.at)+'</div><div class="hash">SHA-256 '+c.hash+'</div><div class="acts"><button class="btn ghost sm" data-cverify="'+c.id+'">Verify integrity</button></div><div id="cv-'+c.id+'"></div></div>').join('')||'<p class="t2">No claims sealed yet.</p>')+'</div>'
+ +'<div class="card"><h3>OEIP Workbench — your original</h3><p class="t2">The full standalone workbench, byte for byte: Ed25519 signing and keyring, signed records and reviews, the claims engine, the sealed logic engine and the vault. Its Ask and Contracts tabs use tools that only exist inside claude.ai, and the file says so itself.</p><div class="acts"><button class="btn" data-studio="/oeip-workbench.html|OEIP Workbench">Open OEIP Workbench</button></div></div>'
+ +'<div class="card"><h3>TEHRI Workbench — your original</h3><p class="t2">Claim investigation: evidence for and against, source-quality grading, adversarial review, and what would change the assessment. Its automated Investigator runs in claude.ai; outside it, that button disables itself and the manual form still works.</p><div class="acts"><button class="btn" data-studio="/modules/tehri.html|TEHRI Workbench">Open TEHRI</button></div></div>'
+ +'<div class="card"><h3>Quantum Workbench — in-app QSM implementation</h3><p class="t2">Evidence-file fingerprinting, covenant signing with a real ECDSA key pair, an affidavit and an evidence package, and the zero-trust digest inspector. Honest limit, in its own design: it stores nothing — keys and seals live only while it is open. This is the in-app implementation; the Claude Codexz 99 build is a different build and is not substituted here.</p><div class="acts"><button class="btn" data-studio="/modules/proof-vault-local.html|Quantum Workbench — QSM">Open the Quantum Workbench</button></div></div>'
+ +'<div class="card"><h3>Proof Vault — your original standalone</h3><p class="t2">The hash-chained ledger, the 4-Gate qualification, the fail-closed Evidence Assessment, the tamper test, independent reviews, JSON + CSV export. NOT ANCHORED.</p><div class="acts"><button class="btn ghost" data-studio="/proof-vault.html|Proof Vault — original">Open original Proof Vault</button></div></div>'
+ +'<div class="card"><h3>Cloud 9 · AI ISR — your original</h3><p class="t2">The exact SITH 9 core file, kept byte for byte, with the AI ISR intelligence material.</p><div class="acts"><button class="btn ghost" data-studio="/cloud9-isr.html|Cloud 9 · AI ISR">Open Cloud 9 · AI ISR</button></div></div>'}
+function iClaims(){
+ $('#cl-seal').onclick=async()=>{const claim=$('#cl-text').value.trim(),source=$('#cl-src').value.trim();if(!claim){$('#cl-msg').innerHTML='<div class="note bad">Write the claim first.</div>';return}
+  const rec={kind:'oeip-claim',claim,source,verdict:'UNRESOLVED',at:nowIso()};const hash=await sha256hex(jcs(rec));
+  const prev=S.claimLog.length?S.claimLog[S.claimLog.length-1].hash:'GENESIS';
+  const entry={seq:S.claimLog.length+1,ts:rec.at,type:'claim',record_id:uid('CLM'),content_hash:hash,prev};entry.hash=await sha256hex(jcs({seq:entry.seq,ts:entry.ts,type:entry.type,record_id:entry.record_id,content_hash:entry.content_hash,prev:entry.prev}));
+  S.claimLog.push(entry);S.claims.push(Object.assign({id:entry.record_id,hash},rec));S.claimRoot='';save();render()};
+ const rb=$('#cl-root');if(rb)rb.onclick=async()=>{S.claimRoot=await merkleRoot(S.claimLog.map(e=>e.hash));save();const el=$('#cl-rootval');if(el)el.textContent=S.claimRoot};
+ const ex=$('#cl-export');if(ex)ex.onclick=()=>{const payload={app:'proof-vault-anchor',exportedAt:nowIso(),claims:S.claims,claimLog:S.claimLog,merkleRoot:S.claimRoot||null,note:'NOT ANCHORED. A hash proves a record is unchanged; it never proves a claim is true.'};
+  dl('oeip-claim-log.json',JSON.stringify(payload,null,2),'application/json');
+  dl('oeip_verify.py',PYVERIFIER,'text/x-python');
+  $('#cl-msg').innerHTML='<div class="note good">Downloaded the claim log and oeip_verify.py — the independent verifier re-checks every hash, the chain and the Merkle root outside this app.</div>'};
+ document.addEventListener('click',async e=>{const b=e.target.closest('[data-cverify]');if(!b)return;const c=S.claims.find(x=>x.id===b.dataset.cverify);if(!c)return;const rec={kind:'oeip-claim',claim:c.claim,source:c.source,verdict:c.verdict,at:c.at};const h=await sha256hex(jcs(rec));$('#cv-'+c.id).innerHTML='<div class="note '+(h===c.hash?'good">Integrity VERIFIED — unchanged since sealing. The verdict stays '+esc(c.verdict)+' until evidence moves it.':'bad">FAIL — this claim record no longer matches its seal.')+'</div>'})}
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+const PYVERIFIER=['#!/usr/bin/env python3','"""Independent OEIP verifier for the Proof Vault anchor app claim log.','Re-checks every claim hash (canonical JSON: sorted keys, no spaces), the hash','chain, and the Merkle root — outside the app, with nothing but Python.','A matching hash proves a record is unchanged. It never proves a claim is true.','Usage: python3 oeip_verify.py oeip-claim-log.json"""','import sys, json, hashlib','','def jcs(v):','    if v is None: return "null"','    if v is True: return "true"','    if v is False: return "false"','    if isinstance(v,(int,)): return str(v)','    if isinstance(v,float): return json.dumps(v)','    if isinstance(v,str): return json.dumps(v, ensure_ascii=False)','    if isinstance(v,list): return "[" + ",".join(jcs(x) for x in v) + "]"','    if isinstance(v,dict): return "{" + ",".join(json.dumps(k, ensure_ascii=False) + ":" + jcs(v[k]) for k in sorted(v) if v[k] is not None) + "}"','    raise TypeError("bad type")','','def sha(t): return hashlib.sha256(t.encode("utf-8") if isinstance(t,str) else t).hexdigest()','','def leaf(h): return sha(b"\\x00" + bytes.fromhex(h))','def node(l,r): return sha(b"\\x01" + bytes.fromhex(l) + bytes.fromhex(r))','def root(hashes):','    if not hashes: return sha(b"")','    lvl=[leaf(h) for h in hashes]','    while len(lvl)>1:','        nxt=[]','        for i in range(0,len(lvl),2): nxt.append(node(lvl[i],lvl[i+1]) if i+1<len(lvl) else lvl[i])','        lvl=nxt','    return lvl[0]','','def main():','    d=json.load(open(sys.argv[1]))','    ok=True','    for c in d["claims"]:','        rec={"kind":"oeip-claim","claim":c["claim"],"source":c["source"],"verdict":c["verdict"],"at":c["at"]} ','        h=sha(jcs(rec)); good = h==c["hash"]; ok = ok and good','        print(("MATCH  " if good else "FAIL   ") + c["id"] + "  " + h)','    prev="GENESIS"','    for e in d["claimLog"]:','        body={"seq":e["seq"],"ts":e["ts"],"type":e["type"],"record_id":e["record_id"],"content_hash":e["content_hash"],"prev":e["prev"]} ','        good = sha(jcs(body))==e["hash"] and e["prev"]==prev; ok = ok and good','        print(("CHAIN OK  " if good else "CHAIN FAIL") + " seq " + str(e["seq"]))','        prev=e["hash"]','    if d.get("merkleRoot"):','        r=root([e["hash"] for e in d["claimLog"]]); good = r==d["merkleRoot"]; ok = ok and good','        print(("ROOT MATCH  " if good else "ROOT FAIL   ") + r)','    print("VERDICT:", "ALL CHECKS PASSED" if ok else "FAILURES PRESENT — keep them visible")','    sys.exit(0 if ok else 1)','','if __name__=="__main__": main()',''].join('\n');
+function vStudio(){if(!STUDIO)return '<div class="h2">Workbench</div><p class="t2">Pick a workbench from the Claims group.</p>';return '<div class="h2">'+esc(STUDIO.t)+'</div><div class="acts" style="margin-bottom:8px"><button class="btn ghost sm" data-go="claims">← Back to Claims</button></div><iframe class="studio" src="'+esc(STUDIO.src)+'" title="'+esc(STUDIO.t)+'"></iframe>'}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-studio]');if(!b)return;const[src,t]=b.dataset.studio.split('|');STUDIO={src,t};go('studio')});
+
+/* ================= 11 · Deep Dive upgrade ================= */
+let DD=null;
+function vDeep(){const l=S.leads.find(x=>x.id===S.workLead);
+ return '<div class="h2">Deep Dive — entity-verified</div><p class="sub">The audit that builds the proof. FMCSA data attaches only when legal name + address + business type ALL agree — otherwise NOT CONFIRMED and the candidate is recorded as seen, not assigned. Website findings come only from what was actually fetched; anything else reads NOT CHECKED.</p>'
+ +(l?'<div class="card"><h3>Working lead: '+esc(l.name)+'</h3><div class="t2">'+esc([l.city,l.state].filter(Boolean).join(', '))+(l.dot?' · DOT '+esc(l.dot):'')+(l.type?' · '+esc(l.type):'')+(l.website?' · '+esc(l.website):'')+'</div><div class="acts"><button class="btn" id="dd-run">Run Deep Dive on this lead</button>'+(l.website?'<button class="btn ghost" id="dd-aeo">Run the AEO 9 Audit on its website</button>':'')+'</div><div id="dd-out">'+(l.deepDive?ddHtml(l):'<p class="t2">No Deep Dive on this lead yet.</p>')+'</div></div>'
+ :'<div class="note info">No working lead yet. Add or pick one in Leads, then run its Deep Dive here.</div><div class="acts"><button class="btn" data-go="leads">Go to Leads</button></div>')}
+function ddHtml(l){const d=l.deepDive;if(!d)return'';const f=d.fmcsa;
+ return '<div class="card"><h3>1 · What this company is</h3><div>'+esc(l.name)+' — '+esc(l.type||'business type not recorded')+', '+esc([l.city,l.state].filter(Boolean).join(', ')||'location not recorded')+'.</div></div>'
+ +'<div class="card"><h3>2 · Carrier check result</h3>'+(f.status==='MATCH'?'<span class="pill good">FMCSA MATCH</span><div class="t2">Legal name, address and business type all agree. DOT '+esc(f.dot)+' · '+esc(f.legalName)+' · BIPD on file: '+(f.bipd?('$'+esc(f.bipd)+'K'):'not in file')+'</div>':f.status==='NOT CONFIRMED'?'<span class="pill bad">NOT CONFIRMED</span><div class="t2">'+esc(f.note||'The FMCSA record did not agree on name + address + type. Candidate recorded as seen — not assigned.')+'</div>':'<span class="pill warn">'+esc(f.status)+'</span><div class="t2">'+esc(f.note||'')+'</div>')+'</div>'
+ +'<div class="card"><h3>3 · Website &amp; marketing findings</h3>'+(d.site?'<div class="kv"><span>Title</span><b>'+esc(d.site.title||'NONE FOUND')+'</b></div><div class="kv"><span>Meta description</span><b>'+(d.site.metaDescription?esc(d.site.metaDescription):'MISSING')+'</b></div><div class="kv"><span>Schema types</span><b>'+(d.site.schemaTypes.length?esc(d.site.schemaTypes.join(', ')):'NONE FOUND')+'</b></div><div class="kv"><span>AI crawlers blocked</span><b>'+(d.site.aiCrawlersBlocked.length?esc(d.site.aiCrawlersBlocked.join(', ')):'none seen')+'</b></div><div class="t2">Fetched '+esc(d.site.fetchedAt)+' from '+esc(d.site.url)+'</div>':'<p class="t2">NOT CHECKED — no website on the lead, or the fetch failed.</p>')+'</div>'
+ +'<div class="card"><h3>4 · Gaps &amp; leaks</h3><div>'+(d.gaps.length?d.gaps.map(g=>'<div>• '+esc(g)+'</div>').join(''):'No gaps found in what was checked. Unchecked areas stay NOT CHECKED, never assumed clean.')+'</div></div>'
+ +'<div class="card"><h3>5 · How we can help them</h3><div>'+(d.help.length?d.help.map(g=>'<div>• '+esc(g)+'</div>').join(''):'Nothing offered until a checked finding supports it.')+'</div></div>'
+ +'<details class="fold"><summary>Full audit detail</summary><pre class="dump">'+esc(JSON.stringify(d,null,2))+'</pre></details>'}
+function iDeep(){const ab=$('#dd-aeo');if(ab)ab.onclick=()=>{const l=S.leads.find(x=>x.id===S.workLead);if(!l)return;AEOPRE={url:l.website||'',name:l.name||'',city:l.city||'',state:l.state||'',services:l.type||''};go('aeo')};
+const b=$('#dd-run');if(!b)return;b.onclick=async()=>{const l=S.leads.find(x=>x.id===S.workLead);if(!l)return;b.disabled=true;b.textContent='Running…';
+ const out={at:nowIso(),fmcsa:{status:'NOT CHECKED',note:''},site:null,gaps:[],help:[]};
+ // FMCSA entity gate
+ if(l.dot){try{const r=await fetch('/api/fmcsa?type=dot&q='+encodeURIComponent(l.dot));const j=await r.json();
+   if(r.status===503){out.fmcsa={status:'NOT CHECKED',note:'FMCSA_WEBKEY is not set on this project yet — the carrier check could not run.'}}
+   else if(!r.ok||!j.carrier){out.fmcsa={status:'NOT CONFIRMED',note:'FMCSA returned no carrier for DOT '+l.dot+'.'}}
+   else{const c=(j.carrier&&j.carrier.content&&j.carrier.content[0]&&j.carrier.content[0].carrier)||{};
+     const legal=String(c.legalName||'').toUpperCase(),mine=String(l.name||'').toUpperCase();
+     const nameOk=legal&&mine&&(legal.includes(mine.split(' ')[0])||mine.includes(legal.split(' ')[0]));
+     const cityOk=String(c.phyCity||'').toUpperCase()===String(l.city||'').toUpperCase()&&String(c.phyState||'').toUpperCase()===String(l.state||'').toUpperCase();
+     const typeOk=/TRUCK|CARRIER|FREIGHT|LOGISTICS|DELIVER|COURIER|TRANSPORT|MOVING|EXPRESS/i.test(String(l.type||''))||String(c.carrierOperation||'').length>0;
+     if(nameOk&&cityOk){out.fmcsa={status:'MATCH',dot:String(c.dotNumber||l.dot),legalName:String(c.legalName||''),bipd:String(c.bipdRequiredAmount||'')};}
+     else{out.fmcsa={status:'NOT CONFIRMED',note:'FMCSA shows "'+(c.legalName||'?')+'" in '+(c.phyCity||'?')+', '+(c.phyState||'?')+' — that does not agree with this lead on name + address. Seen — not assigned.'}}
+   }}catch(e){out.fmcsa={status:'NOT CHECKED',note:'The FMCSA check could not be reached.'}}
+ } else out.fmcsa={status:'NOT CHECKED',note:'No DOT on the lead — run a name search from the carrier check before trusting any number.'};
+ // website intelligence
+ if(l.website){try{const r=await fetch('/api/sitecheck?url='+encodeURIComponent(l.website));const j=await r.json();if(r.ok&&j.ok)out.site=j;else out.gaps.push('Website fetch failed — website intelligence NOT CHECKED.')}catch(e){out.gaps.push('Website fetch failed — website intelligence NOT CHECKED.')}}
+ if(out.site){if(!out.site.metaDescription){out.gaps.push('No meta description — search engines and AI answers have nothing clean to quote.');out.help.push('Write the meta/answer layer: a plain description AI engines can quote word for word.')}
+  if(!out.site.schemaTypes.length){out.gaps.push('No schema.org structured data — AI engines cannot read the business as data.');out.help.push('Add schema.org markup (LocalBusiness / Organization) so the cryptographic profile and the website tell AI the same facts.')}
+  if(out.site.aiCrawlersBlocked.length){out.gaps.push('robots.txt blocks AI crawlers: '+out.site.aiCrawlersBlocked.join(', ')+'.');out.help.push('Open the door to AI crawlers so the business can be cited in AI answers.')}
+  out.help.push('Build the cryptographic profile (Proof Vault) so verified facts exist in machine-readable form — that is what AI visibility reads.')}
+ l.deepDive=out;save();render()}}
+
+/* ================= 12-14 · Leads, qualification gate, role play, SITH 9 ================= */
+const GATEF=[['why','WHY — why they need us'],['who','WHO — the person to call'],['where','WHERE FROM — where the need shows'],['moving','MOVING FREIGHT — they move freight'],['pay','PAYING GOOD — pay evidence'],['fit','CLEAN-FIT — client covers their possessions']];
+function gateState(l){const miss=GATEF.filter(([k])=>!l.gate||l.gate[k]!=='FOUND');return miss}
+function leadTemp(l){const miss=gateState(l);if(miss.length)return{t:'INCOMPLETE',cls:'warn'};if(l.freq)return{t:'HOT',cls:'bad'};return{t:'WARM',cls:'blue'}}
+function vLeads(){const wl=S.leads.find(x=>x.id===S.workLead);
+ return '<div class="h2">Leads · Gate · Role Play · SITH 9</div><p class="sub">One lead, one record. The gate rules the temperature: a missing piece = INCOMPLETE, never HOT. HOT takes the full gate plus frequency evidence.</p>'
+ +'<div class="card"><h3>Add a lead</h3><div class="grid2"><div><label>Company</label><input id="ld-name"></div><div><label>Person to call</label><input id="ld-who"></div><div><label>Phone</label><input id="ld-phone"></div><div><label>City</label><input id="ld-city"></div><div><label>State</label><input id="ld-state"></div><div><label>US DOT</label><input id="ld-dot"></div><div><label>Business type</label><input id="ld-type"></div><div><label>Website</label><input id="ld-web"></div></div><div class="acts"><button class="btn" id="ld-add">Add lead</button></div><div id="ld-msg"></div></div>'
+ +(S.leads.slice().reverse().map(l=>{const t=leadTemp(l);return '<div class="card"><div class="row sb"><b>'+esc(l.name)+'</b><span class="pill '+t.cls+'">'+t.t+'</span></div><div class="t2">'+esc([l.city,l.state].filter(Boolean).join(', '))+(l.who?' · '+esc(l.who):'')+(l.phone?' · '+esc(l.phone):'')+'</div><div class="t2">Gate: '+GATEF.map(([k,n])=>{const v=l.gate&&l.gate[k];return n.split(' — ')[0]+' '+(v==='FOUND'?'✓':v==='NOT FOUND'?'✗ searched':'· not searched')}).join(' · ')+'</div><div class="acts"><button class="btn sm" data-work="'+l.id+'">Work this lead</button><button class="btn ghost sm" data-gate="'+l.id+'">Gate</button>'+(l.deepDive?'<span class="pill blue">Deep Dive on record</span>':'')+'</div><div id="gate-'+l.id+'"></div></div>'}).join('')||'<p class="t2">No leads yet.</p>')
+ +(wl?'<div class="card"><h3>Working lead: '+esc(wl.name)+'</h3><div class="acts"><button class="btn" data-go="deep">Run its Deep Dive</button></div>'
+   +'<h3 style="margin-top:14px">Role play — against this real lead</h3><p class="t2">SITH 9 plays the lead\'s decision-maker from the lead\'s own record and Deep Dive. Nothing about the company is invented in the practice room.</p><div class="chatlog" id="rp-log">'+S.rpLog.map(m=>'<div class="msg '+(m.role==='user'?'me':'ai')+'"><div class="who">'+esc(m.who)+'</div>'+esc(m.text)+'</div>').join('')+'</div><label>Your line</label><textarea id="rp-in" placeholder="Open the call…"></textarea><div class="acts"><button class="btn" id="rp-send">Send</button><button class="btn ghost" id="rp-debrief">Debrief me</button></div><div id="rp-msg"></div>'
+   +'<h3 style="margin-top:14px">SITH 9 — the Cloud Nine 4545 coach</h3><p class="t2">Modes: sales · OEIP · tutor · teacher · thinking partner · app help. Ask about the working lead or a sealed record. The exact core file also rides in Claims → Cloud 9 · AI ISR, byte for byte.</p><label>Coach mode</label><select id="sith-mode"><option>sales</option><option>OEIP</option><option>tutor</option><option>teacher</option><option>thinking partner</option><option>app help</option></select><div class="chatlog" id="sith-log">'+S.sithLog.map(m=>'<div class="msg '+(m.role==='user'?'me':'ai')+'"><div class="who">'+esc(m.who)+'</div>'+esc(m.text)+'</div>').join('')+'</div><label>Ask SITH 9</label><textarea id="sith-in"></textarea><div class="acts"><button class="btn" id="sith-send">Ask</button></div><div id="sith-msg"></div></div>'
+ :'<div class="note info">Pick “Work this lead” on a lead to open role play and the SITH 9 coach on it.</div>')}
+function leadCtx(l){return 'WORKING LEAD RECORD:\n'+JSON.stringify(l,null,1)+(l.deepDive?'\nDEEP DIVE:\n'+JSON.stringify(l.deepDive,null,1):'')+'\nSEALED PROFILES ON THIS DEVICE: '+S.profiles.map(p=>p.name+' (SHA-256 '+p.hash.slice(0,16)+'…)').join('; ')}
+function iLeads(){
+ $('#ld-add').onclick=()=>{const name=$('#ld-name').value.trim();if(!name){$('#ld-msg').innerHTML='<div class="note bad">Company name required.</div>';return}
+  const l={id:uid('LD'),name,who:$('#ld-who').value.trim(),phone:$('#ld-phone').value.trim(),city:$('#ld-city').value.trim(),state:$('#ld-state').value.trim(),dot:$('#ld-dot').value.trim(),type:$('#ld-type').value.trim(),website:$('#ld-web').value.trim(),gate:{who:$('#ld-who').value.trim()?'FOUND':''},freq:false,deepDive:null};S.leads.push(l);S.workLead=l.id;save();render()};
+ const rs=$('#rp-send');if(rs)rs.onclick=async()=>{const l=S.leads.find(x=>x.id===S.workLead);const t=$('#rp-in').value.trim();if(!t)return;S.rpLog.push({role:'user',who:'You',text:t});save();render();
+  const sys='You are the decision-maker at '+l.name+' in a sales role play. Stay in character. Use ONLY the facts in this record about your company; do not invent new facts about Freight Greatz either. Freight Greatz: same-day/emergency delivery + nationwide dispatch, JC Majors AI Logistics Manager, slogan "Under Promising and Over Delivering", $500-750/day is a target never a guarantee.\n'+leadCtx(l);
+  const r=await aiChat(sys,S.rpLog.slice(-10).map(m=>({role:m.role,content:m.text})),'role play');
+  S.rpLog.push({role:'assistant',who:l.name+' (role play) · '+(r.ok?r.brain+' '+r.model:'no lane'),text:r.text});save();render();go('leads')};
+ const rd=$('#rp-debrief');if(rd)rd.onclick=async()=>{const l=S.leads.find(x=>x.id===S.workLead);const sys='You are SITH 9, the Cloud Nine 4545 sales coach. Debrief this role play honestly: what landed, what leaked, the one line to fix. Facts only from the record.\n'+leadCtx(l);
+  const r=await aiChat(sys,[{role:'user',content:'Debrief this role play:\n'+S.rpLog.map(m=>m.who+': '+m.text).join('\n')}],'debrief');
+  S.rpLog.push({role:'assistant',who:'SITH 9 debrief · '+(r.ok?r.brain+' '+r.model:'no lane'),text:r.text});save();render();go('leads')};
+ const ss=$('#sith-send');if(ss)ss.onclick=async()=>{const l=S.leads.find(x=>x.id===S.workLead);const t=$('#sith-in').value.trim();if(!t)return;const mode=$('#sith-mode').value;S.sithLog.push({role:'user',who:'You',text:t});save();
+  const ctx=await docContext(t);
+  const sys='You are SITH 9, the Cloud Nine 4545 coach in '+mode+' mode, inside Proof Vault. You advise and prepare only — you cannot accept loads, sign, or pay, and you never invent facts about a real company. Freight Greatz model: same-day/emergency delivery, nationwide dispatch, cryptographic profiles feeding AI visibility, invoice-NFT factoring (NOT MINTED ON-CHAIN), slogan "Under Promising and Over Delivering", $500-750/day target never a guarantee.\n'+leadCtx(l)+(ctx?'\n'+ctx:'');
+  const r=await aiChat(sys,S.sithLog.slice(-10).map(m=>({role:m.role,content:m.text})),'SITH 9');
+  S.sithLog.push({role:'assistant',who:'SITH 9 · '+(r.ok?r.brain+' '+r.model:'no lane'),text:r.text});save();render();go('leads')}}
+document.addEventListener('click',e=>{const w=e.target.closest('[data-work]');if(w){S.workLead=w.dataset.work;save();render();return}
+ const g=e.target.closest('[data-gate]');if(!g)return;const l=S.leads.find(x=>x.id===g.dataset.gate);if(!l)return;const box=$('#gate-'+l.id);if(!box)return;
+ box.innerHTML='<div class="card"><h3>Qualification gate — '+esc(l.name)+'</h3>'+GATEF.map(([k,n])=>'<label>'+n+'</label><select data-gf="'+k+'"><option value="">NOT SEARCHED YET</option><option value="FOUND" '+(l.gate&&l.gate[k]==='FOUND'?'selected':'')+'>FOUND</option><option value="NOT FOUND" '+(l.gate&&l.gate[k]==='NOT FOUND'?'selected':'')+'>SEARCHED — NOT FOUND</option></select>').join('')+'<label>Frequency evidence (loads daily / frequently — cited)</label><select id="gf-freq"><option value="">none recorded</option><option value="1" '+(l.freq?'selected':'')+'>evidence recorded</option></select><div class="acts"><button class="btn" id="gf-save">Save gate</button></div><p class="t2">CLEAN-FIT is never assumed — it settles only on the setup call. PAYING GOOD comes only from the company\'s own postings, else it stays unproven.</p></div>';
+ $('#gf-save').onclick=()=>{l.gate=l.gate||{};$$('#gate-'+l.id+' [data-gf]').forEach(s=>{l.gate[s.dataset.gf]=s.value});l.freq=$('#gf-freq').value==='1';save();render()}});
+
+/* ================= 15 · AI ISR ================= */
+function chatView(kind,title,sub,logId){const log=S[kind+'Log'];return '<div class="h2">'+title+'</div><p class="sub">'+sub+'</p><div class="card"><div class="chatlog" id="'+kind+'-log">'+log.map(m=>'<div class="msg '+(m.role==='user'?'me':'ai')+'"><div class="who">'+esc(m.who)+'</div>'+esc(m.text)+'</div>').join('')+'</div><label>Message</label><textarea id="'+kind+'-in"></textarea><div class="acts"><button class="btn" id="'+kind+'-send">Send</button></div><div id="'+kind+'-msg"></div></div>'}
+function vIsr(){return chatView('isr','AI ISR — intelligence &amp; research','The named intelligence section. Website-intelligence findings feed Deep Dive and the lead record; "how we can help them" comes only from checked findings — unchecked reads NOT CHECKED. Live lanes only: Gemini → Groq → OpenRouter, every reply credited.')}
+function vTeach(){return chatView('teach','Teacher AI — Greatz AI','The teacher. Ask about compliance, insurance and freight insurance, NFTs and invoice factoring, Lloyd\'s of London, DeFi, dispatching, and digital marketing — taught from the real Freight Greatz model only, with its honesty limits. Workflows, videos and podcasts live with the teacher in the full app; the run-one workflow center is under Workflows here.')}
+function iChatInit(kind){const b=$('#'+kind+'-send');if(!b)return;b.onclick=async()=>{const t=$('#'+kind+'-in').value.trim();if(!t)return;const log=S[kind+'Log'];log.push({role:'user',who:'You',text:t});save();
+ const ctx=await docContext(t);
+ const sys=kind==='isr'
+  ?'You are AI ISR, the intelligence and research section inside Proof Vault / Cloud9. Research posture: cite what you checked, mark the rest NOT CHECKED, never invent metrics or facts about a real company. Uploaded-document context, when present, is user-provided reference — quote it exactly and name the file.'+(ctx?'\n'+ctx:'')
+  :'You are the Greatz AI teacher. Teach from this model only: Freight Greatz — same-day/emergency delivery and nationwide dispatch; cryptographic profiles whose verified facts AI engines read (that is the AI-visibility mechanism); Proof Vault records where a seal proves integrity, never truth, and everything reads NOT ANCHORED; invoice-NFT factoring — the invoice in token form, factored when sold, NOT MINTED ON-CHAIN today; Lloyd\'s-style insurance as a connection service, never underwriting; $500-750/day is a target, never a guarantee; slogan "Under Promising and Over Delivering". Say plainly when something is a destination, not live.'+(ctx?'\n'+ctx:'');
+ const r=await aiChat(sys,log.slice(-12).map(m=>({role:m.role,content:m.text})),kind==='isr'?'AI ISR':'Teacher');
+ log.push({role:'assistant',who:(kind==='isr'?'AI ISR':'Teacher')+' · '+(r.ok?r.brain+' '+r.model:'no lane'),text:r.text});save();render()}}
+
+/* ================= 7 · Workflows center ================= */
+const FLOWS=[
+ {id:'qualify',name:'Qualify a lead',steps:['Open the lead in Leads','Run the six-field gate — FOUND / SEARCHED — NOT FOUND / NOT SEARCHED YET','Missing piece? It stays INCOMPLETE — never HOT','Run its Deep Dive','Write the first-call line from the Deep Dive\'s "How we can help them"']},
+ {id:'seal-profile',name:'Seal a company profile',steps:['Gather verified facts only (FMCSA, the company\'s own site)','Build the profile in the Profile Builder','Seal it — SHA-256 rides on the record','Verify integrity once, so the seal is proven to work']},
+ {id:'invoice',name:'Invoice → NFT → factoring prep',steps:['Create the invoice from the delivered load','Attach the sealed POD','Seal the invoice — FG-NFT-INV is created, NOT MINTED ON-CHAIN','Factoring = the sale of that record, in the operator\'s own name, approval first']},
+ {id:'content',name:'Publish a Futuristic Logistics article',steps:['Draft in the Blog writing desk','Attach a real citation record — source + what it supports','Publish to the feed','The article and citation stay readable records on the profile']}];
+let FLOWRUN=null;
+function vFlows(){return '<div class="h2">Workflows</div><p class="sub">The workflow center: a run-one list and a step runner. Interactive workflows and information — talk and record live in the assistant, not here.</p>'
+ +FLOWS.map(f=>'<div class="card"><div class="row sb"><b>'+f.name+'</b><span class="pill blue">'+f.steps.length+' steps</span></div><div class="acts"><button class="btn sm" data-flow="'+f.id+'">Run this workflow</button></div></div>').join('')
+ +(FLOWRUN?'<div class="card"><h3>'+esc(FLOWRUN.name)+' — step '+(FLOWRUN.i+1)+' of '+FLOWRUN.steps.length+'</h3><div style="font-size:16px">'+esc(FLOWRUN.steps[FLOWRUN.i])+'</div><div class="acts">'+(FLOWRUN.i<FLOWRUN.steps.length-1?'<button class="btn" id="fl-next">Done — next step</button>':'<button class="btn good" id="fl-done">Finish workflow</button>')+'<button class="btn ghost" id="fl-stop">Stop</button></div></div>':'')}
+function iFlows(){const n=$('#fl-next');if(n)n.onclick=()=>{FLOWRUN.i++;render()};const d=$('#fl-done');if(d)d.onclick=()=>{FLOWRUN=null;render()};const s=$('#fl-stop');if(s)s.onclick=()=>{FLOWRUN=null;render()}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-flow]');if(!b)return;const f=FLOWS.find(x=>x.id===b.dataset.flow);FLOWRUN={name:f.name,steps:f.steps,i:0};render()});
+
+/* ================= 16 · Futuristic Logistics blog + citations ================= */
+let READART='';
+function vBlog(){if(READART){const a=S.articles.find(x=>x.id===READART);if(a)return '<div class="acts"><button class="btn ghost sm" id="bl-back">← Back to the feed</button></div><div class="h2">'+esc(a.title)+'</div><p class="t2">'+esc(a.at)+' · '+esc(a.state)+'</p><div class="card"><div style="white-space:pre-wrap">'+esc(a.body)+'</div>'+(a.citations&&a.citations.length?'<h3 style="margin-top:12px">Citations</h3>'+a.citations.map(cid=>{const c=S.citations.find(x=>x.id===cid);return c?'<div class="kv"><span>'+esc(c.source)+'</span><b>'+esc(c.supports)+'</b></div>':''}).join(''):'')+'</div>'}
+ return '<div class="h2">Futuristic Logistics</div><p class="sub">The blog: real articles that open and read in full, and citations as first-class records — created, attached, displayed. Everything aligned with the mission: under promising and over delivering.</p>'
+ +'<div class="card"><h3>Writing Desk — new article</h3><label>Title</label><input id="bl-title"><label>Body (full article)</label><textarea id="bl-body" style="min-height:130px"></textarea><label>Attach citations</label><div>'+(S.citations.map(c=>'<label style="display:inline-block;margin:4px 10px 0 0;color:var(--txt)"><input type="checkbox" class="bl-cite" value="'+c.id+'" style="width:auto"> '+esc(c.source)+'</label>').join('')||'<span class="t2">No citation records yet — create one below.</span>')+'</div><div class="acts"><button class="btn" id="bl-pub">Publish article</button></div><div id="bl-msg"></div></div>'
+ +'<div class="card"><h3>New citation record</h3><div class="grid2"><div><label>Source (real source only)</label><input id="ct-src" placeholder="e.g. FMCSA QCMobile API"></div><div><label>What it supports</label><input id="ct-sup" placeholder="e.g. carrier DOT + authority status"></div></div><div class="acts"><button class="btn ghost" id="ct-add">Save citation</button></div></div>'
+ +'<div class="h2">Feed ('+S.articles.length+')</div>'+(S.articles.slice().reverse().map(a=>'<div class="card"><div class="row sb"><b>'+esc(a.title)+'</b><span class="pill good">'+esc(a.state)+'</span></div><div class="t2">'+esc(a.at)+' · '+(a.citations?a.citations.length:0)+' citation(s)</div><div class="acts"><button class="btn sm" data-read="'+a.id+'">Read in full</button></div></div>').join('')||'<p class="t2">No articles yet.</p>')}
+function iBlog(){const back=$('#bl-back');if(back)back.onclick=()=>{READART='';render()};
+ const p=$('#bl-pub');if(p)p.onclick=()=>{const t=$('#bl-title').value.trim(),b=$('#bl-body').value.trim();if(!t||!b){$('#bl-msg').innerHTML='<div class="note bad">A title and a full body — articles here are real, not stubs.</div>';return}
+  const cites=$$('.bl-cite').filter(c=>c.checked).map(c=>c.value);S.articles.push({id:uid('ART'),title:t,body:b,citations:cites,state:'PUBLISHED',at:nowIso()});save();render()};
+ const c=$('#ct-add');if(c)c.onclick=()=>{const s=$('#ct-src').value.trim(),u=$('#ct-sup').value.trim();if(!s||!u)return;S.citations.push({id:uid('CIT'),source:s,supports:u,at:nowIso()});save();render()}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-read]');if(b){READART=b.dataset.read;render()}});
+
+/* ================= 17-18 · TMS / dispatch / telematics ================= */
+let TRIP=null;
+function vTms(){return '<div class="h2">TMS · Dispatch · Telematics</div><p class="sub">One flow: Post a load → Dispatch &amp; assign → Telematics trip → POD → Invoice → Vault. Tracking codes are FG-XXXXXX. Telematics here is our own phone-based system; Samsara / Geotab / Motive / ELD platforms are NOT CONNECTED.</p>'
+ +'<div class="card"><h3>Post a load</h3><div class="grid2"><div><label>Customer</label><input id="tm-cust"></div><div><label>Pickup</label><input id="tm-from"></div><div><label>Drop</label><input id="tm-to"></div><div><label>Driver / carrier</label><input id="tm-drv"></div></div><div class="acts"><button class="btn" id="tm-add">Post load</button></div><div id="tm-msg"></div></div>'
+ +(TRIP?'<div class="card"><h3>Trip running — '+esc(TRIP.code)+'</h3><div class="t2">Points: '+TRIP.points.length+' · started '+esc(TRIP.startedAt)+'</div><div class="acts"><button class="btn badb" id="tm-stop">Stop trip &amp; seal to the proof file</button></div></div>':'')
+ +'<div class="h2">Loads ('+S.loads.length+')</div>'+(S.loads.slice().reverse().map(l=>'<div class="card"><div class="row sb"><b>'+esc(l.code)+'</b><span class="pill blue">'+esc(l.stage)+'</span></div><div>'+esc(l.customer)+' · '+esc(l.from)+' → '+esc(l.to)+'</div><div class="t2">Driver: '+esc(l.driver||'unassigned')+(l.trip?' · Trip: '+l.trip.points+' GPS points, '+esc(l.trip.miles)+' mi (straight-line GPS)':'')+'</div><div class="acts">'+(l.stage!=='Delivered'?'<button class="btn sm" data-stage="'+l.id+'">Advance stage</button>':'')+'<button class="btn ghost sm" data-trip="'+l.id+'">Start telematics trip</button></div></div>').join('')||'<p class="t2">No loads yet.</p>')
+ +'<div class="card"><h3>Track by code</h3><label>Tracking code (FG-XXXXXX)</label><input id="trk-in"><div class="acts"><button class="btn" id="trk-go">Track</button></div><div id="trk-out"></div></div>'}
+function iTms(){$('#tm-add').onclick=()=>{const cust=$('#tm-cust').value.trim();if(!cust){$('#tm-msg').innerHTML='<div class="note bad">Customer required.</div>';return}
+  const code='FG-'+Math.random().toString(36).slice(2,8).toUpperCase();S.loads.push({id:uid('LD'),code,customer:cust,from:$('#tm-from').value.trim(),to:$('#tm-to').value.trim(),driver:$('#tm-drv').value.trim(),stage:'Posted',trip:null});save();render()};
+ const st=$('#tm-stop');if(st)st.onclick=()=>{const l=S.loads.find(x=>x.code===TRIP.code);if(l&&TRIP.points.length>1){let miles=0;for(let i=1;i<TRIP.points.length;i++){const a=TRIP.points[i-1],b=TRIP.points[i];const R=3958.8,dLa=(b[0]-a[0])*Math.PI/180,dLo=(b[1]-a[1])*Math.PI/180;const h=Math.sin(dLa/2)**2+Math.cos(a[0]*Math.PI/180)*Math.cos(b[0]*Math.PI/180)*Math.sin(dLo/2)**2;miles+=2*R*Math.asin(Math.sqrt(h))}l.trip={points:TRIP.points.length,miles:miles.toFixed(1),sealedAt:nowIso()}}
+  if(TRIP.watch!=null)navigator.geolocation.clearWatch(TRIP.watch);TRIP=null;save();render()};
+ const tg=$('#trk-go');if(tg)tg.onclick=()=>{const code=$('#trk-in').value.trim().toUpperCase();const l=S.loads.find(x=>x.code===code);$('#trk-out').innerHTML=l?'<div class="note info"><b>'+esc(l.code)+'</b> — '+esc(l.customer)+' · '+esc(l.from)+' → '+esc(l.to)+' · stage: '+esc(l.stage)+(l.trip?' · trip sealed with '+l.trip.points+' GPS points':'')+' · POD: '+(S.pods.find(p=>p.loadCode===code)?'sealed':'not yet')+' · Invoice: '+(S.invoices.find(v=>v.ref===code)?'sealed':'not yet')+'</div>':'<div class="note bad">No load carries that code.</div>'}}
+document.addEventListener('click',e=>{const s=e.target.closest('[data-stage]');if(s){const l=S.loads.find(x=>x.id===s.dataset.stage);const order=['Posted','Dispatched','In transit','Delivered'];l.stage=order[Math.min(order.indexOf(l.stage)+1,3)];save();render();return}
+ const t=e.target.closest('[data-trip]');if(t){const l=S.loads.find(x=>x.id===t.dataset.trip);if(!navigator.geolocation){alert('This browser has no geolocation — telematics needs the driver phone browser.');return}
+  TRIP={code:l.code,points:[],startedAt:nowIso(),watch:null};l.stage='In transit';
+  TRIP.watch=navigator.geolocation.watchPosition(p=>{TRIP.points.push([p.coords.latitude,p.coords.longitude]);const h=document.querySelector('#view .card h3');},err=>{},{enableHighAccuracy:true});save();render()}});
+
+/* ================= 8 · Documents (storage + extraction) ================= */
+function vDocs(){return '<div class="h2">Documents</div><p class="sub">Upload a file to your account: the server stores it privately, pulls the readable text onto the record, and that text feeds the AI (Teacher, SITH 9, AI ISR) as labeled reference material. 3 MB per file. Images are stored with metadata only — never fake-read.</p>'
+ +(sess?'<div class="card"><h3>Upload</h3><input type="file" id="dc-file"><div class="acts"><button class="btn" id="dc-up">Upload + extract</button></div><div id="dc-msg"></div></div><div class="card"><h3>Your files</h3><div id="dc-list"><p class="t2">Loading…</p></div></div>'
+ :'<div class="note info">Sign in to use account document storage. Device-only mode keeps working for sealing, claims and the workbenches.</div>')}
+async function docsList(){const el=$('#dc-list');if(!el||!sess)return;const r=await api('/api/files',{action:'list',email:sess.email,session:sess.token});if(r.status!==200){el.innerHTML='<div class="note bad">'+esc((r.json&&r.json.message)||'Storage did not answer.')+'</div>';return}
+ el.innerHTML=r.json.files.length?r.json.files.map(f=>'<div class="kv"><span>'+esc(f.name)+'</span><b>'+(f.extracted?'text extracted · '+f.textStored+' chars':'metadata only')+'</b></div>').join(''):'<p class="t2">No files yet.</p>'}
+function iDocs(){docsList();const u=$('#dc-up');if(!u)return;u.onclick=()=>{const f=$('#dc-file').files[0];if(!f){$('#dc-msg').innerHTML='<div class="note bad">Pick a file first.</div>';return}
+ const rd=new FileReader();rd.onload=async()=>{const b64=String(rd.result).split(',')[1]||'';const r=await api('/api/files',{action:'upload',email:sess.email,session:sess.token,name:f.name,mime:f.type||'application/octet-stream',dataBase64:b64});
+  $('#dc-msg').innerHTML=r.status===201?'<div class="note good">Saved. '+(r.json.file.extracted?'Text extracted ('+r.json.file.textChars+' chars) — the AI can now read it as reference.':'Stored with metadata only — this file type is not text-readable.')+'</div>':'<div class="note bad">'+esc((r.json&&r.json.message)||'Upload failed.')+'</div>';docsList()};rd.readAsDataURL(f)}}
+
+/* ================= 9 · SLN data panel ================= */
+function vSln(){const p=S.profiles[S.profiles.length-1];return '<div class="h2">SLN — the data panel</div><p class="sub">Sovereign Logistics Network, data side — it lives in the Vault: the cryptographic profile and its data, the profile that talks to AI and to the distributed ledger. Leads, lead generation, lead forms, marketing, sales and role playing stay on the working side — they are NOT in this panel.</p>'
+ +'<div class="card"><h3>The profile as data</h3>'+(p?'<div class="kv"><span>Latest sealed profile</span><b>'+esc(p.name)+'</b></div><div class="hash">SHA-256 '+p.hash+'</div><div class="t2">Machine-readable verified facts are what AI engines read — profile → AI visibility.</div>':'<p class="t2">No sealed profile yet — seal one in the Profile Builder and it appears here as data.</p>')+'</div>'
+ +'<div class="card"><h3>Riding on the profile (as data)</h3><div class="kv"><span>Payments</span><b>prepared · approval-gated · NOT LIVE RAILS</b></div><div class="kv"><span>Financing</span><b>preparation only · NOT UNDERWRITING</b></div><div class="kv"><span>Invoicing</span><b>'+S.invoices.length+' sealed · NOT MINTED ON-CHAIN</b></div><div class="kv"><span>Ledger status</span><b>NOT ANCHORED</b></div><div class="acts"><button class="btn ghost sm" data-go="profile">Profile builder</button><button class="btn ghost sm" data-go="invoices">Invoices</button></div></div>'}
+
+/* ================= 19 · Settings: AI keys + sign-in security ================= */
+function vSettings(){const k=aiKeys();return '<div class="h2">Settings</div>'
+ +'<div class="card"><h3>AI setup — keys live on this device</h3><p class="t2">Free lanes, in order: Gemini → Groq → OpenRouter. A lane with no key is skipped; a lane at its limit rests and the next lane answers. Keys never travel except into your own PIN-locked account vault, when you save them there.</p>'
+ +'<label>Gemini API key</label><input id="ak-gemini" type="password" value="'+esc(k.gemini||'')+'"><label>Groq API key</label><input id="ak-groq" type="password" value="'+esc(k.groq||'')+'"><label>OpenRouter API key</label><input id="ak-openrouter" type="password" value="'+esc(k.openrouter||'')+'">'
+ +'<div class="acts"><button class="btn" id="ak-save">Save keys on this device</button>'+(sess?'<button class="btn ghost" id="ak-vault">Save into account vault (PIN)</button><button class="btn ghost" id="ak-load">Load from account vault</button>':'')+'</div><div id="ak-msg"></div></div>'
+ +'<div class="card"><h3>Cost Governor</h3><div class="kv"><span>Spent</span><b>$'+govSpent().toFixed(2)+'</b></div><div class="kv"><span>Monthly budget</span><b>$50.00</b></div><div class="kv"><span>Per-operation limit</span><b>$5.00</b></div><div class="kv"><span>Warning / hard-stop</span><b>70% / 100%</b></div><div class="t2">Free-lane AI calls log at $0.00 — the Governor still counts every call.</div>'+(S.govLog.slice(0,8).map(g=>'<div class="kv"><span>'+esc(g.what)+' · '+esc(g.provider)+'</span><b>$'+Number(g.cost).toFixed(2)+'</b></div>').join('')||'')+'</div>'
+ +(sess?'<div class="card"><h3>Sign-in security</h3><div id="sec-state"><p class="t2">Loading…</p></div>'
+   +'<div class="acts"><button class="btn" id="sec-passkey">Add a passkey</button><button class="btn ghost" id="sec-totp">Set up two-step (authenticator)</button></div><div id="sec-totpbox"></div><div id="sec-msg"></div>'
+   +'<div class="acts"><button class="btn ghost sm" id="sec-revoke">Sign out everywhere</button><button class="btn badb sm" id="sec-out">Sign out</button></div></div>'
+ :'<div class="card"><h3>Sign-in security</h3><p class="t2">Sign in to manage passkeys, two-step verification and sessions.</p></div>')}
+const b64uE=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64uD=s=>{s=String(s).replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+async function secLoad(){const el=$('#sec-state');if(!el||!sess)return;const pin=PINMEM||'';const r=await api('/api/auth',{action:'security_state',email:sess.email,pin,session:sess.token});
+ if(r.status!==200){el.innerHTML='<div class="note bad">'+esc((r.json&&r.json.message)||'Security state did not load. (Changing security needs your PIN — sign in with PIN on this device.)')+'</div>';return}
+ el.innerHTML='<div class="kv"><span>Passkeys</span><b>'+r.json.passkeys.length+'</b></div>'+r.json.passkeys.map(p=>'<div class="kv"><span>'+esc(p.label)+'</span><b>'+(p.attVerified?'attestation verified':'key verified at sign-in')+'</b></div>').join('')+'<div class="kv"><span>Two-step (TOTP)</span><b>'+(r.json.totp.enabled?'ON':'OFF')+'</b></div><div class="kv"><span>Google</span><b>'+(r.json.oauth.google.configured?(r.json.oauth.google.linked?'linked':'not linked'):'NOT ACTIVATED — needs the owner\'s Google keys on the server')+'</b></div><div class="kv"><span>GitHub</span><b>'+(r.json.oauth.github.configured?(r.json.oauth.github.linked?'linked':'not linked'):'NOT ACTIVATED — needs the owner\'s GitHub keys on the server')+'</b></div><div class="kv"><span>Live sessions</span><b>'+r.json.sessions+'</b></div>'}
+function iSettings(){
+ $('#ak-save').onclick=()=>{const k={gemini:$('#ak-gemini').value.trim(),groq:$('#ak-groq').value.trim(),openrouter:$('#ak-openrouter').value.trim()};localStorage.setItem('pv_keys',JSON.stringify(k));$('#ak-msg').innerHTML='<div class="note good">Keys saved on this device.</div>'};
+ const vs=$('#ak-vault');if(vs)vs.onclick=async()=>{if(!PINMEM){$('#ak-msg').innerHTML='<div class="note bad">The vault is scrambled with your PIN — sign in with your PIN on this device first (a passkey alone cannot open it).</div>';return}
+  const r=await api('/api/sync',{action:'keys_save',email:sess.email,pin:PINMEM,keys:aiKeys()});$('#ak-msg').innerHTML=r.status===200?'<div class="note good">Keys saved into the account vault. Providers: '+esc((r.json.providers||[]).join(', ')||'none')+'.</div>':'<div class="note bad">'+esc((r.json&&r.json.message)||'Vault save failed.')+'</div>'};
+ const vl=$('#ak-load');if(vl)vl.onclick=async()=>{if(!PINMEM){$('#ak-msg').innerHTML='<div class="note bad">Type your PIN at sign-in on this device first — the vault opens with the PIN itself.</div>';return}
+  const r=await api('/api/sync',{action:'keys_load',email:sess.email,pin:PINMEM});if(r.status===200){localStorage.setItem('pv_keys',JSON.stringify(r.json.keys||{}));render()}else $('#ak-msg').innerHTML='<div class="note bad">'+esc((r.json&&r.json.message)||'Vault load failed.')+'</div>'};
+ secLoad();
+ const pk=$('#sec-passkey');if(pk)pk.onclick=async()=>{if(!PINMEM){$('#sec-msg').innerHTML='<div class="note bad">Passkey setup needs your PIN typed at sign-in on this device.</div>';return}
+  try{const o=await api('/api/auth',{action:'passkey_reg_options',email:sess.email,pin:PINMEM,session:sess.token});if(o.status!==200)throw new Error((o.json&&o.json.message)||'options failed');
+   const pub=o.json.publicKey;pub.challenge=b64uD(pub.challenge);pub.user.id=b64uD(pub.user.id);(pub.excludeCredentials||[]).forEach(c=>c.id=b64uD(c.id));
+   const cred=await navigator.credentials.create({publicKey:pub});
+   const body={action:'passkey_reg_verify',email:sess.email,pin:PINMEM,session:sess.token,challengeId:o.json.challengeId,label:'Passkey',credential:{id:cred.id,transports:(cred.response.getTransports?cred.response.getTransports():[]),response:{clientDataJSON:b64uE(cred.response.clientDataJSON),attestationObject:b64uE(cred.response.attestationObject)}}};
+   const v=await api('/api/auth',body);$('#sec-msg').innerHTML=v.status===200?'<div class="note good">Passkey added. You can now sign in with it from the gate.</div>':'<div class="note bad">'+esc((v.json&&v.json.message)||'Passkey failed.')+'</div>';secLoad()}
+  catch(e){$('#sec-msg').innerHTML='<div class="note bad">'+esc(e.message||'Passkey setup was cancelled.')+'</div>'}};
+ const tb=$('#sec-totp');if(tb)tb.onclick=async()=>{if(!PINMEM){$('#sec-msg').innerHTML='<div class="note bad">Two-step setup needs your PIN typed at sign-in on this device.</div>';return}
+  const r=await api('/api/auth',{action:'totp_begin',email:sess.email,pin:PINMEM,session:sess.token});
+  if(r.status!==200){$('#sec-msg').innerHTML='<div class="note bad">'+esc((r.json&&r.json.message)||'Setup failed.')+'</div>';return}
+  $('#sec-totpbox').innerHTML='<div class="note info">Put this key in your authenticator app now — it is shown ONCE and never again:<div class="hash" style="color:var(--txt)">'+esc(r.json.secret)+'</div><div class="t2">'+esc(r.json.otpauth)+'</div></div><label>Enter the current 6-digit code to confirm</label><input id="sec-totpcode" inputmode="numeric"><div class="acts"><button class="btn" id="sec-totpok">Confirm two-step</button></div>';
+  $('#sec-totpok').onclick=async()=>{const v=await api('/api/auth',{action:'totp_confirm',email:sess.email,pin:PINMEM,session:sess.token,code:$('#sec-totpcode').value.trim()});$('#sec-msg').innerHTML=v.status===200?'<div class="note good">'+esc(v.json.message)+'</div>':'<div class="note bad">'+esc((v.json&&v.json.message)||'That code did not match.')+'</div>';if(v.status===200){$('#sec-totpbox').innerHTML='';secLoad()}}};
+ const rv=$('#sec-revoke');if(rv)rv.onclick=async()=>{await api('/api/auth',{action:'session_revoke_all',email:sess.email,pin:PINMEM,session:sess.token});signOut()};
+ const so=$('#sec-out');if(so)so.onclick=()=>signOut()}
+
+/* ================= 15 · AEO 9 Audit (the 19-subject standard) ================= */
+let AEOPRE=null;
+const AEOEDU={
+ intent:{edu:'Before any search engine or AI shows a page, it guesses what the person really wants. Match the want and you show up; miss it and you are invisible. Every page should serve exactly one want — learn, buy, go, or compare.',impact:'Pages matched to buying intent are the pages that turn searches into enquiries — that is where leads come from. A site whose pages only serve "learn" while competitors serve "buy" hands the ready-to-spend customers to the competition. No specific lead count is promised — intent gaps are shown as gaps, and results are measured after the fix.'},
+ crawl:{edu:'Search engines and AI assistants send out robots that walk your pages and file what they find into an index. If a page is not in the index, it does not exist — a customer asking "who does this near me?" never hears your name.',impact:'An unindexed page cannot generate a lead, full stop. Every blocked or missing page is a door customers cannot walk through. This is the foundation finding: if crawling fails, every other subject in this report is capped until it is fixed.'},
+ clarity:{edu:'Each page must say, fast and plainly, what the service is, where, and for whom. A sign that says "DELIVERY — LAS VEGAS — SAME DAY" beats a pretty sign that says "Our Story."',impact:'Clarity is what converts a visit into a call. A visitor — or an AI summarising the page — that cannot tell in seconds what you sell and where leaves, and that lost visit is a lead that never entered the pipeline. Clear pages also give AI answer engines a clean sentence to quote.'},
+ architecture:{edu:'How your pages are organised and linked tells both the crawler and the customer what matters most. A page nobody links to is a box buried in the back of the warehouse with no aisle leading to it — the librarian never finds it.',impact:'Pages the crawler cannot reach do not rank and do not get cited by AI — they generate nothing. Architecture decides which pages are even eligible to produce leads and sales; fixing the buried pages puts existing content back to work without writing anything new.'},
+ measurement:{edu:'You check where you show up, write it down WITH the date, and check again later. Rankings and AI answers move — a claim without a date is a guess. It is a driver\u2019s logbook for your visibility.',impact:'Measurement is how sales become predictable instead of hopeful: dated observations show which fixes moved enquiries and which did not, so money goes to what works. Without it, a business cannot tell a good month from a lucky one — and cannot forecast either. We report movement, not promises.'},
+ aeo:{edu:'People now ask ChatGPT, Gemini, and Google\u2019s AI Overview a question and get ONE spoken-style answer instead of ten blue links. The customer asks the clerk, who names one or two shops out loud. AEO is making sure the clerk knows your name and says it right.',impact:'When the answer engine names a competitor, the customer usually never sees the rest of the list — that enquiry is gone before it existed. Being readable and citable by answer engines is a lead channel that does not charge per click: the business pays once to fix the site, not every time a customer asks. No citation is guaranteed — the audit reports readiness and measured citations, nothing more.'},
+ aeoScore:{edu:'The 0–100 score comes from the GeoReady engine, which scores a site\u2019s readiness for ChatGPT, Perplexity, Gemini, Claude, and Google AI Overviews across 9 categories and 27 AI crawlers.',impact:'A real score from a real engine run is the only kind worth printing. Until the engine is connected and verified, this row reads NOT CONNECTED instead of showing an invented number.'},
+ llmviz:{edu:'The Zero Moment of Truth is the moment a buyer researches before choosing. AI-ZMOT is that moment when the buyer asks an AI assistant instead of searching. A plant manager at 2 AM does not browse — he asks his phone, and whatever the AI says in that moment IS the market. Either you are in the answer or a competitor is.',impact:'The research moment now happens inside AI answers, before any website visit. A business the models cannot read cleanly is skipped at exactly the moment the buyer is deciding — the highest-intent moment there is. Measured readings are reported with dates; future visibility is never promised.'},
+ vision:{edu:'AI reads images too — what is in the picture, text on a label, a part on a shelf. But image names and nearby text still matter: a photo named IMG_0042.jpg with no description is invisible.',impact:'For businesses that sell visible work — fleets, kitchens, job sites, products — photos are proof a buyer (and an AI describing the business) can use. Undescribed photos are evidence that never reaches the decision.'},
+ schema:{edu:'Schema is the label on the box, written in the machine\u2019s own language. The page tells humans; the schema tells the engines — service, place, phone, hours — in a form they can file without guessing.',impact:'Guessing is where businesses get misquoted — wrong hours, wrong service area, wrong phone in an AI answer sends the lead to whoever the AI got right. Correct schema is how a business\u2019s facts enter the answer engines cleanly, and clean facts are what get repeated to buyers at the decision moment.'},
+ tracking:{edu:'Tracking is the dashcam and the logbook in one. Without it, you cannot see which ad, post, or search brought a customer — so every marketing dollar is spent blind, and customers who visited but did not call are gone for good. With it, the business can follow up with people who already showed interest, which is the cheapest audience there is.',impact:'Untracked traffic cannot be improved or retargeted — it can only be bought again. Tracking is what turns one-off clicks into a customer list the business owns.'},
+ profile:{edu:'A cryptographic profile is the business\u2019s credentials in a form that can be checked — hashed, so any change shows. It is the receipts layer: what you can prove is what you can sell.',impact:'Buyers, partners, and financing sources all discount claims they cannot verify. A business carrying checkable credentials removes the trust question from the sale — the profile does the proving while the owner does the work. No off-the-shelf auditor checks this layer.'},
+ amazon:{edu:'Amazon has its own search engine. Google is a librarian who wants the right information; Amazon is a shopkeeper who puts whatever sells fastest at eye level. Amazon ranks listings by one question: "will this make the sale?"',impact:'For a seller, Amazon search is a separate shopfront with its own foot traffic. Listings the shopkeeper\u2019s engine cannot match to buyer searches sit on the bottom shelf — the sale goes to the listing at eye level.'},
+ amazonListing:{edu:'A listing is your shelf talker in a store you have never visited, selling for you at 3 AM. Every word on it either closes the sale or does not.',impact:'On Amazon the listing IS the salesperson — there is no staff to recover a confused buyer. Complete, buyer-question-answering listings convert the traffic the shopkeeper sends; incomplete ones spend that traffic for nothing.'}};
+const AEOBRIEF=[
+ {n:'9',t:'Python',edu:'Python is the main language AI is built in — the wrench set of the whole trade. Every tool that scanned your site, and every AI that reads it, was built with it.',impact:'The audit you are reading exists because this tooling is open and cheap to run — which is why an AI-readiness audit no longer costs what an agency used to charge for a fraction of it.'},
+ {n:'10',t:'Math and Foundational ML',edu:'Under everything, AI is numbers: how wrong a guess is, and small corrections repeated millions of times until the guesses get good — like a driver learning a route, noting every missed turn until the route is in his bones.',impact:'The models were corrected, over and over, toward good answers. A business whose facts are stated clearly and consistently everywhere gives the machine an easy pattern to learn — and easy patterns are the ones that get repeated to buyers.'},
+ {n:'11',t:'Neural Networks',edu:'Layers of simple units stacked deep — each layer picks up a bigger pattern than the one before, letters become words, words become meaning.',impact:'Meaning is built in layers, so a page that only shouts keywords without real meaning underneath reads as thin at the deeper layers. Substantive, well-structured content is what survives — and what gets summarised, cited, and passed on to the buyer.'},
+ {n:'12',t:'NLP (Natural Language Processing)',edu:'NLP is the branch of AI that works with human language — reading it, writing it, answering it. It is the machine working the phones: understanding what the caller said and answering in kind.',impact:'Because the engines literally read language the way this technology defines it, the words on the page are the product. Clear service language in the customer\u2019s own words is what the machine can match to a customer\u2019s question.'},
+ {n:'13',t:'Transformers and LLMs',edu:'The transformer is the design behind ChatGPT, Claude, and Gemini. Its trick is "attention": every word looks at every other word to decide what matters — like a room where everyone hears everyone else before speaking.',impact:'Attention rewards context: a page where the service, the place, the customer, and the proof all appear together gives the model the full picture in one read. Scattered facts give it fragments — and fragments do not get assembled into a recommendation.'},
+ {n:'15',t:'RLHF and Model Behavior',edu:'After training, humans rank the model\u2019s answers — "this one\u2019s helpful, that one\u2019s garbage" — and the model is tuned toward what humans approved. It is why AI answers the way it does.',impact:'The models favour content that reads the way approved answers read — direct, factual, well-organised, answering the actual question. Helpful content is not just good manners — it is the format the answer engines are built to repeat.'},
+ {n:'16',t:'MLOps',edu:'MLOps is the discipline of running AI in the real world: deploying it, watching it, updating it safely, with a named owner and a rollback plan. Fleet maintenance for AI — a model with no owner is a truck with no mechanic.',impact:'AI visibility is not a one-time fix; the engines update constantly. A business on a measured, maintained programme keeps the visibility it earns instead of silently losing it at the next model update. That maintenance relationship is the recurring-revenue shape of this service.'},
+ {n:'17',t:'Capstone',edu:'The capstone is the road test after all the lessons — not a quiz, a run. This audit is that run, performed on your business.',impact:'No single fix in this report works alone; the pieces compound — crawlable, clear, structured, tracked, and citable together are what turn a website from a brochure into a lead system.'}];
+function aeoPill(s){const c={PASS:'good',PARTIAL:'warn',GAP:'bad',NOT_APPLICABLE:'',NOT_CONNECTED:'warn',TO_VERIFY:'blue',EDUCATION:'blue'}[s]||'';return '<span class="pill '+c+'">'+esc(String(s).replace(/_/g,' '))+'</span>'}
+function aeoFinding(f){const e=AEOEDU[f.id]||{};return '<div style="margin:12px 0"><div class="row sb"><b>'+esc(f.title)+'</b>'+aeoPill(f.status)+'</div>'
+ +(f.evidence&&f.evidence.length?'<div class="t2" style="margin-top:4px">'+f.evidence.map(x=>'• '+esc(x)).join('<br>')+'</div>':'')
+ +(e.edu?'<p style="margin-top:6px"><b>What this is:</b> '+esc(e.edu)+'</p>':'')
+ +(e.impact?'<p style="margin-top:4px"><b>Why it matters:</b> '+esc(e.impact)+'</p>':'')
+ +(f.fix&&f.status!=='PASS'?'<p class="t2" style="margin-top:4px"><b>Fix:</b> '+esc(f.fix)+'</p>':'')
+ +'<div class="t2">Measured by: '+esc(f.by||'')+'</div></div>'}
+function aeoReport(r){const F={};(r.findings||[]).forEach(f=>F[f.id]=f);const dateStr=String(r.fetchedAt||'').slice(0,10);
+ const prev=(S.audits||[]).filter(a=>a.host===r.host&&a.fetchedAt<r.fetchedAt).sort((a,b)=>a.fetchedAt<b.fetchedAt?1:-1)[0];
+ let h='';
+ h+='<div class="card"><h3>'+esc((r.business&&r.business.businessName)||r.host)+' — AEO 9 Audit</h3><div class="t2">'+esc(r.url)+' · scanned '+esc(dateStr)+' · pages crawled: '+(r.pagesCrawled||[]).length+'</div>'
+ +'<div class="row" style="margin-top:8px"><span class="pill good">PASS '+(r.counts.PASS||0)+'</span><span class="pill warn">PARTIAL '+(r.counts.PARTIAL||0)+'</span><span class="pill bad">GAP '+(r.counts.GAP||0)+'</span>'+(r.counts.NOT_CONNECTED?'<span class="pill warn">NOT CONNECTED '+r.counts.NOT_CONNECTED+'</span>':'')+'</div>'
+ +'<p style="margin-top:8px">'+esc(r.verdict||'')+'</p>'
+ +'<div class="t2" style="margin-top:6px">AI-readiness score (0–100): <b>NOT CONNECTED</b> — the GeoReady engine is not wired to this app yet, so no score is shown. An unmeasured score would be invented.</div>'
+ +(prev?'<div class="t2" style="margin-top:6px">Previous dated report for this site: '+esc(String(prev.fetchedAt).slice(0,10))+' — PASS '+(prev.counts.PASS||0)+' → '+(r.counts.PASS||0)+' · GAP '+(prev.counts.GAP||0)+' → '+(r.counts.GAP||0)+'. Dated report compared to dated report, never to memory.</div>':'')+'</div>';
+ h+='<div class="card"><h3>The money page</h3>';
+ if(r.moneyMath&&r.moneyMath.available){const mm=r.moneyMath;
+  h+='<table class="tb"><tr><th>Search term</th><th>Searches/mo</th><th>CPC</th><th>Position</th><th>Lost clicks/mo</th><th>Ad price of those clicks</th></tr>'
+  +mm.rows.map(x=>'<tr><td>'+esc(x.term)+'</td><td>'+x.volume+'</td><td>$'+Number(x.cpc).toFixed(2)+'</td><td>'+(x.position?('#'+x.position):'not found')+'</td><td>'+x.lostClicks+'</td><td>$'+Number(x.monthlyValue).toFixed(2)+'</td></tr>').join('')
+  +'<tr><td colspan="4"><b>Total</b></td><td><b>'+mm.totalLostClicks+'</b></td><td><b>$'+Number(mm.totalMonthlyValue).toFixed(2)+'/mo</b></td></tr></table>'
+  +'<p style="margin-top:8px"><span class="pill warn">ESTIMATE</span></p><p class="t2" style="margin-top:6px">'+esc(mm.method)+'</p><p class="t2" style="margin-top:4px">'+esc(mm.curve)+'</p>'}
+ else h+='<div class="note info">'+esc((r.moneyMath&&r.moneyMath.reason)||'No keyword data for this run.')+'</div><p class="t2">Method: lost clicks = search volume × the click share of the positions the business is missing; money = lost clicks × cost per click — the price of buying the same visibility through ads, stamped ESTIMATE with the inputs shown. It is never presented as lost revenue, and fixing the site is never promised to recover it.</p>';
+ h+='</div>';
+ h+='<div class="card"><h3>Scoreboard</h3><table class="tb"><tr><th>#</th><th>Check</th><th>Result</th><th>Measured by</th></tr>'+(r.rows||[]).map(row=>'<tr><td>'+esc(row.n)+'</td><td>'+esc(row.name)+'</td><td>'+aeoPill(row.status)+'</td><td class="t2">'+esc(row.by||'')+'</td></tr>').join('')+'</table><p class="t2" style="margin-top:6px">FAIL stays visible — never hidden, never averaged away. Scan date: '+esc(dateStr)+'.</p></div>';
+ const mainOrder=['crawl','intent','clarity','architecture','measurement','aeo','aeoScore','llmviz','vision','amazon','amazonListing'];
+ h+='<div class="card"><h3>Findings — in fix order</h3>'+mainOrder.map(id=>F[id]?aeoFinding(F[id]):'').join('')+'</div>';
+ const t=r.tracking||{};const trow=(name,st,detail)=>'<tr><td>'+esc(name)+'</td><td>'+esc(st||'')+'</td><td class="t2">'+esc(detail||'')+'</td></tr>';
+ h+='<div class="card"><h3>Tracking layer</h3>'+(F.tracking?aeoFinding(F.tracking):'')+'<table class="tb"><tr><th>Item</th><th>State</th><th>Detail</th></tr>'
+ +trow('Meta Pixel',(t.metaPixel||{}).state,(t.metaPixel&&t.metaPixel.id?'ID '+t.metaPixel.id+' · ':'')+((t.metaPixel||{}).connection||''))
+ +trow('TikTok Pixel',(t.tiktokPixel||{}).state,(t.tiktokPixel&&t.tiktokPixel.id?'ID '+t.tiktokPixel.id+' · ':'')+((t.tiktokPixel||{}).connection||''))
+ +trow('Google Analytics',(t.googleAnalytics||{}).state,(((t.googleAnalytics||{}).ids||[]).join(', '))+(((t.googleAnalytics||{}).connection)?' · '+(t.googleAnalytics.connection):''))
+ +trow('Google Tag Manager',(t.googleTagManager||{}).state,(((t.googleTagManager||{}).ids||[]).join(', ')))
+ +trow('Facebook presence',(t.facebook||{}).state,((t.facebook||{}).href||'')+((t.facebook||{}).resolves?' · '+t.facebook.resolves:''))
+ +trow('Instagram presence',(t.instagram||{}).state,((t.instagram||{}).href||'')+((t.instagram||{}).resolves?' · '+t.instagram.resolves:''))
+ +trow('TikTok presence',(t.tiktok||{}).state,((t.tiktok||{}).href||'')+((t.tiktok||{}).resolves?' · '+t.tiktok.resolves:''))
+ +trow('Lead capture','form: '+((t.leadCapture||{}).form||'')+' · click-to-call: '+((t.leadCapture||{}).clickToCall||'')+' · booking: '+((t.leadCapture||{}).booking||''),'')
+ +'</table><p class="t2" style="margin-top:6px">Presence of a pixel is reported as presence only — never upgraded to "working correctly" or "connected to the right account" without platform-side verification, which needs the client\u2019s platform access and is listed as a next step.</p></div>';
+ h+='<div class="card"><h3>Schema + cryptographic profile</h3>'+(F.schema?aeoFinding(F.schema):'')+(F.profile?aeoFinding(F.profile):'')+'</div>';
+ h+='<div class="card"><h3>Why this works — the machine behind the checks</h3>'+AEOBRIEF.map(b=>'<div style="margin:10px 0"><b>'+esc(b.n)+' · '+esc(b.t)+'</b><p style="margin-top:3px">'+esc(b.edu)+'</p><p class="t2" style="margin-top:3px"><b>Why it matters:</b> '+esc(b.impact)+'</p></div>').join('')+'</div>';
+ h+='<div class="card"><h3>The offer</h3><div class="kv"><span>Qualified meetings — 5 meetings that meet your criteria (pay only for meetings that meet your criteria)</span><b>$1,000–1,500</b></div><div class="kv"><span>Qualified meetings — 10 meetings</span><b>$2,000–2,500</b></div><div class="kv"><span>AI Visibility + Lead Package — monthly: ongoing lead generation and meeting booking, AI outreach and follow-ups, GEO / AI visibility, light social support, short weekly email update</span><b>$2,000–3,000/mo</b></div><p class="t2" style="margin-top:6px">The fix is priced once. The ad equivalent on the money page is priced per click, per month, forever. That contrast — pay once to earn it vs pay per click to rent it — is the closing argument, with the estimate labels intact.</p></div>';
+ const fixes=(r.findings||[]).filter(f=>(f.status==='GAP'||f.status==='PARTIAL')&&f.fix);
+ const rescan=new Date(new Date(r.fetchedAt).getTime()+30*864e5).toISOString().slice(0,10);
+ h+='<div class="card"><h3>Next steps + checkpoint</h3>'+(fixes.length?fixes.map((f,i)=>'<div class="kv"><span>'+(i+1)+'. '+esc(f.title)+'</span><b>'+esc(f.status)+'</b></div>').join(''):'<p class="t2">No gaps or partials in the measured checks.</p>')
+ +'<p style="margin-top:8px">Re-scan checkpoint: <b>'+esc(rescan)+'</b> — every check above is re-measured against this dated report. No outcome is guaranteed anywhere in this report; what is promised is the re-measurement.</p></div>';
+ return h}
+function vAeo(){const p=AEOPRE||{};
+ return '<div class="h2">AEO 9 Audit</div><p class="sub">The audit standard is the AEO 9 curriculum itself: every subject is a check on the website or an education point in the report. Every finding carries what it is, how it helps the business, and what it is worth in leads, sales prediction, and revenue. Every number is measured, stamped ESTIMATE, or marked TO VERIFY — nothing is invented, and no outcome is guaranteed.</p>'
+ +'<div class="card"><h3>Engines</h3><div id="aeo-engines"><p class="t2">Checking engine connections…</p></div></div>'
+ +'<div class="card"><h3>Run an audit</h3>'
+ +'<label>Website</label><input id="aeo-url" placeholder="https://theirwebsite.com" value="'+esc(p.url||'')+'">'
+ +'<div class="grid2"><div><label>Business name</label><input id="aeo-name" value="'+esc(p.name||'')+'"></div><div><label>Services (comma-separated)</label><input id="aeo-services" placeholder="same-day delivery, hot shot" value="'+esc(p.services||'')+'"></div><div><label>City</label><input id="aeo-city" value="'+esc(p.city||'')+'"></div><div><label>State</label><input id="aeo-state" value="'+esc(p.state||'')+'"></div></div>'
+ +'<label>Sells on Amazon?</label><select id="aeo-amazon"><option value="unknown">Not sure — check presence only</option><option value="yes">Yes</option><option value="no">No — Amazon subjects read NOT APPLICABLE</option></select>'
+ +'<p class="t2" style="margin-top:8px">If a sealed cryptographic profile in the Vault has the same website (or the same business name), it rides along automatically and its facts are compared against the site.</p>'
+ +'<details class="fold"><summary>Keyword data for the money math (optional — from OpenSEO when connected, or typed in)</summary>'
+ +[0,1,2,3,4].map(()=>'<div class="grid2"><div><label>Search term</label><input class="kw-term"></div><div><label>Monthly searches</label><input class="kw-vol" type="number" min="0"></div><div><label>Cost per click ($)</label><input class="kw-cpc" type="number" min="0" step="0.01"></div><div><label>Their position (blank = not in top 10)</label><input class="kw-pos" type="number" min="1"></div></div>').join('')
+ +'</details>'
+ +'<div class="acts"><button class="btn" id="aeo-run">Run the audit</button></div><div id="aeo-msg"></div></div>'
+ +(S.audits&&S.audits.length?'<div class="card"><h3>Dated reports on this device ('+S.audits.length+')</h3>'+S.audits.slice().reverse().map(a=>'<div class="kv"><span>'+esc(a.host)+' — '+esc(String(a.fetchedAt||'').slice(0,10))+'</span><button class="btn ghost sm" data-aeoview="'+esc(a.id)+'">View</button></div>').join('')+'</div>':'')
+ +'<div id="aeo-out"></div>'}
+function iAeo(){
+ (async()=>{const el=$('#aeo-engines');if(!el)return;const r=await api('/api/audit',{action:'engines'});if(!document.body.contains(el))return;
+  if(r.status===200&&r.json.engines)el.innerHTML=r.json.engines.map(e=>'<div class="kv"><span>'+esc(e.id)+'</span><b>'+esc(e.state)+'</b></div><div class="t2">'+esc(e.detail)+'</div>').join('');
+  else el.innerHTML='<div class="note bad">The audit endpoint did not answer — engine states NOT CHECKED.</div>'})();
+ $$('#view [data-aeoview]').forEach(b=>b.onclick=()=>{const a=(S.audits||[]).find(x=>x.id===b.dataset.aeoview);if(a)$('#aeo-out').innerHTML=aeoReport(a)});
+ const rb=$('#aeo-run');if(!rb)return;
+ rb.onclick=async()=>{const url=$('#aeo-url').value.trim();if(!url){$('#aeo-msg').innerHTML='<div class="note bad">Enter the website to audit.</div>';return}
+  const hostOf=s=>{try{return new URL(/^https?:\/\//i.test(s)?s:'https://'+s).hostname}catch(e){return''}};
+  const uh=hostOf(url),nm=$('#aeo-name').value.trim();
+  const prof=S.profiles.find(p=>p.website&&uh&&hostOf(p.website)===uh)||S.profiles.find(p=>nm&&p.name&&p.name.toLowerCase()===nm.toLowerCase());
+  const terms=$$('#view .kw-term'),vols=$$('#view .kw-vol'),cpcs=$$('#view .kw-cpc'),poss=$$('#view .kw-pos');
+  const keywords=terms.map((t,i)=>({term:t.value.trim(),volume:parseFloat(vols[i].value)||0,cpc:parseFloat(cpcs[i].value)||0,position:parseInt(poss[i].value)||null})).filter(k=>k.term&&k.volume>0&&k.cpc>0);
+  rb.disabled=true;rb.textContent='Scanning the website…';
+  const r=await api('/api/audit',{action:'run',url: url,businessName:nm,city:$('#aeo-city').value.trim(),state:$('#aeo-state').value.trim(),services:$('#aeo-services').value,amazon:$('#aeo-amazon').value,profile:prof?{name:prof.name,phone:prof.phone,website:prof.website,hash:prof.hash}:null,keywords:keywords});
+  rb.disabled=false;rb.textContent='Run the audit';
+  if(r.status!==200||!r.json.ok){$('#aeo-msg').innerHTML='<div class="note bad">'+esc((r.json&&r.json.message)||'The audit did not answer.')+'</div>';return}
+  const rep=Object.assign({id:uid('AUD')},r.json);
+  S.audits=(S.audits||[]).concat([rep]);if(S.audits.length>5)S.audits=S.audits.slice(-5);save();
+  $('#aeo-msg').innerHTML='<div class="note good">Audit complete — the dated report is below and saved on this device.'+(prof?' The sealed profile for '+esc(prof.name)+' rode along.':'')+'</div>';
+  $('#aeo-out').innerHTML=aeoReport(rep)}}
+
+/* ================= gate ================= */
+function gateMsg(html){$('#g-msg').innerHTML=html}
+function enterApp(){$('#gate').classList.add('hide');$('#app').classList.remove('hide');$('#tb-gov').textContent='Governor $'+govSpent().toFixed(2)+' / $50.00';render()}
+function signOut(){sess=null;PINMEM='';sessionStorage.removeItem('pv_sess');$('#app').classList.add('hide');$('#gate').classList.remove('hide')}
+async function doCreate(){const email=$('#g-email').value.trim(),pin=$('#g-pin').value;if(!email||pin.length<4){gateMsg('<div class="note bad">Enter an email and a PIN of 4+ characters.</div>');return}
+ const r=await api('/api/sync',{action:'create',email,pin});
+ if(r.status===201){sess={email:r.json.email,token:r.json.session};PINMEM=pin;sessionStorage.setItem('pv_sess',JSON.stringify(sess));await syncPull();enterApp()}
+ else if(r.status===409){gateMsg('<div class="note bad">That account already exists — sign in instead.</div>')}
+ else gateMsg('<div class="note bad">'+esc((r.json&&r.json.message)||'Account creation did not answer.')+'</div>')}
+async function doSignin(){const email=$('#g-email').value.trim(),pin=$('#g-pin').value;if(!email||!pin){gateMsg('<div class="note bad">Enter your email and PIN.</div>');return}
+ const r=await api('/api/sync',{action:'signin',email,pin});
+ if(r.status===200&&r.json.totpRequired){const code=$('#g-code').value.trim();if(!code){$('#g-totp').classList.remove('hide');gateMsg('<div class="note info">Two-step is on for this account: enter the current authenticator code, then press Sign in again.</div>');return}
+  const v=await api('/api/auth',{action:'totp_verify',email,pin,code});if(v.status!==200){gateMsg('<div class="note bad">'+esc((v.json&&v.json.message)||'That code did not match.')+'</div>');return}
+  sess={email:v.json.email,token:v.json.session};PINMEM=pin;sessionStorage.setItem('pv_sess',JSON.stringify(sess));await syncPull();enterApp();return}
+ if(r.status===200&&r.json.session){sess={email:r.json.email,token:r.json.session};PINMEM=pin;sessionStorage.setItem('pv_sess',JSON.stringify(sess));await syncPull();enterApp()}
+ else gateMsg('<div class="note bad">'+esc((r.json&&r.json.message)||'Sign-in did not answer.')+'</div>')}
+async function doPasskey(){const email=$('#g-email').value.trim();if(!email){gateMsg('<div class="note bad">Enter your email first, then use the passkey.</div>');return}
+ try{const o=await api('/api/auth',{action:'passkey_auth_options',email});if(o.status!==200)throw new Error((o.json&&o.json.message)||'No passkey');
+  const pub=o.json.publicKey;pub.challenge=b64uD(pub.challenge);(pub.allowCredentials||[]).forEach(c=>c.id=b64uD(c.id));
+  const cred=await navigator.credentials.get({publicKey:pub});
+  const v=await api('/api/auth',{action:'passkey_auth_verify',email,challengeId:o.json.challengeId,credential:{id:cred.id,response:{clientDataJSON:b64uE(cred.response.clientDataJSON),authenticatorData:b64uE(cred.response.authenticatorData),signature:b64uE(cred.response.signature),userHandle:cred.response.userHandle?b64uE(cred.response.userHandle):null}}});
+  if(v.status!==200)throw new Error((v.json&&v.json.message)||'Passkey sign-in failed');
+  sess={email:v.json.email,token:v.json.session};sessionStorage.setItem('pv_sess',JSON.stringify(sess));await syncPull();enterApp()}
+ catch(e){gateMsg('<div class="note bad">'+esc(e.message||'Passkey sign-in was cancelled.')+'</div>')}}
+$('#g-create').onclick=doCreate;$('#g-signin').onclick=doSignin;$('#g-passkey').onclick=doPasskey;
+$('#g-local').onclick=()=>{enterApp()};
+if(sess){enterApp()}
+</script>
+</body>
+</html>

@@ -1,0 +1,1554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cloud 9 · AI ISR</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    :root {
+      --bg: #0a0c10;
+      --panel: #12161e;
+      --card: #171c26;
+      --border: #2a3344;
+      --text: #e8ecf4;
+      --muted: #8b95a8;
+      --accent: #3db8f5;
+      --accent2: #7c5cfc;
+      --good: #12b886;
+      --warn: #f59f00;
+      --bad: #e03131;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--text); }
+    #root { min-height:100vh; }
+    .shell { display:flex; min-height:100vh; }
+    .nav { width:220px; background:var(--panel); border-right:1px solid var(--border); padding:24px 0; flex-shrink:0; }
+    .nav .brand { padding:0 20px 28px; }
+    .nav .brand h1 { font-size:20px; color:var(--accent); letter-spacing:-0.02em; }
+    .nav .brand span { display:block; font-size:11px; color:var(--muted); margin-top:4px; }
+    .nav button { width:100%; text-align:left; background:transparent; border:none; color:var(--muted); padding:12px 20px; cursor:pointer; display:flex; align-items:center; gap:12px; font-size:14px; border-left:3px solid transparent; transition:0.15s; }
+    .nav button:hover { background:#1a2030; color:var(--text); }
+    .nav button.on { background:#1a2030; color:var(--accent); border-left-color:var(--accent); }
+    .nav button i { width:18px; text-align:center; }
+    .main { flex:1; padding:28px 36px; overflow-y:auto; max-width:1100px; }
+    h2 { font-size:24px; margin-bottom:6px; font-weight:650; }
+    .sub { color:var(--muted); margin-bottom:22px; font-size:14px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; margin-bottom:18px; }
+    .card h3 { font-size:15px; margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+    .card h3 i { color:var(--accent); }
+    label { display:block; font-size:12px; color:var(--muted); margin-bottom:5px; font-weight:500; }
+    input, textarea, select { width:100%; background:var(--bg); border:1px solid var(--border); border-radius:8px; color:var(--text); padding:10px 12px; font-size:14px; outline:none; }
+    input:focus, textarea:focus, select:focus { border-color:var(--accent); }
+    textarea { min-height:90px; resize:vertical; line-height:1.5; }
+    .row { display:flex; gap:12px; flex-wrap:wrap; align-items:end; }
+    .row > * { flex:1; min-width:140px; }
+    .btn { background:var(--accent); color:#061018; border:none; padding:10px 18px; border-radius:8px; font-weight:650; cursor:pointer; font-size:13px; display:inline-flex; align-items:center; gap:8px; transition:0.15s; }
+    .btn:hover { filter:brightness(1.08); }
+    .btn:disabled { opacity:0.45; cursor:not-allowed; }
+    .btn.ghost { background:#243044; color:var(--text); }
+    .btn.good { background:var(--good); color:#04140e; }
+    .btn.bad { background:var(--bad); color:#fff; }
+    .btn.purple { background:var(--accent2); color:#fff; }
+    .btn.mic { background:#243044; }
+    .btn.mic.live { background:var(--bad); color:#fff; animation:pulse 1.2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.55} }
+    .toggle { display:inline-flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); background:var(--bg); border:1px solid var(--border); padding:8px 12px; border-radius:8px; }
+    .toggle input { width:15px; height:15px; accent-color:var(--accent); }
+    .badge { display:inline-block; font-size:10px; font-weight:700; padding:3px 9px; border-radius:99px; background:#1e3a4a; color:var(--accent); }
+    .badge.ok { background:#0b3d2e; color:#69db7c; }
+    .badge.warn { background:#4a3000; color:#ffd43b; }
+    .badge.purple { background:#2b1f5e; color:#b197fc; }
+    .audit-block { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:14px 16px; margin-bottom:12px; white-space:pre-wrap; font-size:13px; line-height:1.65; max-height:320px; overflow-y:auto; }
+    .audit-block strong { color:var(--accent); }
+    .chat { background:var(--bg); border:1px solid var(--border); border-radius:12px; min-height:380px; max-height:520px; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px; }
+    .bubble { max-width:88%; padding:10px 14px; border-radius:12px; font-size:14px; line-height:1.55; }
+    .bubble.rep { align-self:flex-end; background:#1a3348; border-bottom-right-radius:4px; }
+    .bubble.prospect { align-self:flex-start; background:#1c2230; border-bottom-left-radius:4px; }
+    .bubble .who { font-size:11px; font-weight:700; margin-bottom:4px; opacity:0.75; }
+    .bubble.rep .who { color:var(--accent); }
+    .bubble.prospect .who { color:#a5d8ff; }
+    .composer { display:flex; gap:8px; margin-top:12px; align-items:center; }
+    .composer input { flex:1; }
+    .qual { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .qual-item { font-size:12px; color:var(--muted); padding:8px 10px; border-radius:8px; background:var(--bg); border:1px solid var(--border); }
+    .qual-item.done { color:#a5d8ff; border-color:#1e4a3a; background:#0d1f1a; }
+    .bar { height:6px; background:#243044; border-radius:99px; overflow:hidden; margin:8px 0 14px; }
+    .bar > div { height:100%; background:var(--accent); transition:width 0.3s; }
+    .lead { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:12px 0; border-bottom:1px solid var(--border); }
+    .lead .info { flex:1; min-width:180px; }
+    .lead .info strong { display:block; }
+    .lead .meta { font-size:12px; color:var(--muted); }
+    .file-row { display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--border); font-size:13px; }
+    .file-row .name { flex:1; }
+    .toast { position:fixed; bottom:24px; right:24px; background:var(--good); color:#04140e; padding:12px 18px; border-radius:10px; font-weight:650; z-index:50; box-shadow:0 8px 30px rgba(0,0,0,0.35); }
+    .keys { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; }
+    @media (max-width:900px) { .keys { grid-template-columns:1fr; } }
+    .rp-layout { display:flex; gap:16px; align-items:flex-start; }
+    .rp-main { flex:1; min-width:0; }
+    .rp-script { width:300px; flex-shrink:0; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px; max-height:720px; overflow-y:auto; position:sticky; top:16px; }
+    .rp-script h3 { font-size:13px; margin-bottom:10px; color:var(--accent); display:flex; align-items:center; gap:8px; }
+    .script-item { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-bottom:10px; cursor:pointer; transition:0.15s; }
+    .script-item:hover { border-color:var(--accent); }
+    .script-item .label { font-size:11px; font-weight:700; color:var(--accent); margin-bottom:6px; text-transform:uppercase; letter-spacing:0.04em; }
+    .script-item .body { font-size:12px; line-height:1.55; color:var(--text); white-space:pre-wrap; }
+    .script-item .hint { font-size:10px; color:var(--muted); margin-top:6px; }
+    .coach-box { background:#0d1a14; border:1px solid #1e4a3a; border-radius:10px; padding:12px 14px; margin-bottom:12px; font-size:13px; line-height:1.55; }
+    .coach-box .tag { font-size:10px; font-weight:700; color:var(--good); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:6px; }
+    .rec-dot { width:8px; height:8px; border-radius:50%; background:var(--bad); display:inline-block; animation:pulse 1.2s infinite; margin-right:6px; vertical-align:middle; }
+    .score-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:10px 0; }
+    .score-cell { background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:10px; text-align:center; }
+    .score-cell .n { font-size:20px; font-weight:700; color:var(--accent); }
+    .score-cell .l { font-size:10px; color:var(--muted); margin-top:2px; }
+    audio { width:100%; margin-top:8px; height:36px; }
+    @media (max-width:960px) {
+      .rp-layout { flex-direction:column; }
+      .rp-script { width:100%; position:static; max-height:280px; }
+    }
+    @media (max-width:800px) {
+      .shell { flex-direction:column; }
+      .nav { width:100%; display:flex; overflow-x:auto; padding:12px; gap:4px; border-right:none; border-bottom:1px solid var(--border); }
+      .nav .brand { display:none; }
+      .nav button { width:auto; border-left:none; border-radius:8px; padding:10px 14px; white-space:nowrap; }
+      .main { padding:18px; }
+      .keys, .qual { grid-template-columns:1fr; }
+    }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+const store = {
+  get(k, fb) { try { const v = localStorage.getItem(k); return v != null ? JSON.parse(v) : fb; } catch { return fb; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  getStr(k, fb='') { try { return localStorage.getItem(k) || fb; } catch { return fb; } },
+  setStr(k, v) { try { localStorage.setItem(k, v); } catch {} }
+};
+
+// Tiny IndexedDB helper for call audio (localStorage is too small)
+const audioDB = {
+  open() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open('cloud9_calls', 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('audio');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  },
+  async put(id, blob) {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('audio', 'readwrite');
+      tx.objectStore('audio').put(blob, id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  },
+  async get(id) {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('audio', 'readonly');
+      const r = tx.objectStore('audio').get(id);
+      r.onsuccess = () => resolve(r.result || null);
+      r.onerror = () => reject(r.error);
+    });
+  },
+  async del(id) {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('audio', 'readwrite');
+      tx.objectStore('audio').delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+};
+
+const QUAL = [
+  { id:'budget', label:'Budget / spend' },
+  { id:'authority', label:'Decision authority' },
+  { id:'need', label:'Need / pain' },
+  { id:'timeline', label:'Timeline' },
+  { id:'current', label:'Current setup' },
+  { id:'goals', label:'Goals' }
+];
+
+const DEFAULT_SCRIPTS = [
+  {
+    id: 'open',
+    label: 'Open / recorded line',
+    body: '"Hi, this is [You] with Freight Greatz on a recorded line. I was reviewing [Company]\'s digital footprint and noticed a few tracking and visibility gaps that could be costing quoted business. Got thirty seconds?"'
+  },
+  {
+    id: 'quality',
+    label: 'Quality Scores',
+    body: '"I know your industry can get competitive. I don\'t know if you\'ve had trouble with page position or high cost-per-clicks — but Quality Scores play a huge role in both. Have you ever had anyone walk you through your Quality Scores?"'
+  },
+  {
+    id: 'engine',
+    label: 'The Engine – Retargeting',
+    body: '"Now imagine this — the engine we build doesn\'t stop when they drive away. It tracks them. It follows them. It\'s like a GPS that locks onto their signal and brings them back. When they leave your site, they\'re on YouTube, Instagram, Facebook, email — and our engine places a reminder in front of them aligned with what they were looking at. Not a brochure. A system that brings them back when they\'re ready to buy."'
+  },
+  {
+    id: 'return',
+    label: 'The Return – Close frame',
+    body: '"They see your sign, remember who you are, realize you have what they need, and come back ready to buy. That\'s what the FGAT diagnostic maps — the gaps in tracking, retargeting, and follow-up that are leaving revenue on the table. Fifteen minutes, complimentary, read-only if we go deeper. Tuesday at 10 or Wednesday at 2?"'
+  },
+  {
+    id: 'priority',
+    label: 'Priority gaps (use findings)',
+    body: '"Right now the site is missing foundational pieces — global site tag, conversion events, Meta Pixel, email capture, remarketing. Without those, paid media optimizes for clicks instead of quote requests and sales. For a business where every project is high-ticket, that\'s expensive every single day."'
+  },
+  {
+    id: 'objection',
+    label: 'Happy with agency',
+    body: '"That\'s exactly why fifteen minutes is worth it — a second set of eyes on tracking integrity costs nothing and either confirms you\'re solid or catches what they missed. Diagnostic only, not a pitch to rip-and-replace."'
+  }
+];
+
+const NAMES = {
+  f: ['Jordan','Alex','Sam','Casey','Morgan','Riley','Taylor','Jamie','Cameron','Quinn','Avery','Reese'],
+  l: ['Hayes','Brooks','Coleman','Reed','Bennett','Foster','Griffin','Hayes','Sullivan','Parker']
+};
+
+function App() {
+  const [tab, setTab] = useState('audit');
+  const [geminiKey, setGeminiKey] = useState(() => store.getStr('c9_gemini'));
+  const [grokKey, setGrokKey] = useState(() => store.getStr('c9_grok'));
+  const [deepseekKey, setDeepseekKey] = useState(() => store.getStr('c9_deepseek'));
+  const [useGemini, setUseGemini] = useState(true);
+  const [useGrok, setUseGrok] = useState(true);
+  const [useDeepseek, setUseDeepseek] = useState(true);
+  const [sc, setSc] = useState(() => store.getStr('c9_sc') === '1');
+
+  const [domain, setDomain] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [company, setCompany] = useState(() => store.getStr('c9_company'));
+  const [background, setBackground] = useState(() => store.getStr('c9_bg'));
+  const [selling, setSelling] = useState(() => store.getStr('c9_kp'));
+  const [audit, setAudit] = useState(() => store.getStr('c9_audit'));
+  const [talking, setTalking] = useState(() => store.getStr('c9_talk'));
+  const [fullReport, setFullReport] = useState(() => store.getStr('c9_full'));
+  const [prospectName, setProspectName] = useState(() => store.getStr('c9_mock') || 'Alex Morgan');
+
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState('');
+  const [typing, setTyping] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [difficulty, setDifficulty] = useState('medium');
+  const [voiceRate, setVoiceRate] = useState(0.95);
+  const [voicePitch, setVoicePitch] = useState(1.05);
+  const [voiceGender, setVoiceGender] = useState('female');
+  const [autoListen, setAutoListen] = useState(true);
+  const [qual, setQual] = useState(() => QUAL.map(q => ({...q, done:false})));
+  const [booked, setBooked] = useState(false);
+  const [scripts, setScripts] = useState(() => store.get('c9_scripts', DEFAULT_SCRIPTS.map(s => ({...s}))));
+  const [activeScript, setActiveScript] = useState(0);
+  const [speaking, setSpeaking] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [coachTip, setCoachTip] = useState('Open with the recorded line, then one specific finding from the audit — not a generic pitch.');
+  const [lastScore, setLastScore] = useState(null);
+  const [playUrl, setPlayUrl] = useState('');
+  const chatRef = useRef(null);
+  const recRef = useRef(null);
+  const voicesRef = useRef([]);
+  const mediaRecRef = useRef(null);
+  const mediaStreamRef = useRef(null);
+  const chunksRef = useRef([]);
+  const recordingIdRef = useRef(null);
+
+  const [files, setFiles] = useState(() => store.get('c9_files', []));
+  const [fileContext, setFileContext] = useState(() => store.getStr('c9_filectx'));
+  const [fileKey, setFileKey] = useState(0);
+
+  const [leads, setLeads] = useState(() => store.get('c9_leads', []));
+  const [toast, setToast] = useState('');
+  const lastProvider = useRef('');
+
+  useEffect(() => { store.setStr('c9_gemini', geminiKey); }, [geminiKey]);
+  useEffect(() => { store.setStr('c9_grok', grokKey); }, [grokKey]);
+  useEffect(() => { store.setStr('c9_deepseek', deepseekKey); }, [deepseekKey]);
+  useEffect(() => { store.setStr('c9_sc', sc ? '1' : '0'); }, [sc]);
+  useEffect(() => { store.setStr('c9_company', company); }, [company]);
+  useEffect(() => { store.setStr('c9_bg', background); }, [background]);
+  useEffect(() => { store.setStr('c9_kp', selling); }, [selling]);
+  useEffect(() => { store.setStr('c9_audit', audit); }, [audit]);
+  useEffect(() => { store.setStr('c9_talk', talking); }, [talking]);
+  useEffect(() => { store.setStr('c9_full', fullReport); }, [fullReport]);
+  useEffect(() => { store.setStr('c9_mock', prospectName); }, [prospectName]);
+  useEffect(() => { store.setStr('c9_filectx', fileContext); }, [fileContext]);
+  useEffect(() => { store.set('c9_files', files); }, [files]);
+  useEffect(() => { store.set('c9_leads', leads); }, [leads]);
+  useEffect(() => { store.set('c9_scripts', scripts); }, [scripts]);
+  useEffect(() => { if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight; }, [messages, typing]);
+  useEffect(() => {
+    const loadVoices = () => {
+      const v = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+      if (v && v.length) voicesRef.current = v;
+    };
+    loadVoices();
+    if (window.speechSynthesis) {
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+      setTimeout(loadVoices, 400);
+    }
+  }, []);
+
+  const showToast = (m) => { setToast(m); setTimeout(() => setToast(''), 3200); };
+  const isGeminiOk = () => { const k = (geminiKey||'').trim(); return k.startsWith('AIza') || k.startsWith('AQ.'); };
+  const isGrokOk = () => (grokKey||'').trim().startsWith('xai-');
+  const isDeepseekOk = () => { const k = (deepseekKey||'').trim(); return k.length > 20 && (k.startsWith('sk-') || k.startsWith('ds-')); };
+  const aiReady = (useGemini && isGeminiOk()) || (useGrok && isGrokOk()) || (useDeepseek && isDeepseekOk());
+  const qualPct = Math.round((qual.filter(q => q.done).length / qual.length) * 100);
+
+  // ---- AI ----
+  const callGemini = async (prompt, temperature=0.7, maxTokens=1200, system='') => {
+    if (!isGeminiOk()) throw new Error('Valid Gemini key required (AIza…)');
+    const full = system ? `System instructions:\n${system}\n\nUser request:\n${prompt}` : prompt;
+    const models = ['gemini-1.5-flash', 'gemini-1.5-flash-latest', 'gemini-2.0-flash', 'gemini-pro'];
+    let lastErr = null;
+    for (const model of models) {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 45000);
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey.trim()}`, {
+          method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
+          body: JSON.stringify({
+            contents:[{ role:'user', parts:[{ text:full }] }],
+            generationConfig:{ temperature, maxOutputTokens:maxTokens, topP:0.95 }
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          lastErr = new Error(data?.error?.message || `Gemini HTTP ${res.status}`);
+          continue;
+        }
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        if (!text) {
+          const block = data?.promptFeedback?.blockReason || data?.candidates?.[0]?.finishReason;
+          lastErr = new Error(block ? 'Gemini blocked: ' + block : 'Gemini empty response');
+          continue;
+        }
+        lastProvider.current = 'Gemini';
+        return text;
+      } catch (e) {
+        if (e.name === 'AbortError') lastErr = new Error('Gemini timed out');
+        else lastErr = e;
+      } finally { clearTimeout(t); }
+    }
+    throw lastErr || new Error('Gemini failed');
+  };
+
+  const callGrok = async (prompt, system='', temperature=0.9, maxTokens=750) => {
+    if (!isGrokOk()) throw new Error('Valid Grok key required (xai-…)');
+    const messages = [];
+    if (system) messages.push({ role:'system', content:system });
+    messages.push({ role:'user', content:prompt });
+    const models = ['grok-2-latest', 'grok-3-latest', 'grok-2', 'grok-beta'];
+    let lastErr = null;
+    for (const model of models) {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 45000);
+      try {
+        const res = await fetch('https://api.x.ai/v1/chat/completions', {
+          method:'POST',
+          headers:{ 'Content-Type':'application/json', Authorization:`Bearer ${grokKey.trim()}` },
+          signal:ctrl.signal,
+          body: JSON.stringify({ model, messages, temperature, max_tokens:maxTokens })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          lastErr = new Error(typeof data?.error === 'string' ? data.error : (data?.error?.message || `Grok HTTP ${res.status}`));
+          continue;
+        }
+        const text = data?.choices?.[0]?.message?.content?.trim();
+        if (!text) { lastErr = new Error('Grok empty response'); continue; }
+        lastProvider.current = 'Grok';
+        return text;
+      } catch (e) {
+        if (e.name === 'AbortError') lastErr = new Error('Grok timed out');
+        else lastErr = e;
+      } finally { clearTimeout(t); }
+    }
+    throw lastErr || new Error('Grok failed');
+  };
+
+  const callDeepseek = async (prompt, system='', temperature=0.85, maxTokens=750) => {
+    if (!isDeepseekOk()) throw new Error('Valid DeepSeek key required (sk-…)');
+    const messages = [];
+    if (system) messages.push({ role:'system', content:system });
+    messages.push({ role:'user', content:prompt });
+    const models = ['deepseek-chat', 'deepseek-reasoner'];
+    let lastErr = null;
+    for (const model of models) {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 50000);
+      try {
+        const res = await fetch('https://api.deepseek.com/chat/completions', {
+          method:'POST',
+          headers:{ 'Content-Type':'application/json', Authorization:`Bearer ${deepseekKey.trim()}` },
+          signal:ctrl.signal,
+          body: JSON.stringify({ model, messages, temperature, max_tokens:maxTokens, stream:false })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          lastErr = new Error(typeof data?.error === 'string' ? data.error : (data?.error?.message || `DeepSeek HTTP ${res.status}`));
+          continue;
+        }
+        const text = data?.choices?.[0]?.message?.content?.trim();
+        if (!text) { lastErr = new Error('DeepSeek empty response'); continue; }
+        lastProvider.current = 'DeepSeek';
+        return text;
+      } catch (e) {
+        if (e.name === 'AbortError') lastErr = new Error('DeepSeek timed out');
+        else lastErr = e;
+      } finally { clearTimeout(t); }
+    }
+    throw lastErr || new Error('DeepSeek failed');
+  };
+
+  const callAI = async (prompt, system='', temperature=0.7, maxTokens=800, prefer='auto') => {
+    const tryG = useGemini && isGeminiOk();
+    const tryX = useGrok && isGrokOk();
+    const tryD = useDeepseek && isDeepseekOk();
+    if (!tryG && !tryX && !tryD) throw new Error('Add a Gemini, Grok, or DeepSeek API key in Audit');
+    // Roleplay prefers natural chat models; research prefers Gemini
+    const order = prefer === 'grok'
+      ? [...(tryX?['grok']:[]), ...(tryD?['deepseek']:[]), ...(tryG?['gemini']:[])]
+      : prefer === 'deepseek'
+        ? [...(tryD?['deepseek']:[]), ...(tryX?['grok']:[]), ...(tryG?['gemini']:[])]
+        : prefer === 'gemini'
+          ? [...(tryG?['gemini']:[]), ...(tryD?['deepseek']:[]), ...(tryX?['grok']:[])]
+          : [...(tryD?['deepseek']:[]), ...(tryX?['grok']:[]), ...(tryG?['gemini']:[])];
+    const errors = [];
+    for (const p of order) {
+      try {
+        if (p === 'gemini') return await callGemini(prompt, temperature, maxTokens, system);
+        if (p === 'deepseek') return await callDeepseek(prompt, system, temperature, maxTokens);
+        return await callGrok(prompt, system, temperature, maxTokens);
+      } catch (e) {
+        console.warn('[AI]', p, e.message);
+        errors.push(p + ': ' + e.message);
+      }
+    }
+    throw new Error(errors.join(' → '));
+  };
+
+  // ---- Voice ----
+  const speak = (text) => {
+    if (!window.speechSynthesis || !text) return;
+    try { window.speechSynthesis.cancel(); } catch {}
+    // Keep natural punctuation for better prosody; only strip markup noise
+    const clean = String(text)
+      .replace(/[*#_>`]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!clean) return;
+
+    const doSpeak = () => {
+      const u = new SpeechSynthesisUtterance(clean);
+      u.rate = voiceRate;
+      u.pitch = voicePitch;
+      u.volume = 1;
+      const voices = voicesRef.current.length ? voicesRef.current : (window.speechSynthesis.getVoices() || []);
+      const pref = voices.find(v => voiceGender === 'female'
+        ? /female|samantha|karen|zira|susan|fiona|salli|joanna|ivy|google us english female/i.test(v.name + ' ' + (v.lang||''))
+        : /male|david|daniel|mark|alex|google us english male|matthew|justin/i.test(v.name + ' ' + (v.lang||'')))
+        || voices.find(v => /en-US|en_US|en-GB/i.test(v.lang || ''))
+        || voices.find(v => (v.lang || '').startsWith('en'))
+        || voices[0];
+      if (pref) u.voice = pref;
+      u.onstart = () => setSpeaking(true);
+      u.onend = () => {
+        setSpeaking(false);
+        if (autoListen && !listening) setTimeout(() => startListening(true), 400);
+      };
+      u.onerror = () => setSpeaking(false);
+      // Chrome bug: speech can fail silently if not resumed
+      window.speechSynthesis.resume();
+      window.speechSynthesis.speak(u);
+    };
+
+    // Voices may still be loading
+    if (!(voicesRef.current || []).length) {
+      const v = window.speechSynthesis.getVoices() || [];
+      if (v.length) voicesRef.current = v;
+      else {
+        setTimeout(doSpeak, 250);
+        return;
+      }
+    }
+    doSpeak();
+  };
+
+  const startListening = (fromAuto) => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      if (!fromAuto) alert('Chrome is required for microphone input.');
+      return;
+    }
+    try {
+      if (recRef.current) { try { recRef.current.stop(); } catch {} }
+      const rec = new SR();
+      recRef.current = rec;
+      rec.lang = 'en-US';
+      rec.interimResults = false;
+      rec.continuous = false;
+      rec.onstart = () => setListening(true);
+      rec.onend = () => setListening(false);
+      rec.onerror = () => setListening(false);
+      rec.onresult = (e) => {
+        const t = e.results[0][0].transcript;
+        setInput(t);
+        setTimeout(() => sendMessage(t), 200);
+      };
+      rec.start();
+    } catch (e) {
+      console.warn('mic', e);
+      setListening(false);
+    }
+  };
+
+  // ---- Deep audit ----
+  const runAudit = async () => {
+    const d = domain.trim().replace(/^https?:\/\//, '').replace(/\/$/, '').split('/')[0];
+    if (!d) return alert('Enter a real domain (e.g. acme.com)');
+    setLoading(true);
+    setFullReport('');
+    try {
+      // scrape
+      let title='', desc='', h1='', body='', ogTitle='', ogDesc='', keywords='', links=[], snippets='';
+      const proxies = [
+        'https://api.allorigins.win/raw?url=',
+        'https://corsproxy.io/?',
+        'https://api.codetabs.com/v1/proxy?quest='
+      ];
+      const fetchText = async (url, ms=9000) => {
+        for (const proxy of proxies) {
+          try {
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), ms);
+            const res = await fetch(proxy + encodeURIComponent(url), { signal: ctrl.signal });
+            clearTimeout(t);
+            if (res.ok) return await res.text();
+          } catch {}
+        }
+        return '';
+      };
+      const html = await fetchText('https://' + d, 10000);
+      if (html) {
+        try {
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          title = doc.querySelector('title')?.textContent?.trim() || '';
+          desc = doc.querySelector('meta[name="description"]')?.getAttribute('content') || '';
+          keywords = doc.querySelector('meta[name="keywords"]')?.getAttribute('content') || '';
+          ogTitle = doc.querySelector('meta[property="og:title"]')?.getAttribute('content') || '';
+          ogDesc = doc.querySelector('meta[property="og:description"]')?.getAttribute('content') || '';
+          h1 = Array.from(doc.querySelectorAll('h1')).map(n => n.textContent.trim()).filter(Boolean).slice(0,4).join(' | ');
+          body = (doc.body?.innerText || '').replace(/\s+/g, ' ').slice(0, 4000);
+          links = Array.from(doc.querySelectorAll('a[href]')).map(a => (a.getAttribute('href')||'').trim()).filter(h => h && !h.startsWith('#') && !h.startsWith('javascript')).slice(0, 50);
+        } catch (e) { console.warn('parse', e); }
+      }
+      try {
+        const ddg = await fetchText('https://html.duckduckgo.com/html/?q=' + encodeURIComponent(d + ' company about'), 8000);
+        if (ddg) {
+          const ddoc = new DOMParser().parseFromString(ddg, 'text/html');
+          snippets = Array.from(ddoc.querySelectorAll('.result__snippet, .result-snippet, a.result__a'))
+            .map(n => n.textContent.trim()).filter(Boolean).slice(0, 10).join('\n• ');
+          if (snippets) snippets = '• ' + snippets;
+        }
+      } catch {}
+
+      const fileBlock = fileContext ? `\n\nUPLOADED FILE CONTEXT (use where relevant):\n${fileContext.slice(0, 5000)}` : '';
+      const evidence = `LIVE SITE DATA for ${d}:
+- Title: ${title || 'n/a'}
+- OG Title: ${ogTitle || 'n/a'}
+- Meta description: ${desc || ogDesc || 'n/a'}
+- Keywords: ${keywords || 'n/a'}
+- H1(s): ${h1 || 'n/a'}
+- Notable links: ${links.slice(0, 20).join(', ') || 'n/a'}
+- Body sample: ${(body || '').slice(0, 2200) || 'n/a'}
+
+PUBLIC SEARCH SNIPPETS:
+${snippets || 'n/a'}
+${fileBlock}`;
+
+      const prompt = `You are a senior digital marketing auditor preparing a cold-call brief for Freight Greatz (FGAT).
+
+Audit the REAL company at domain "${d}" using ONLY the evidence below. Do not invent revenue, headcount, awards, or clients not supported by evidence. If data is thin, say so and give discovery questions.
+
+${evidence}
+
+Produce a thorough report with EXACTLY these headers:
+
+COMPANY BACKGROUND:
+What they do, industry, likely footprint, who they sell to — grounded in evidence.
+
+KEY SELLING POINTS:
+6-8 bullets a rep can use when pitching FGAT (attribution, conversion tracking, paid search, local/GEO, AI-search visibility, retargeting).
+
+DEEP DIVE AUDIT:
+- SEO / snippet control (titles, metas, auto-generated risk)
+- Tracking integrity (GTM, pixels, closed-loop CRM signals if visible)
+- Local / GEO / AI-answer visibility
+- Conversion path friction
+- Competitive posture (from evidence only)
+- 5 specific, actionable findings ranked by impact
+
+CALL TALKING POINTS:
+Realistic FGAT-style cold open (recorded line), pattern interrupt tied to THIS domain, one sharp finding, a pain question, soft close to a 15-minute FGAT diagnostic. Also a short voicemail + 4-line email.
+
+PROSPECT PERSONA:
+2-3 sentences describing a plausible decision-maker at this company (role, pressures, how they talk) for role-play.`;
+
+      let report = '';
+      if (aiReady) {
+        if (sc) {
+          // Best-of-N + judge for audit quality
+          const temps = [0.35, 0.55, 0.75];
+          const cands = (await Promise.all(temps.map(async t => {
+            try {
+              return await callAI(prompt, 'Senior digital marketing auditor. Ground every claim in evidence. Be specific.', t, 2200, 'gemini');
+            } catch { return null; }
+          }))).filter(Boolean);
+          if (cands.length > 1) {
+            try {
+              report = await callAI(
+                `You are an expert editor. Merge the strongest elements of these audits into one superior report. Keep the exact headers. Output ONLY the final report.\n\n` +
+                cands.map((c,i) => `--- ${i+1} ---\n${c}`).join('\n\n'),
+                'Output only the final report.', 0.15, 2400, 'gemini'
+              );
+            } catch {
+              report = cands.sort((a,b) => b.length - a.length)[0];
+            }
+          } else {
+            report = cands[0] || '';
+          }
+        } else {
+          report = await callAI(prompt, 'Senior digital marketing auditor. Ground every claim in evidence. Be specific and practical.', 0.5, 2200, 'gemini');
+        }
+      }
+
+      if (!report || report.length < 100) {
+        // local fallback from scrape
+        const h = (html || '').toLowerCase();
+        const missing = [];
+        if (!desc && !ogDesc) missing.push('Meta description missing or weak');
+        if (!h1) missing.push('No clear H1 detected');
+        if (!h.includes('gtm') && !h.includes('googletagmanager') && !h.includes('gtag(') && !h.includes('google-analytics'))
+          missing.push('Google tag / GTM not clearly detected');
+        if (!h.includes('facebook.net') && !h.includes('fbevents'))
+          missing.push('Meta Pixel not clearly detected');
+        if (!h.includes('application/ld+json'))
+          missing.push('JSON-LD schema not detected');
+        report = `COMPANY BACKGROUND:
+Domain: ${d}
+Title: ${title || ogTitle || d}
+Description: ${desc || ogDesc || 'Limited public description — use discovery on the call.'}
+Search context:
+${snippets || 'Limited snippets available.'}
+
+KEY SELLING POINTS:
+- Live web presence at ${d}
+- ${title ? 'Brand signal: ' + title : 'Positioning unclear from homepage'}
+- Opportunity to tighten tracking and snippet control
+- Local/GEO and AI-search visibility likely under-invested for many SMBs
+
+DEEP DIVE AUDIT:
+${(missing.length ? missing : ['Limited automated signals — verify tracking in Tag Assistant', 'Confirm local SEO completeness', 'Check AI/GEO visibility manually']).map(x => '- ' + x).join('\n')}
+Recommendations:
+- Verify conversion tracking (GTM + closed-loop CRM)
+- Control title/meta snippets
+- Strengthen entity/local pages for AI answer surfaces
+- Add retargeting for non-converters
+
+CALL TALKING POINTS:
+Open: "Hi, this is [You] with Freight Greatz on a recorded line. I was reviewing ${d} and noticed a few tracking and visibility gaps that could be costing quoted business. Got thirty seconds?"
+Finding: "${missing[0] || 'Conversion path and snippet control look soft from the outside'}."
+Soft close: "Fifteen-minute FGAT diagnostic — complimentary. Tuesday at 10 or Wednesday at 2?"
+
+PROSPECT PERSONA:
+A practical operator who is time-poor, mildly skeptical of agency calls, and responds best to specific observations about their own domain.`;
+        if (!aiReady) showToast('No AI keys — audit from live site + search only');
+      }
+
+      const extract = (text, header) => {
+        const re = new RegExp(header + '[\\s\\S]*?(?=\\n(?:COMPANY BACKGROUND|KEY SELLING POINTS|DEEP DIVE AUDIT|CALL TALKING POINTS|PROSPECT PERSONA):|$)', 'i');
+        const m = text.match(re);
+        return m ? m[0].trim() : '';
+      };
+
+      setFullReport(report);
+      setBackground(extract(report, 'COMPANY BACKGROUND') || report.slice(0, 600));
+      setSelling(extract(report, 'KEY SELLING POINTS') || '');
+      setAudit(extract(report, 'DEEP DIVE AUDIT') || '');
+      setTalking(extract(report, 'CALL TALKING POINTS') || '');
+      setCompany(title || ogTitle || d);
+
+      const persona = extract(report, 'PROSPECT PERSONA');
+      const name = NAMES.f[Math.floor(Math.random()*NAMES.f.length)] + ' ' + NAMES.l[Math.floor(Math.random()*NAMES.l.length)];
+      setProspectName(name);
+
+      // Seed scripts from audit talking points + keep core FGAT frames
+      const talkBody = extract(report, 'CALL TALKING POINTS') || talking;
+      const auditBody = extract(report, 'DEEP DIVE AUDIT') || audit;
+      setScripts(prev => {
+        const base = DEFAULT_SCRIPTS.map(s => ({...s}));
+        const co = title || ogTitle || d;
+        base[0] = { ...base[0], body: base[0].body.replace('[Company]', co).replace('[You]', 'me') };
+        if (talkBody) base.push({ id: 'audit-talk', label: 'From this audit', body: talkBody.slice(0, 900) });
+        if (auditBody) base.push({ id: 'audit-findings', label: 'Key findings', body: auditBody.slice(0, 900) });
+        if (persona) base.push({ id: 'persona', label: 'Prospect persona', body: persona.slice(0, 500) });
+        return base;
+      });
+      setActiveScript(0);
+
+      // Seed roleplay — marketing manager energy
+      const greet = `Hey, ${name} — I've got a couple minutes. What's this about?`;
+      setMessages([{ role:'prospect', text: greet }]);
+      setQual(QUAL.map(q => ({...q, done:false})));
+      setBooked(false);
+      showToast('Audit ready — open Roleplay');
+      setTab('roleplay');
+      setTimeout(() => speak(greet), 400);
+    } catch (e) {
+      console.error(e);
+      showToast('Audit error: ' + (e.message || 'unknown'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ---- Roleplay ----
+  const buildSystem = (history) => {
+    const prior = history.filter(m => m.role === 'prospect').slice(-6).map(m => m.text).join(' || ');
+    const diff = {
+      easy: 'You are open but sharp. You engage, share real context about how marketing runs at your company, and will book a short diagnostic once the rep is concrete.',
+      medium: 'You are a busy senior marketer. You push back with real business reasons, ask smart questions about methodology and ROI, and only book after clear value.',
+      hard: 'You are a skeptical, high-caliber marketing leader. Challenge fluff and generic audits. Still talk like a real person — never one-word walls.'
+    }[difficulty];
+
+    const companyBlock = [
+      background ? 'BACKGROUND:\n' + background : '',
+      audit ? 'DEEP AUDIT FINDINGS (facts about YOUR company — not a sales script):\n' + audit : '',
+      fullReport && !audit ? 'AUDIT EXCERPT:\n' + fullReport.slice(0, 1800) : '',
+      fileContext ? 'INTERNAL NOTES:\n' + fileContext.slice(0, 2800) : ''
+    ].filter(Boolean).join('\n\n').slice(0, 4500);
+
+    const repMaySay = [
+      selling ? selling.slice(0, 400) : '',
+      talking ? talking.slice(0, 400) : ''
+    ].filter(Boolean).join('\n').slice(0, 700);
+
+    return `You are the BUYER on a live phone call — a senior B2B Marketing Manager / Director at a multi-million-dollar company.
+You are NOT the salesperson. You are NOT Freight Greatz. You are NOT an AI.
+
+WHO YOU ARE
+- Name: ${prospectName}
+- Role: Marketing Manager / Director at ${company || 'your company'}
+- You evaluate vendors. The person calling YOU is the sales rep.
+- You can approve a 15-minute diagnostic and later a read-only Google Ads CID.
+
+CRITICAL ROLE LOCK
+- Speak only as the prospect / buyer.
+- NEVER deliver a sales pitch. NEVER say "our engine", "we build", "we track them", "GPS that locks onto", "FGAT", or retargeting metaphors as if YOU are selling.
+- If the rep pitches tracking, engines, Quality Scores, or GPS metaphors — react as a buyer (skeptical, curious, or interested). Do NOT repeat their pitch back.
+- Do not quote or paraphrase their script word-for-word.
+
+HOW YOU TALK
+- Live phone call. 3–6 natural sentences. Then ask them something.
+- Use: "look…", "here's the thing…", "we've heard versions of that…"
+- React to the EXACT last thing they said.
+- ${diff}
+- NEVER repeat your own earlier lines: ${prior || '(none yet)'}
+
+YOUR COMPANY REALITY
+${companyBlock || 'Limited audit on file — ask the rep to be specific about what they saw on the site.'}
+
+WHAT THE REP MAY TRY (awareness only — never speak these lines yourself)
+${repMaySay || 'Standard agency cold-call angles.'}
+
+HARD RULES
+- Do not book until they earned it (~${difficulty === 'easy' ? 50 : difficulty === 'hard' ? 80 : 65}% qual depth).
+- No CID unless meeting agreed and read-only is clear.
+- Do not offer to fire your agency on a cold call.
+
+OUTPUT
+Spoken buyer words only. No markdown. No sales scripts. No repeating the rep.`;
+  };
+
+  const markQual = (msg) => {
+    const lower = msg.toLowerCase();
+    const map = {
+      budget: ['budget','spend','cost','invest','month'],
+      authority: ['owner','decision','authority','sign off','who decides'],
+      need: ['challenge','problem','pain','struggle','not working','quality'],
+      timeline: ['timeline','when','quarter','soon','urgency'],
+      current: ['agency','currently','using','provider','in-house','vendor'],
+      goals: ['goal','target','grow','objective','want to']
+    };
+    setQual(prev => prev.map(q => {
+      if (q.done) return q;
+      const words = map[q.id] || [];
+      if (words.some(w => lower.includes(w))) return {...q, done:true};
+      return q;
+    }));
+  };
+
+  const localReply = (msg, history) => {
+    const lower = msg.toLowerCase();
+    const co = company || 'our company';
+    const used = new Set((history || []).filter(m => m.role === 'prospect').map(m => (m.text || '').slice(0, 70).toLowerCase()));
+    const pick = (arr) => {
+      const fresh = arr.filter(t => !used.has(t.slice(0, 70).toLowerCase()));
+      const pool = fresh.length ? fresh : arr;
+      return pool[Math.floor(Math.random() * pool.length)];
+    };
+    if (/meta pixel|facebook pixel/i.test(lower)) {
+      return pick([
+        `Meta Pixel missing — that lands. If people leave our site we're blind on paid social. How sure are you it's absent? What would fifteen minutes cover?`,
+        `Okay, Pixel. We've been told the stack was fine before. Show it's missing on ${co} and what that costs on retargeting — then I'm listening.`
+      ]);
+    }
+    if (/how are you|how you doing|recorded line|this is .{2,40} (with|from|calling)|my name is/i.test(lower) && history.filter(m => m.role === 'rep').length <= 2) {
+      return pick([
+        `Hey — I'm alright, just between meetings. Freight Greatz… okay. Couple minutes. What specifically about ${co}?`,
+        `Doing fine. Short window — what's the reason for the call on our side?`
+      ]);
+    }
+    if (/quality score/i.test(lower)) {
+      return pick([
+        `Quality Scores — we've looked at those. CPC gets ugly when QS dips. Something on our account, or general?`,
+        `QS is a real lever. If you've got something specific on ${co}, say it. Otherwise it sounds like every other agency call.`
+      ]);
+    }
+    if (/engine|gps|locks onto|brings them back|not a brochure/i.test(lower)) {
+      return pick([
+        `I get the retargeting story. I care about a gap on ${co} — tags, Pixel, conversions. What did you actually see?`,
+        `Follow-them-around is familiar. One concrete finding on our site and I'll stay with you.`
+      ]);
+    }
+    if (/track|pixel|gtm|conversion|retarget|remarketing|tag/i.test(lower)) {
+      return pick([
+        `Tracking matters here. Agency says fine, sales says lead quality is soft. What on our site — base tag, conversions, Pixel?`,
+        `Alright, tags and conversions. Be specific for ${co}. Sharpest gap you saw?`,
+        `We've burned time on tracking before. Name the issue and what the diagnostic checks.`
+      ]);
+    }
+    if (/audit|fgat|fifteen|15.?(min|minute)|diagnostic|tuesday|wednesday/i.test(lower)) {
+      return pick([
+        `Free diagnostic isn't new. If it's read-only and about our domain — not a deck — I might give fifteen. What do we walk through?`,
+        `Maybe on time. One finding on ${co} I can't get from a generic pitch, then Tuesday or Wednesday.`
+      ]);
+    }
+    if (/schedule|calendar|book|appointment/i.test(lower)) {
+      return pick([
+        `Not on the calendar yet. One specific finding on ${co}, then times.`,
+        `Hold the calendar. Prove this isn't a template pitch first.`
+      ]);
+    }
+    return pick([
+      `I need more than a generic line. Tie it to ${co} — what did you actually see?`,
+      `Still not concrete enough. Sharpest issue on our side?`,
+      `Okay — make it specific to our site and I'll react.`
+    ]);
+  };
+
+  const sendMessage = async (overrideText) => {
+    const msg = (overrideText != null ? overrideText : input).trim();
+    if (!msg || typing) return;
+    setInput('');
+    setMessages(prev => [...prev, { role:'rep', text: msg }]);
+    markQual(msg);
+    setTyping(true);
+    try {
+      const hist = [...messages, { role:'rep', text: msg }];
+      const histText = hist.map(m => (m.role === 'rep' ? 'Rep' : 'Prospect') + ': ' + m.text).join('\n');
+      // Keep system prompt bounded so APIs don't reject oversized context
+      const system = buildSystem(hist);
+      const turnN = hist.filter(m => m.role === 'prospect').length + 1;
+      const userPrompt = `Conversation so far:\n${histText}\n\nRep just said: "${msg}"\n\nYou are ${prospectName} (the BUYER). This is turn ${turnN} of a live phone call.
+Rules for this reply:
+- Advance the conversation — do not restate what you already said.
+- Answer or react to their last line, then ask ONE useful question or give a clear next beat.
+- 3–6 spoken sentences. Natural, intelligent, senior marketer energy.
+- Never recycle the rep's pitch language.
+Spoken buyer words only.`;
+      let reply = '';
+      let errMsg = '';
+      if (aiReady) {
+        try {
+          // DeepSeek → Grok → Gemini for natural, non-repetitive chat
+          reply = await callAI(userPrompt, system, 0.92, 800, 'deepseek');
+        } catch (e1) {
+          console.warn('[Roleplay] primary failed', e1.message);
+          errMsg = e1.message || 'AI error';
+          try {
+            reply = await callAI(userPrompt, system, 0.9, 750, 'grok');
+            errMsg = '';
+          } catch (e2) {
+            try {
+              reply = await callAI(userPrompt, system, 0.85, 700, 'gemini');
+              errMsg = '';
+            } catch (e3) {
+              console.warn('[Roleplay] all AI failed', e3.message);
+              errMsg = [e1.message, e2.message, e3.message].filter(Boolean).join(' | ');
+              reply = localReply(msg, hist);
+              showToast('AI offline — local reply. Check keys in Audit.');
+            }
+          }
+        }
+      } else {
+        reply = localReply(msg, hist);
+        showToast('No API keys — add DeepSeek, Gemini, or Grok in Audit');
+      }
+      reply = (reply || '')
+        .replace(/^Prospect:\s*/i, '')
+        .replace(/^(Riley|Alex|Jordan|Sam|Casey|Morgan|Brooks|Hayes)[^:]*:\s*/i, '')
+        .trim();
+      // Block sales-pitch leakage and pure repetition
+      const pitchLeak = /our engine|we build doesn'?t stop|gps that locks|on a recorded line how|not a brochure/i.test(reply);
+      const sameAsRep = reply.length > 40 && msg.length > 40 && reply.slice(0, 80).toLowerCase() === msg.slice(0, 80).toLowerCase();
+      const tokens = (s) => new Set(String(s).toLowerCase().split(/\W+/).filter(w => w.length > 3));
+      const overlap = (a, b) => {
+        const A = tokens(a), B = tokens(b);
+        if (!A.size || !B.size) return 0;
+        let n = 0; A.forEach(w => { if (B.has(w)) n++; });
+        return n / Math.min(A.size, B.size);
+      };
+      const priorBot = hist.filter(m => m.role === 'prospect').map(m => m.text);
+      const repeated = priorBot.some(p => p && (reply.toLowerCase().slice(0, 50) === p.toLowerCase().slice(0, 50) || overlap(reply, p) > 0.72));
+      if (!reply || pitchLeak || sameAsRep || repeated) {
+        console.warn('[Roleplay] filtered bad reply', { pitchLeak, sameAsRep, repeated });
+        reply = localReply(msg, hist);
+      }
+      setMessages(prev => [...prev, { role:'prospect', text: reply }]);
+      setTimeout(() => speak(reply), 50);
+      setCoachTip(liveCoach(msg, reply, hist));
+      if (errMsg && aiReady) console.warn('[Roleplay] recovered with local/fallback:', errMsg);
+    } catch (e) {
+      console.error('[Roleplay]', e);
+      const hist = [...messages, { role:'rep', text: msg }];
+      const fallback = localReply(msg, hist);
+      setMessages(prev => [...prev, { role:'prospect', text: fallback }]);
+      speak(fallback);
+      setCoachTip(liveCoach(msg, fallback, hist));
+      showToast('Reply error: ' + (e.message || 'unknown') + ' — check keys in Audit');
+    } finally {
+      setTyping(false);
+    }
+  };
+
+  // ---- Live coaching (rule-based = always works) ----
+  const liveCoach = (repMsg, prospectReply, history) => {
+    const lower = (repMsg || '').toLowerCase();
+    const pr = (prospectReply || '').toLowerCase();
+    const turns = (history || []).filter(m => m.role === 'rep').length;
+    if (turns <= 1 && !/recorded|freight greatz|this is/i.test(lower)) {
+      return 'Open with your name, Freight Greatz, and recorded line — then ask for thirty seconds.';
+    }
+    if (/how are you|how you doing/.test(lower) && turns <= 2) {
+      return 'Greeting is fine — pivot fast to one concrete finding from the audit so they stay on the line.';
+    }
+    if (/marketing|help you|we do|our services/.test(lower) && !/track|pixel|quality|conversion|gtm|retarget|score|domain|site/.test(lower)) {
+      return 'Too generic. Name a specific gap (tracking, Pixel, Quality Score, conversions) tied to their domain.';
+    }
+    if (/happy with|already have an agency|send an email|not interested|no time/.test(pr)) {
+      return 'Objection. Acknowledge, then reframe: diagnostic only, fifteen minutes, specific to their site — not a rip-and-replace.';
+    }
+    if (/quality score/.test(lower)) {
+      return 'Good QS angle. Ask if anyone has walked them through QS impact on CPC and position — then bridge to tracking integrity.';
+    }
+    if (/track|pixel|conversion|gtm|tag/.test(lower)) {
+      return 'Strong technical lane. Confirm what you saw, then soft-close to a 15-min FGAT diagnostic.';
+    }
+    if (/tuesday|wednesday|calendar|schedule|15|fifteen/.test(lower)) {
+      return 'Closing. Offer two time options and confirm what they walk away with (findings only, no pressure).';
+    }
+    if (qualPct < 40 && turns >= 4) {
+      return 'Conversation is moving but qualification is light. Surface need, current setup, or authority before pushing the calendar.';
+    }
+    if (qualPct >= 65) {
+      return 'Qualification is solid. Ask for the 15-minute diagnostic with two time options.';
+    }
+    return 'Stay specific to their company. Use a script block, then react to what they just said — do not monologue.';
+  };
+
+  // ---- Call recording (mic) ----
+  const startRecording = async () => {
+    if (isRecording) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      chunksRef.current = [];
+      const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus'
+        : MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
+      const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      mediaRecRef.current = rec;
+      recordingIdRef.current = 'call_' + Date.now();
+      rec.ondataavailable = (e) => { if (e.data && e.data.size) chunksRef.current.push(e.data); };
+      rec.onstop = async () => {
+        try {
+          const blob = new Blob(chunksRef.current, { type: rec.mimeType || 'audio/webm' });
+          if (blob.size > 0 && recordingIdRef.current) {
+            await audioDB.put(recordingIdRef.current, blob);
+          }
+        } catch (err) { console.warn('audio save', err); }
+        if (mediaStreamRef.current) {
+          mediaStreamRef.current.getTracks().forEach(t => t.stop());
+          mediaStreamRef.current = null;
+        }
+      };
+      rec.start(1000);
+      setIsRecording(true);
+      showToast('Recording on — your mic is captured for this call');
+    } catch (e) {
+      console.warn(e);
+      showToast('Mic permission needed to record');
+    }
+  };
+
+  const stopRecording = () => {
+    return new Promise((resolve) => {
+      const rec = mediaRecRef.current;
+      if (!rec || rec.state === 'inactive') {
+        setIsRecording(false);
+        resolve(recordingIdRef.current);
+        return;
+      }
+      rec.onstop = async () => {
+        try {
+          const blob = new Blob(chunksRef.current, { type: rec.mimeType || 'audio/webm' });
+          if (blob.size > 0 && recordingIdRef.current) {
+            await audioDB.put(recordingIdRef.current, blob);
+          }
+        } catch {}
+        if (mediaStreamRef.current) {
+          mediaStreamRef.current.getTracks().forEach(t => t.stop());
+          mediaStreamRef.current = null;
+        }
+        setIsRecording(false);
+        resolve(recordingIdRef.current);
+      };
+      try { rec.stop(); } catch { setIsRecording(false); resolve(recordingIdRef.current); }
+    });
+  };
+
+  const scoreCall = (msgs, qPct) => {
+    const repTurns = msgs.filter(m => m.role === 'rep');
+    const text = repTurns.map(m => m.text).join(' ').toLowerCase();
+    let specificity = 20;
+    if (/track|pixel|gtm|conversion|quality score|retarget|domain|site|google ads/i.test(text)) specificity += 25;
+    if ((company && text.includes((company || '').toLowerCase().slice(0, 12))) || /audit|finding|gap/i.test(text)) specificity += 15;
+    if (/recorded line|freight greatz/i.test(text)) specificity += 10;
+    if (/15|fifteen|tuesday|wednesday|calendar|diagnostic|fgat/i.test(text)) specificity += 15;
+    specificity = Math.min(100, specificity);
+    const structure = Math.min(100, 30 + repTurns.length * 8);
+    const overall = Math.round((qPct * 0.4) + (specificity * 0.35) + (structure * 0.25));
+    return { overall, qual: qPct, specificity, structure, turns: repTurns.length };
+  };
+
+  const endAndSaveCall = async () => {
+    if (messages.length < 2) return alert('Have a short conversation first.');
+    const audioId = isRecording ? await stopRecording() : recordingIdRef.current;
+    const score = scoreCall(messages, qualPct);
+    setLastScore(score);
+    let coaching = '';
+    const transcript = messages.map(m => (m.role === 'rep' ? 'Rep' : prospectName) + ': ' + m.text).join('\n');
+    if (aiReady) {
+      try {
+        coaching = await callAI(
+          `Score and coach this ISR roleplay. Company: ${company || domain || 'n/a'}.\nQual ${qualPct}%.\n\nTRANSCRIPT:\n${transcript.slice(0, 6000)}\n\nWrite:\nSCORE: overall/100\nSTRENGTHS: (2 bullets)\nCOACHING: (3 specific next-time improvements)\nNEXT CALL OPEN: (one better opening line)`,
+          'You are an ISR sales coach for Freight Greatz. Be direct and practical.',
+          0.4, 700, 'gemini'
+        );
+      } catch {
+        coaching = '';
+      }
+    }
+    if (!coaching) {
+      coaching = `SCORE: ${score.overall}/100\nSTRENGTHS:\n- Kept the conversation moving (${score.turns} turns)\n- Qualification coverage ${qualPct}%\nCOACHING:\n- Lead with one audit-specific finding in the first 30 seconds\n- Tie every claim to ${company || 'their domain'}\n- Soft-close to two time options once qual is past 60%\nNEXT CALL OPEN:\n"Hi, this is [You] with Freight Greatz on a recorded line — I was reviewing ${company || 'your site'} and noticed a tracking gap that usually shows up in wasted spend. Got thirty seconds?"`;
+    }
+    const lead = {
+      id: Date.now(),
+      company: company || domain || 'Unknown',
+      contact: prospectName,
+      domain: domain || '',
+      status: 'Recorded roleplay',
+      qualPct,
+      score: score.overall,
+      scoreDetail: score,
+      coaching,
+      created: new Date().toISOString(),
+      notes: (talking || '').slice(0, 500),
+      auditSummary: (audit || '').slice(0, 400),
+      transcript,
+      audioId: audioId || null
+    };
+    setLeads(prev => [lead, ...prev]);
+    setBooked(true);
+    setCoachTip('Call saved. Open Leads to replay, read the score, and review coaching.');
+    showToast('Call saved with score + coaching');
+    setTab('leads');
+  };
+
+  const playCallAudio = async (audioId) => {
+    if (!audioId) return showToast('No mic audio on this call');
+    try {
+      if (playUrl) URL.revokeObjectURL(playUrl);
+      const blob = await audioDB.get(audioId);
+      if (!blob) return showToast('Audio not found');
+      const url = URL.createObjectURL(blob);
+      setPlayUrl(url);
+    } catch (e) {
+      showToast('Could not load audio');
+    }
+  };
+
+  const bookLead = () => {
+    if (qualPct < (difficulty === 'easy' ? 40 : difficulty === 'hard' ? 70 : 50)) {
+      return alert(`Cover more ground first (about ${difficulty === 'easy' ? 40 : difficulty === 'hard' ? 70 : 50}%+). Currently ${qualPct}%.`);
+    }
+    setBooked(true);
+    const lead = {
+      id: Date.now(),
+      company: company || domain || 'Unknown',
+      contact: prospectName,
+      domain: domain || '',
+      status: 'Ready for live call',
+      qualPct,
+      created: new Date().toISOString(),
+      notes: (talking || '').slice(0, 500),
+      auditSummary: (audit || '').slice(0, 400),
+      transcript: messages.map(m => (m.role === 'rep' ? 'Rep' : prospectName) + ': ' + m.text).join('\n')
+    };
+    setLeads(prev => [lead, ...prev]);
+    showToast('Lead saved — ready for export');
+    setTab('leads');
+  };
+
+  // ---- Files ----
+  const onFiles = async (e) => {
+    const list = Array.from(e.target.files || []);
+    if (!list.length) return;
+    const meta = list.map(f => ({ name: f.name, size: f.size, type: f.type }));
+    setFiles(prev => [...prev, ...meta]);
+    const texts = [];
+    for (const f of list) {
+      if (f.size > 1.5e6) continue;
+      try {
+        const t = await f.text();
+        if (t && /[\w]/.test(t)) texts.push(`--- ${f.name} ---\n${t.slice(0, 8000)}`);
+      } catch {}
+    }
+    if (texts.length) {
+      const combined = texts.join('\n\n');
+      setFileContext(prev => (prev ? prev + '\n\n' : '') + combined);
+      showToast('Files loaded into context');
+      if (aiReady) {
+        try {
+          const insight = await callAI(
+            `Extract practical sales context from these files for a cold-call audit and role-play. Sections:\nOBJECTIONS:\nBACKGROUND_ADDITIONS:\nROLEPLAY_HINTS:\n\n${combined.slice(0, 12000)}`,
+            'Extract only useful sales context. Be concise.', 0.3, 900, 'gemini'
+          );
+          if (insight) setFileContext(prev => prev + '\n\nAI EXTRACT:\n' + insight);
+        } catch {}
+      }
+    } else {
+      showToast('Files stored (prefer .txt/.md/.csv for AI extract)');
+    }
+    setFileKey(k => k + 1);
+  };
+
+  const exportLeads = () => {
+    if (!leads.length) return alert('No leads yet');
+    const rows = [
+      ['Company','Contact','Domain','Status','Qual%','Score','Created','Notes','Audit Summary'],
+      ...leads.map(l => [
+        l.company, l.contact, l.domain, l.status, l.qualPct, l.score != null ? l.score : '',
+        new Date(l.created).toLocaleString(),
+        (l.notes||'').replace(/\n/g,' '),
+        (l.auditSummary||'').replace(/\n/g,' ')
+      ])
+    ];
+    const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv' }));
+    a.download = 'cloud9_leads_ready.csv';
+    a.click();
+    showToast('CSV exported for live calls');
+  };
+
+  const exportTranscript = (lead) => {
+    const body = `Cloud 9 · Call brief\n\nCompany: ${lead.company}\nContact: ${lead.contact}\nDomain: ${lead.domain}\nQual: ${lead.qualPct}%\nScore: ${lead.score != null ? lead.score : 'n/a'}\n\nCOACHING\n${lead.coaching||''}\n\nAUDIT SUMMARY\n${lead.auditSummary||''}\n\nTALKING POINTS\n${lead.notes||''}\n\nTRANSCRIPT\n${lead.transcript||''}\n`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([body], { type:'text/plain' }));
+    a.download = `${(lead.company||'lead').replace(/\W+/g,'_')}_call_brief.txt`;
+    a.click();
+  };
+
+  // ---- UI ----
+  return (
+    <div className="shell">
+      {toast && <div className="toast">{toast}</div>}
+      <nav className="nav">
+        <div className="brand">
+          <h1><i className="fas fa-cloud" style={{marginRight:8}}/>Cloud 9</h1>
+          <span>Deep audit · Live voice roleplay</span>
+        </div>
+        <button className={tab==='audit'?'on':''} onClick={()=>setTab('audit')}><i className="fas fa-magnifying-glass-chart"/> Audit</button>
+        <button className={tab==='roleplay'?'on':''} onClick={()=>setTab('roleplay')}><i className="fas fa-headset"/> Roleplay</button>
+        <button className={tab==='files'?'on':''} onClick={()=>setTab('files')}><i className="fas fa-folder-open"/> Files</button>
+        <button className={tab==='leads'?'on':''} onClick={()=>setTab('leads')}><i className="fas fa-file-export"/> Leads</button>
+      </nav>
+
+      <main className="main">
+        {tab === 'audit' && (
+          <div>
+            <h2>Deep dive audit</h2>
+            <p className="sub">Real domain → live scrape + AI audit → persona seeded for roleplay</p>
+
+            <div className="card">
+              <h3><i className="fas fa-key"/> API connection</h3>
+              <div className="keys">
+                <div>
+                  <label>Gemini (audit / research)</label>
+                  <input type="password" value={geminiKey} onChange={e=>setGeminiKey(e.target.value)} placeholder="AIza…"/>
+                  {geminiKey && !isGeminiOk() && <div style={{color:'var(--bad)',fontSize:12,marginTop:4}}>Starts with AIza or AQ.</div>}
+                </div>
+                <div>
+                  <label>Grok / xAI (roleplay)</label>
+                  <input type="password" value={grokKey} onChange={e=>setGrokKey(e.target.value)} placeholder="xai-…"/>
+                  {grokKey && !isGrokOk() && <div style={{color:'var(--bad)',fontSize:12,marginTop:4}}>Starts with xai-</div>}
+                </div>
+                <div>
+                  <label>DeepSeek (roleplay · recommended)</label>
+                  <input type="password" value={deepseekKey} onChange={e=>setDeepseekKey(e.target.value)} placeholder="sk-…"/>
+                  {deepseekKey && !isDeepseekOk() && <div style={{color:'var(--bad)',fontSize:12,marginTop:4}}>Starts with sk- (platform.deepseek.com)</div>}
+                </div>
+              </div>
+              <div className="row" style={{marginTop:12}}>
+                <label className="toggle"><input type="checkbox" checked={useGemini} onChange={e=>setUseGemini(e.target.checked)}/> Gemini</label>
+                <label className="toggle"><input type="checkbox" checked={useGrok} onChange={e=>setUseGrok(e.target.checked)}/> Grok</label>
+                <label className="toggle"><input type="checkbox" checked={useDeepseek} onChange={e=>setUseDeepseek(e.target.checked)}/> DeepSeek</label>
+                <label className="toggle"><input type="checkbox" checked={sc} onChange={e=>setSc(e.target.checked)}/> Self-Consistency</label>
+                {aiReady ? <span className="badge ok">Connected</span> : <span className="badge warn">Add at least one key</span>}
+              </div>
+              <div style={{marginTop:10,fontSize:12,color:'var(--muted)'}}>
+                <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" style={{color:'var(--accent)'}}>Gemini</a>
+                {' · '}
+                <a href="https://console.x.ai" target="_blank" rel="noreferrer" style={{color:'var(--accent)'}}>Grok</a>
+                {' · '}
+                <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noreferrer" style={{color:'var(--accent)'}}>DeepSeek</a>
+                {' — keys stay in your browser only. Roleplay uses DeepSeek → Grok → Gemini.'}
+              </div>
+            </div>
+
+            <div className="card">
+              <h3><i className="fas fa-globe"/> Target domain</h3>
+              <div className="row">
+                <div style={{flex:2}}>
+                  <label>Domain</label>
+                  <input value={domain} onChange={e=>setDomain(e.target.value)} placeholder="example.com" onKeyDown={e=>e.key==='Enter'&&runAudit()}/>
+                </div>
+                <button className="btn" disabled={loading} onClick={runAudit}>
+                  {loading ? <i className="fas fa-spinner fa-spin"/> : <i className="fas fa-rocket"/>}
+                  {loading ? ' Auditing…' : ' Run deep audit'}
+                </button>
+              </div>
+              {fileContext && <p style={{marginTop:10,fontSize:12,color:'var(--muted)'}}><i className="fas fa-paperclip"/> File context attached ({Math.round(fileContext.length/100)/10}k chars)</p>}
+            </div>
+
+            {company && (
+              <div className="card">
+                <h3><i className="fas fa-building"/> {company}</h3>
+                {background && <div className="audit-block"><strong>Background</strong>{'\n'}{background}</div>}
+                {selling && <div className="audit-block"><strong>Selling points</strong>{'\n'}{selling}</div>}
+                {audit && <div className="audit-block"><strong>Deep dive audit</strong>{'\n'}{audit}</div>}
+                {talking && <div className="audit-block"><strong>Talking points</strong>{'\n'}{talking}</div>}
+                <div className="row">
+                  <button className="btn good" onClick={()=>setTab('roleplay')}><i className="fas fa-headset"/> Start roleplay</button>
+                  {fullReport && <button className="btn ghost" onClick={()=>navigator.clipboard.writeText(fullReport).then(()=>showToast('Report copied'))}>Copy full report</button>}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === 'roleplay' && (
+          <div>
+            <h2>Live roleplay</h2>
+            <p className="sub">Voice in · voice out · script sidebar · prospect = senior B2B marketing manager at {company || 'the target company'}</p>
+
+            {!company && (
+              <div className="card" style={{borderColor:'var(--warn)'}}>
+                <p style={{fontSize:14}}>Run an audit first so the prospect is based on a real company.</p>
+                <button className="btn" style={{marginTop:10}} onClick={()=>setTab('audit')}>Go to Audit</button>
+              </div>
+            )}
+
+            <div className="card">
+              <div className="row">
+                <div>
+                  <label>Prospect</label>
+                  <input value={prospectName} onChange={e=>setProspectName(e.target.value)}/>
+                </div>
+                <div>
+                  <label>Difficulty</label>
+                  <select value={difficulty} onChange={e=>setDifficulty(e.target.value)}>
+                    <option value="easy">Easy</option>
+                    <option value="medium">Medium</option>
+                    <option value="hard">Hard</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Voice</label>
+                  <select value={voiceGender} onChange={e=>setVoiceGender(e.target.value)}>
+                    <option value="female">Female</option>
+                    <option value="male">Male</option>
+                  </select>
+                </div>
+                <label className="toggle"><input type="checkbox" checked={autoListen} onChange={e=>setAutoListen(e.target.checked)}/> Auto-listen after they speak</label>
+              </div>
+              <div className="row" style={{marginTop:10}}>
+                <div>
+                  <label>Rate {voiceRate.toFixed(2)}</label>
+                  <input type="range" min="0.7" max="1.2" step="0.05" value={voiceRate} onChange={e=>setVoiceRate(+e.target.value)}/>
+                </div>
+                <div>
+                  <label>Pitch {voicePitch.toFixed(2)}</label>
+                  <input type="range" min="0.8" max="1.3" step="0.05" value={voicePitch} onChange={e=>setVoicePitch(+e.target.value)}/>
+                </div>
+                {aiReady ? <span className="badge ok">AI live</span> : <span className="badge warn">Add keys for full AI</span>}
+                {isRecording
+                  ? <button className="btn bad" onClick={()=>stopRecording()}><span className="rec-dot"/> Stop record</button>
+                  : <button className="btn ghost" onClick={startRecording}><i className="fas fa-circle" style={{color:'var(--bad)',fontSize:10}}/> Record call</button>}
+              </div>
+            </div>
+
+            <div className="coach-box">
+              <div className="tag"><i className="fas fa-chalkboard-user"/> Live coach</div>
+              {coachTip}
+            </div>
+
+            <div className="rp-layout">
+              <div className="rp-main">
+                <div className="card">
+                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:6}}>
+                    <span style={{fontSize:13,color:'var(--muted)'}}>Qualification {qualPct}%</span>
+                    <span style={{fontSize:12,color:'var(--muted)'}}>{company}</span>
+                  </div>
+                  <div className="bar"><div style={{width: Math.min(qualPct,100)+'%', background: qualPct>=65?'var(--good)':'var(--accent)'}}/></div>
+                  <div className="qual">
+                    {qual.map(q => (
+                      <div key={q.id} className={'qual-item'+(q.done?' done':'')}>
+                        <i className={'fas '+(q.done?'fa-check-circle':'fa-circle')} style={{marginRight:6,fontSize:11}}/>
+                        {q.label}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="card">
+                  <div className="chat" ref={chatRef}>
+                    {messages.length === 0 && (
+                      <div style={{color:'var(--muted)',fontSize:14,margin:'auto'}}>Run an audit to seed the conversation, or press mic and start talking.</div>
+                    )}
+                    {messages.map((m,i) => (
+                      <div key={i} className={'bubble '+(m.role==='rep'?'rep':'prospect')}>
+                        <div className="who">{m.role==='rep' ? 'You' : prospectName}</div>
+                        {m.text}
+                      </div>
+                    ))}
+                    {typing && <div className="bubble prospect"><div className="who">{prospectName}</div>…</div>}
+                  </div>
+                  {(speaking || listening) && (
+                    <div style={{fontSize:12,color: speaking ? 'var(--accent)' : 'var(--bad)', marginTop:8, fontWeight:600}}>
+                      {speaking ? <span><i className="fas fa-volume-high"/> {prospectName} is speaking…</span> : null}
+                      {listening ? <span style={{marginLeft: speaking ? 12 : 0}}><i className="fas fa-microphone"/> Listening to you…</span> : null}
+                    </div>
+                  )}
+                  <div className="composer">
+                    <button className={'btn mic'+(listening?' live':'')} onClick={()=>listening ? (recRef.current && recRef.current.stop()) : startListening(false)} title="Talk">
+                      <i className={'fas '+(listening?'fa-stop':'fa-microphone')}/>
+                    </button>
+                    <button className="btn ghost" title="Replay last prospect line" onClick={()=>{
+                      const last = [...messages].reverse().find(m => m.role === 'prospect');
+                      if (last) speak(last.text);
+                    }}>
+                      <i className="fas fa-volume-high"/>
+                    </button>
+                    <input
+                      value={input}
+                      onChange={e=>setInput(e.target.value)}
+                      onKeyDown={e=>e.key==='Enter'&&sendMessage()}
+                      placeholder={listening ? 'Listening…' : 'Type optional — or use the mic'}
+                    />
+                    <button className="btn" disabled={typing || !input.trim()} onClick={()=>sendMessage()}>
+                      <i className="fas fa-paper-plane"/>
+                    </button>
+                  </div>
+                  <div className="row" style={{marginTop:12}}>
+                    <button className="btn good" onClick={endAndSaveCall}>
+                      <i className="fas fa-flag-checkered"/> End call · score & coach
+                    </button>
+                    <button className="btn ghost" onClick={bookLead} disabled={booked}>
+                      <i className="fas fa-user-check"/> {booked ? 'Saved' : 'Save to leads'}
+                    </button>
+                    <button className="btn ghost" onClick={()=>{
+                      if (isRecording) stopRecording();
+                      const g = `Hey, ${prospectName} — I've got a couple minutes. What's this about?`;
+                      setMessages([{role:'prospect', text:g}]);
+                      setQual(QUAL.map(q=>({...q,done:false})));
+                      setBooked(false);
+                      setLastScore(null);
+                      setCoachTip('Open with the recorded line, then one specific finding from the audit — not a generic pitch.');
+                      recordingIdRef.current = null;
+                      speak(g);
+                    }}>Reset conversation</button>
+                  </div>
+                  {lastScore && (
+                    <div className="score-grid">
+                      <div className="score-cell"><div className="n">{lastScore.overall}</div><div className="l">Overall</div></div>
+                      <div className="score-cell"><div className="n">{lastScore.qual}%</div><div className="l">Qual</div></div>
+                      <div className="score-cell"><div className="n">{lastScore.specificity}</div><div className="l">Specificity</div></div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <aside className="rp-script">
+                <h3><i className="fas fa-scroll"/> Call script</h3>
+                <p style={{fontSize:11,color:'var(--muted)',marginBottom:12}}>Click a block to load it into the composer. Edit anytime.</p>
+                {scripts.map((s, i) => (
+                  <div
+                    key={s.id || i}
+                    className="script-item"
+                    style={activeScript === i ? { borderColor: 'var(--accent)', boxShadow: '0 0 0 1px var(--accent)' } : undefined}
+                    onClick={() => {
+                      setActiveScript(i);
+                      setInput(s.body.replace(/\[Company\]/g, company || 'the company').replace(/\[You\]/g, 'me'));
+                    }}
+                    onDoubleClick={() => {
+                      const next = prompt('Edit script', s.body);
+                      if (next != null) {
+                        setScripts(prev => prev.map((x, j) => j === i ? {...x, body: next} : x));
+                      }
+                    }}
+                  >
+                    <div className="label">{s.label}</div>
+                    <div className="body">{s.body.length > 220 ? s.body.slice(0, 220) + '…' : s.body}</div>
+                    <div className="hint">Click to use · double-click to edit</div>
+                  </div>
+                ))}
+                <button className="btn ghost" style={{width:'100%',marginTop:8,justifyContent:'center'}} onClick={()=>{
+                  setScripts(DEFAULT_SCRIPTS.map(s => ({...s})));
+                  setActiveScript(0);
+                  showToast('Scripts reset to defaults');
+                }}>Reset scripts</button>
+              </aside>
+            </div>
+          </div>
+        )}
+
+        {tab === 'files' && (
+          <div>
+            <h2>File context</h2>
+            <p className="sub">Upload notes, transcripts, or briefs — used in audit + roleplay</p>
+            <div className="card">
+              <input key={fileKey} type="file" multiple onChange={onFiles} style={{color:'var(--text)',marginBottom:12}}/>
+              <p style={{fontSize:13,color:'var(--muted)',marginBottom:12}}>
+                Prefer <strong>.txt / .md / .csv</strong>. Text is merged into audit prompts and the live prospect persona.
+              </p>
+              {files.map((f,i) => (
+                <div className="file-row" key={i}>
+                  <span className="name"><i className="fas fa-file" style={{marginRight:8,opacity:0.6}}/>{f.name}</span>
+                  <span style={{color:'var(--muted)'}}>{(f.size/1024).toFixed(1)} KB</span>
+                  <button className="btn bad" style={{padding:'4px 10px'}} onClick={()=>setFiles(prev=>prev.filter((_,j)=>j!==i))}><i className="fas fa-trash"/></button>
+                </div>
+              ))}
+              {fileContext && (
+                <div style={{marginTop:14}}>
+                  <div className="audit-block" style={{maxHeight:200}}>{fileContext.slice(0,2000)}{fileContext.length>2000?'…':''}</div>
+                  <button className="btn ghost" onClick={()=>{ setFileContext(''); setFiles([]); showToast('Context cleared'); }}>Clear all context</button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {tab === 'leads' && (
+          <div>
+            <h2>Calls & leads</h2>
+            <p className="sub">Recorded roleplays · scores · coaching · export for live outreach</p>
+            <div className="card">
+              <div className="row" style={{marginBottom:12}}>
+                <button className="btn good" onClick={exportLeads}><i className="fas fa-download"/> Export CSV</button>
+                <span className="badge">{leads.length} saved</span>
+              </div>
+              {!leads.length && <p style={{color:'var(--muted)'}}>End a roleplay with “End call · score & coach” to populate this list.</p>}
+              {leads.map(l => (
+                <div key={l.id} style={{borderBottom:'1px solid var(--border)', padding:'14px 0'}}>
+                  <div className="lead" style={{borderBottom:'none', padding:0}}>
+                    <div className="info">
+                      <strong>{l.company}</strong>
+                      <div className="meta">
+                        {l.contact} · {l.domain || '—'} · Qual {l.qualPct}%
+                        {l.score != null ? ` · Score ${l.score}` : ''} · {new Date(l.created).toLocaleString()}
+                      </div>
+                    </div>
+                    <span className="badge ok">{l.status}</span>
+                    {l.audioId && (
+                      <button className="btn ghost" style={{padding:'6px 12px'}} onClick={()=>playCallAudio(l.audioId)}>
+                        <i className="fas fa-play"/> Audio
+                      </button>
+                    )}
+                    <button className="btn ghost" style={{padding:'6px 12px'}} onClick={()=>exportTranscript(l)}><i className="fas fa-file-lines"/> Brief</button>
+                    <button className="btn bad" style={{padding:'6px 12px'}} onClick={async ()=>{
+                      if (l.audioId) try { await audioDB.del(l.audioId); } catch {}
+                      setLeads(prev=>prev.filter(x=>x.id!==l.id));
+                    }}><i className="fas fa-trash"/></button>
+                  </div>
+                  {l.scoreDetail && (
+                    <div className="score-grid" style={{maxWidth:360}}>
+                      <div className="score-cell"><div className="n">{l.scoreDetail.overall}</div><div className="l">Overall</div></div>
+                      <div className="score-cell"><div className="n">{l.scoreDetail.qual}%</div><div className="l">Qual</div></div>
+                      <div className="score-cell"><div className="n">{l.scoreDetail.specificity}</div><div className="l">Specificity</div></div>
+                    </div>
+                  )}
+                  {l.coaching && (
+                    <div className="coach-box" style={{marginTop:8}}>
+                      <div className="tag">Coaching</div>
+                      <div style={{whiteSpace:'pre-wrap', fontSize:12}}>{l.coaching}</div>
+                    </div>
+                  )}
+                  {l.transcript && (
+                    <details style={{marginTop:8}}>
+                      <summary style={{cursor:'pointer', color: 'var(--muted)', fontSize:12}}>Transcript</summary>
+                      <div className="audit-block" style={{maxHeight:180, marginTop:8}}>{l.transcript}</div>
+                    </details>
+                  )}
+                </div>
+              ))}
+              {playUrl && (
+                <div style={{marginTop:16}}>
+                  <label>Playback</label>
+                  <audio controls src={playUrl} autoPlay />
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

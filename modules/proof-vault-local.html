@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quantum Sovereign Matrix · Proof Vault + Divine Covenant</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    
+<style>
+  :root{--bg:#0a0a0a;--panel:#11110f;--panel2:#151512;--gold:#d4af37;--gold2:#f3e5ab;--text:#d7d3c7;--muted:#8e8b82;--line:#302b1d;--green:#7dffad;--red:#ff7d7d;--yellow:#ffd56a}
+  body{background:radial-gradient(circle at top,#17150e 0,#0a0a0a 48%,#050505 100%);color:var(--text);font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:24px;display:block}
+  .app-shell{max-width:1180px;margin:auto}.topbar{display:flex;justify-content:space-between;gap:20px;align-items:end;padding:12px 0 24px;border-bottom:1px solid var(--line)}
+  .eyebrow{font-size:.68rem;letter-spacing:.18em;color:var(--gold);font-weight:800}.topbar h1{margin:7px 0 4px;color:#fff;text-align:left;border:0;padding:0;font-size:2rem}.tagline{color:var(--gold2);margin:0}.system-state{font-size:.68rem;letter-spacing:.1em;color:var(--muted)}.dot{display:inline-block;width:7px;height:7px;background:var(--green);border-radius:50%;margin-right:7px}
+  .tabs{display:flex;gap:8px;overflow:auto;padding:18px 0}.tab{background:transparent;border:1px solid var(--line);color:var(--muted);padding:10px 16px;border-radius:999px;cursor:pointer;white-space:nowrap}.tab.active{color:#111;background:var(--gold);border-color:var(--gold)}
+  .tab-panel{display:none}.tab-panel.active{display:block}.hero-card,.card,.covenant-card{background:linear-gradient(145deg,#151512,#0e0e0c);border:1px solid var(--line);border-radius:18px;padding:24px;margin-bottom:16px}.hero-card{display:flex;justify-content:space-between;gap:24px}.hero-card h2{font-size:1.7rem;color:#fff;margin:8px 0}.hero-card p{max-width:720px;color:var(--muted);line-height:1.6}.hero-card.compact{display:block}.principle{color:var(--gold);font-weight:900;text-align:right;letter-spacing:.12em;line-height:1.1}.principle span{color:var(--muted);font-size:.72em}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.card h3{color:#fff;margin-bottom:14px}.dropzone{display:flex;flex-direction:column;gap:8px;border:1px dashed #5b4c24;padding:24px;border-radius:12px;cursor:pointer;color:var(--gold2)}.dropzone span,.muted{color:var(--muted);font-size:.86rem;line-height:1.5}.metric-label,.label{font-size:.68rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin-bottom:8px}.card code{display:block;word-break:break-all;background:#080807;border:1px solid var(--line);padding:12px;border-radius:10px;color:var(--gold2);font-size:.72rem;min-height:44px}
+  .btn{background:#161613;border:1px solid #4a432f;color:var(--text);padding:11px 16px;border-radius:999px;font:inherit;font-size:.76rem;cursor:pointer;margin:5px}.btn-gold{border-color:var(--gold);color:var(--gold)}.btn-verified{border-color:var(--green);color:var(--green)}.btn-arweave{border-color:#e1a77e;color:#e1a77e}.btn:disabled{opacity:.4;cursor:not-allowed}
+  .claim-list,.verification-grid{display:grid;gap:10px}.claim-list>div,.verification-grid>div{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;border-bottom:1px solid #24231d;padding:9px 0}.verification-grid{grid-template-columns:repeat(3,1fr);gap:14px}.verification-grid>div{display:flex;flex-direction:column;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:14px}.verification-grid small{color:var(--muted);line-height:1.45}
+  .state{font-size:.62rem;letter-spacing:.08em;border:1px solid currentColor;border-radius:999px;padding:4px 7px}.good{color:var(--green)}.pending{color:var(--yellow)}.neutral{color:#a8a49a}.warn{color:var(--gold)}.bad{color:var(--red)}.badge{color:var(--gold);font-size:.62rem;letter-spacing:.1em;border:1px solid var(--gold);border-radius:999px;padding:6px 9px}.card-heading{display:flex;justify-content:space-between;gap:20px}.log{background:#080807;border:1px solid var(--line);border-radius:12px;padding:12px;max-height:210px;overflow:auto}.log-entry{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid #1b1a16;color:var(--muted);font-size:.75rem}.log-entry span:first-child{color:var(--gold)}
+  .status{background:#080807;border-radius:12px;padding:15px;text-align:center;margin-bottom:18px;border:1px solid var(--line)}.status .value{font-size:1rem;margin-top:5px;word-break:break-all;color:var(--green)}.key-box{background:#080807;border-radius:8px;padding:10px;border:1px solid var(--line);margin:10px 0;font-size:.65rem;word-break:break-all;color:var(--muted)}.button-group{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:15px 0}.inspect-result{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}.inspect-row{display:flex;justify-content:space-between;gap:15px;padding:10px 0;border-bottom:1px solid #24231d}
+  .text-input{width:100%;background:#080807;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:13px;margin:5px 0 10px;font:inherit}.footer,footer{margin-top:22px;padding:18px 0;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:.72rem}
+  @media(max-width:850px){.grid,.verification-grid{grid-template-columns:1fr}.hero-card{display:block}.principle{text-align:left;margin-top:10px}.topbar{display:block}.system-state{margin-top:12px}}
+</style>
+
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div>
+      <div class="eyebrow">QUANTUM SOVEREIGN MATRIX</div>
+      <h1>PROOF VAULT</h1>
+      <p class="tagline">The verifier that tells you what it can't prove.</p>
+    </div>
+    <div class="system-state"><span class="dot"></span> LOCAL EVIDENCE MODE</div>
+  </header>
+
+  <nav class="tabs" aria-label="Application sections">
+    <button class="tab active" data-tab="vault">Proof Vault</button>
+    <button class="tab" data-tab="covenant">Divine Covenant</button>
+    <button class="tab" data-tab="verifier">Zero-Trust Verifier</button>
+  </nav>
+
+  <main>
+    <section class="tab-panel active" id="vault">
+      <div class="hero-card">
+        <div>
+          <div class="eyebrow">EVIDENCE INFRASTRUCTURE</div>
+          <h2>Proof is separable from claim.</h2>
+          <p>Capture evidence, fingerprint it, record the signing event, and show exactly which questions are proven, supported, checked, or still unproven.</p>
+        </div>
+        <div class="principle">PROOF<br><span>MUST BE</span><br>SEPARABLE<br><span>FROM CLAIM</span></div>
+      </div>
+
+      <div class="grid">
+        <article class="card">
+          <h3>1 · Capture Evidence</h3>
+          <label class="dropzone" for="evidenceFile">
+            <strong>Select a file</strong>
+            <span>Any file can become an evidence record.</span>
+          </label>
+          <input id="evidenceFile" type="file" hidden>
+          <div id="evidenceMeta" class="muted">No evidence selected.</div>
+        </article>
+
+        <article class="card">
+          <h3>2 · Cryptographic Fingerprint</h3>
+          <div class="metric-label">SHA-256</div>
+          <code id="evidenceHash">—</code>
+          <button class="btn btn-gold" id="hashBtn" disabled>Compute Evidence Hash</button>
+        </article>
+
+        <article class="card">
+          <h3>3 · What Does It Prove?</h3>
+          <div class="claim-list">
+            <div><span>Integrity</span><b class="state good">PROVEN</b></div>
+            <div><span>Key control</span><b class="state pending">NOT YET SIGNED</b></div>
+            <div><span>Real-world identity</span><b class="state neutral">NOT PROVEN</b></div>
+            <div><span>Third-party attestation</span><b class="state neutral">NOT PROVEN</b></div>
+            <div><span>Underlying claim is true</span><b class="state neutral">NOT DETERMINED</b></div>
+          </div>
+        </article>
+      </div>
+
+      <div class="card verifier-card">
+        <div class="card-heading">
+          <div>
+            <h3>Claim-Aware Verification</h3>
+            <p class="muted">No generic green “Verified” badge. Each verification dimension stands on its own.</p>
+          </div>
+          <span class="badge">FAIL-CLOSED</span>
+        </div>
+        <div class="verification-grid">
+          <div><strong>Was it altered?</strong><span class="state good">DIGEST CHECK</span><small>SHA-256 can establish whether the observed bytes match the recorded digest.</small></div>
+          <div><strong>Who signed it?</strong><span class="state pending">KEY CONTROL</span><small>A valid signature establishes control of a signing key, not a real-world identity.</small></div>
+          <div><strong>When was it anchored?</strong><span class="state neutral">NO CHAIN ANCHOR</span><small>A local clock is not an external timestamp.</small></div>
+          <div><strong>Has it been revoked?</strong><span class="state neutral">NO REGISTRY</span><small>Revocation requires an authoritative lifecycle source.</small></div>
+          <div><strong>Does a third party vouch?</strong><span class="state neutral">NOT PROVEN</span><small>First-person assertions do not become third-party attestations.</small></div>
+          <div><strong>What remains unproven?</strong><span class="state warn">EXPLICIT</span><small>Identity, truth, legal effect, and trust assumptions remain separate.</small></div>
+        </div>
+      </div>
+
+      <div class="card log-card">
+        <h3>Evidence Event Log</h3>
+        <div id="proofLog" class="log">
+          <div class="log-entry"><span>◆</span><span>Proof Vault ready. No evidence has been anchored or published.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="covenant">
+      <div class="hero-card compact">
+        <div>
+          <div class="eyebrow">EVIDENCE TYPE · COVENANT</div>
+          <h2>Divine Covenant Artifact</h2>
+          <p>The supplied Covenant application is retained as a domain-specific evidence capture flow. Its signature proves key control over the generated artifact; it does not by itself prove identity, divine authority, legal status, or truth of its statements.</p>
+        </div>
+      </div>
+
+      <div class="covenant-card">
+        <div class="status">
+          <div class="label">Signing State</div>
+          <div class="value" id="identityStatus">Not sealed</div>
+        </div>
+        <div class="button-group">
+          <button class="btn btn-gold" id="sealBtn">Seal Covenant</button>
+          <button class="btn btn-verified" id="verifyBtn">Verify Signature</button>
+          <button class="btn btn-arweave" id="affidavitBtn">Generate Affidavit</button>
+          <button class="btn" id="exportBtn">Export Evidence Package</button>
+          <button class="btn" id="resetBtn">Reset</button>
+        </div>
+        <div class="key-box" id="keyDisplay">No key generated yet.</div>
+        <div class="log" id="logContainer">
+          <div class="log-entry"><span class="time">◆</span><span class="desc">Ready. Seal the covenant to create a signed evidence artifact.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="verifier">
+      <div class="hero-card">
+        <div>
+          <div class="eyebrow">PUBLIC ZERO-TRUST VERIFIER</div>
+          <h2>Tell me what this proof actually proves.</h2>
+          <p>Paste a SHA-256 digest below to inspect the verification dimensions recorded by this local build.</p>
+        </div>
+      </div>
+      <div class="card">
+        <label for="verifyHash" class="metric-label">Evidence SHA-256</label>
+        <input id="verifyHash" class="text-input" placeholder="64 lowercase hexadecimal characters">
+        <button class="btn btn-gold" id="inspectBtn">Inspect Proof</button>
+        <div id="inspectResult" class="inspect-result">No proof inspected.</div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <strong>PROOF VAULT</strong> · Evidence is not truth. A cryptographic proof establishes only what its verification method actually supports.
+  </footer>
+</div>
+</body><script>
+    (function(){
+        let keyPair = null, publicKey = null, signature = null, covenantData = null, sealed = false, verified = false;
+        const logEl = document.getElementById('logContainer');
+        const identityStatus = document.getElementById('identityStatus');
+        const keyDisplay = document.getElementById('keyDisplay');
+
+        function addLog(msg) {
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            const time = new Date().toLocaleTimeString();
+            entry.innerHTML = `<span class="time">${time}</span><span class="desc">${msg}</span>`;
+            logEl.appendChild(entry);
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        async function generateKey() {
+            const pair = await crypto.subtle.generateKey({ name:"ECDSA", namedCurve:"P-256" }, true, ["sign","verify"]);
+            const raw = await crypto.subtle.exportKey("raw", pair.publicKey);
+            const b64 = btoa(String.fromCharCode(...new Uint8Array(raw)));
+            return { pair, b64 };
+        }
+
+        async function signData(privateKey, data) {
+            const enc = new TextEncoder();
+            const sig = await crypto.subtle.sign({ name:"ECDSA", hash:{name:"SHA-256"} }, privateKey, enc.encode(data));
+            return btoa(String.fromCharCode(...new Uint8Array(sig)));
+        }
+
+        document.getElementById('sealBtn').addEventListener('click', async function() {
+            if (sealed) { addLog('⚠️ Already sealed. You can verify or export.'); return; }
+            const name = prompt('Enter your full name:');
+            if (!name) return;
+            const gen = await generateKey();
+            keyPair = gen.pair;
+            publicKey = gen.b64;
+            keyDisplay.innerText = 'Public Key: ' + publicKey.substring(0, 40) + '…';
+            const ts = new Date().toISOString();
+            covenantData = JSON.stringify({ name, publicKey, timestamp: ts, covenant: 'I seal the Divine Covenant.' });
+            signature = await signData(keyPair.privateKey, covenantData);
+            sealed = true;
+            identityStatus.innerText = '✅ Sealed (' + name + ')';
+            addLog(`🔏 Covenant sealed by ${name}. Signature: ${signature.substring(0,12)}…`);
+            document.getElementById('sealBtn').innerText = '✅ Sealed';
+        });
+
+        document.getElementById('verifyBtn').addEventListener('click', async function() {
+            if (!sealed) { addLog('⚠️ Seal a covenant first.'); return; }
+            if (verified) { addLog('✅ Already verified.'); return; }
+            const enc = new TextEncoder();
+            const sigBytes = Uint8Array.from(atob(signature), c => c.charCodeAt(0));
+            const dataBytes = enc.encode(covenantData);
+            const valid = await crypto.subtle.verify({ name:"ECDSA", hash:{name:"SHA-256"} }, keyPair.publicKey, sigBytes, dataBytes);
+            if (valid) {
+                verified = true;
+                identityStatus.innerText = '✅ Verified (Guardian)';
+                addLog('✅ Cryptographic signature verified. You are a Guardian.');
+                document.getElementById('verifyBtn').innerText = '✅ Verified';
+            } else {
+                addLog('❌ Verification failed.');
+            }
+        });
+
+        document.getElementById('affidavitBtn').addEventListener('click', function() {
+            if (!sealed) { addLog('⚠️ Seal first.'); return; }
+            if (!verified) { addLog('⚠️ Please verify your signature first.'); return; }
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF('p','mm','a4');
+            doc.setFontSize(16);
+            doc.text('AFFIDAVIT OF COVENANT', 20, 20);
+            doc.setFontSize(10);
+            doc.text('Divine Ledger · Verifiable Artifact', 20, 28);
+            doc.text('───────────────────────────────', 20, 32);
+            let y=40;
+            doc.text('I, the undersigned, do solemnly affirm:', 20, y); y+=8;
+            doc.text('1. I recognize the immutable ledger of the Divine Covenant.', 20, y); y+=6;
+            doc.text('2. I renounce all claims of ownership over the Earth.', 20, y); y+=6;
+            doc.text('3. I commit to harmonic existence under cosmic law.', 20, y); y+=8;
+            doc.text(`Public Key: ${publicKey.substring(0,40)}…`, 20, y); y+=6;
+            doc.text(`Signature: ${signature.substring(0,30)}…`, 20, y); y+=8;
+            doc.text('───────────────────────────────', 20, y); y+=6;
+            doc.text('This artifact is a simulation but cryptographically real.', 20, y); y+=6;
+            doc.text('References: Wyoming DUNA, Marshall Islands DAO Act, Swiss DLT.', 20, y);
+            doc.text(`Generated: ${new Date().toISOString()}`, 20, 270);
+            doc.save(`covenant_affidavit_${Date.now()}.pdf`);
+            addLog('📄 Affidavit downloaded.');
+        });
+
+        document.getElementById('exportBtn').addEventListener('click', function() {
+            if (!sealed) { addLog('⚠️ Seal first.'); return; }
+            const pkg = {
+                version: 'v3.5',
+                sealed: true,
+                verified: verified,
+                publicKey: publicKey,
+                signature: signature,
+                covenantData: covenantData,
+                timestamp: new Date().toISOString(),
+                seedHash: '0x' + Array.from({length:16}, ()=>Math.floor(Math.random()*16).toString(16)).join('')
+            };
+            const blob = new Blob([JSON.stringify(pkg, null, 2)], {type:'application/json'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `covenant_seed_${Date.now()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            addLog('🌱 Seed package exported.');
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', function() {
+            if (!confirm('Reset all data?')) return;
+            sealed = false; verified = false; keyPair = null; publicKey = null; signature = null; covenantData = null;
+            identityStatus.innerText = 'Not sealed';
+            keyDisplay.innerText = 'No key generated yet.';
+            document.getElementById('sealBtn').innerText = '🔏 Seal Covenant';
+            document.getElementById('verifyBtn').innerText = '✅ Verify & Sign';
+            logEl.innerHTML = '<div class="log-entry"><span class="time">◆</span><span class="desc">Reset. Ready.</span></div>';
+            addLog('🔄 Identity reset.');
+        });
+    })();
+</script>
+<script>
+(function(){
+  const tabs = document.querySelectorAll('.tab');
+  const panels = document.querySelectorAll('.tab-panel');
+  tabs.forEach(tab => tab.addEventListener('click', () => {
+    tabs.forEach(t => t.classList.remove('active'));
+    panels.forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById(tab.dataset.tab).classList.add('active');
+  }));
+
+  const fileInput = document.getElementById('evidenceFile');
+  const evidenceMeta = document.getElementById('evidenceMeta');
+  const evidenceHash = document.getElementById('evidenceHash');
+  const hashBtn = document.getElementById('hashBtn');
+  const proofLog = document.getElementById('proofLog');
+  let selectedFile = null;
+
+  function addProofLog(message) {
+    const row = document.createElement('div');
+    row.className = 'log-entry';
+    row.innerHTML = '<span>◆</span><span>' + message.replace(/[<>&]/g, '') + '</span>';
+    proofLog.appendChild(row);
+    proofLog.scrollTop = proofLog.scrollHeight;
+  }
+
+  async function sha256(buffer) {
+    const digest = await crypto.subtle.digest('SHA-256', buffer);
+    return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2,'0')).join('');
+  }
+
+  fileInput.addEventListener('change', () => {
+    selectedFile = fileInput.files && fileInput.files[0];
+    if (!selectedFile) return;
+    evidenceMeta.textContent = selectedFile.name + ' · ' + selectedFile.size.toLocaleString() + ' bytes';
+    evidenceHash.textContent = 'Ready to compute';
+    hashBtn.disabled = false;
+    addProofLog('Evidence captured locally: ' + selectedFile.name);
+  });
+
+  hashBtn.addEventListener('click', async () => {
+    if (!selectedFile) return;
+    hashBtn.disabled = true;
+    hashBtn.textContent = 'Computing…';
+    try {
+      const digest = await sha256(await selectedFile.arrayBuffer());
+      evidenceHash.textContent = digest;
+      document.getElementById('verifyHash').value = digest;
+      addProofLog('SHA-256 computed. Integrity fingerprint recorded locally.');
+    } catch (err) {
+      addProofLog('Hash computation failed.');
+    } finally {
+      hashBtn.disabled = false;
+      hashBtn.textContent = 'Compute Evidence Hash';
+    }
+  });
+
+  document.getElementById('inspectBtn').addEventListener('click', () => {
+    const value = document.getElementById('verifyHash').value.trim().toLowerCase();
+    const result = document.getElementById('inspectResult');
+    if (!/^[0-9a-f]{64}$/.test(value)) {
+      result.innerHTML = '<span class="state bad">MALFORMED DIGEST</span><p>A SHA-256 digest must be exactly 64 lowercase hexadecimal characters.</p>';
+      return;
+    }
+    result.innerHTML =
+      '<div class="inspect-row"><strong>Integrity fingerprint</strong><span class="state good">VALID FORMAT</span></div>' +
+      '<div class="inspect-row"><strong>Signature</strong><span class="state neutral">NOT PROVIDED</span></div>' +
+      '<div class="inspect-row"><strong>Blockchain anchor</strong><span class="state neutral">NOT PROVIDED</span></div>' +
+      '<div class="inspect-row"><strong>Identity binding</strong><span class="state neutral">NOT PROVEN</span></div>' +
+      '<div class="inspect-row"><strong>Third-party attestation</strong><span class="state neutral">NOT PROVEN</span></div>' +
+      '<p class="muted">A correctly formatted digest is not, by itself, proof that the evidence is authentic, true, owned by a particular person, or externally anchored.</p>';
+  });
+})();
+</script>
+
+</html>
