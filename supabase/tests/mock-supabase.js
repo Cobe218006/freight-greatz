@@ -70,7 +70,7 @@ class QB {
 }
 
 function createMockSupabase(user) {
-  const store = { vault_profiles: [], vault_records: [], vault_events: [], leads: [] };
+  const store = { vault_profiles: [], vault_records: [], vault_events: [], leads: [], public_profiles: [], public_profile_directory: [] };
   const client = {
     _store: store,
     auth: {

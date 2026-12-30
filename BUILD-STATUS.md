@@ -528,3 +528,106 @@ One push, `greatz.html` only. The workbench files are byte-identical
   c2c3088a1b2fa9d56f10ccb670f60e02 · modules/proof-vault-local.html
   f1eec84611264aabba16ca6d5e8329 · cloud9-isr.html
   a6d8f0b5727ae0952e78e09b962836c3 — all unchanged.
+
+## LinkedIn-style profile + tracking + public directory (2026-12-30)
+
+Owner's order: the user Profile becomes a LinkedIn-style page backed by
+our own database — users build a profile for their company, their face,
+or both, with all their credentials on it, and that is how they get
+found. Plus a tracking section on the owner's own profile: visibility
+status, profile strength, leads matched to you.
+
+- **Profile face (new top of the Profile view).** Header card with the
+  uploaded face photo and/or company logo (both actually display —
+  `S.profilePic` / new `S.logoPic`, same readImg upload path), profile
+  type Person / Company / Both, person + company names, headline, city /
+  service area, business phone / website, About card, verification line
+  (identity / insurance / authority) and the vault profile's real proof
+  state (state pill, credential + sealed-record counts, SHA-256 short
+  form, NOT ANCHORED · NOT MINTED ON-CHAIN). The vault storage line says
+  plainly whether the profile is sealed to Supabase or ON-DEVICE only.
+- **Identity + credentials live on a vault profile.** New FGV surface in
+  `modules/vault-client.js` (additions only, no existing line changed):
+  `FGV.ensureOwnProfile` / `FGV.sealOwnCredential` / `FGV.ownProfile` /
+  `FGV.stateOf`, keyed by the reserved `greatzLeadId '__self__'` so
+  ensure/seal stay idempotent on both transports with the same
+  canonical-JSON SHA-256 hashing and the same honesty states. Page
+  fields live in `S.myProf` (saved with the account in the app);
+  credentials seal as `credential` vault records through the existing
+  transport. On an unconfigured device everything follows the existing
+  on-device path and the page says so. Known limit, stated honestly:
+  the v2 ensure rule never renames a server profile, so a rename after
+  first creation updates the on-device profile, the app state and the
+  directory card immediately, while the server vault row keeps its
+  creation name until a future transport update action exists.
+- **Tracking — "Working for you" (owner's mid-build addition).**
+  (1) Visibility status: per-platform NAMED / NOT NAMED / NOT CHECKED
+  for the owner's own business, derived with the exact code path
+  Cloud9's AI Visibility uses (Deep Dive `rec.vis` lanes + `rec.visibility`
+  + dated `S.aiviz` manual readings), plus the latest AEO 9 audit line
+  from `S.audits` (PASS / PARTIAL / GAP / NOT CONNECTED counts). No key
+  on the device → the live check reads NOT CONNECTED; nothing is scored
+  or estimated. Buttons route into Cloud9 (au-aiviz / au-aeo).
+  (2) Profile strength: a plain "X of Y in place" checklist counted from
+  the real profile (photo/logo, names, headline, about, city, area,
+  phone, website, credential count, sealed-record count, directory
+  listing) — no invented score. (3) Leads matched to you: real Lead
+  Engine records only (sample leads excluded, own company excluded),
+  matched by same city, service-area containment, or line-of-work
+  keyword, each showing its match reason and the lead's Vault badge;
+  honest empty state when there are none.
+- **Editor.** "Build your profile": type select, names, headline, about,
+  city, service area, phone, website, directory-listing switch, face +
+  logo uploads, and an add-a-credential form (title / issuer / note)
+  that seals through the transport. Saving also publishes the directory
+  card when the directory is live.
+- **Findability — public directory.** New migration
+  `supabase/migrations/0002_public_profile_directory.sql` (**written, NOT
+  run — the owner runs it in the Supabase dashboard**): table
+  `public.public_profiles` (owner-write RLS; read only when the owner
+  listed the card) + view `public.public_profile_directory` exposing
+  ONLY public fields (type, names, headline, city, service area, phone,
+  website, photo/logo reference, credential count, trust state — never
+  owner_id, never vault records or documents). New client
+  `supabase/client/profile-directory.js` (publish = owner card upsert of
+  public fields only; search = view read through a field whitelist).
+  In-app directory section searches by name / company / city, shows the
+  user's own card from their vault, and opens a listed profile as a
+  read-only LinkedIn-style page. Until 0002 is run (or the device is
+  unconfigured) the directory reads **NOT CONNECTED** by default —
+  fail-closed, no seed members, nothing invented.
+- **Kept intact:** Profile remains the account/settings home — role
+  switch, socials, call links, sign-in sync, Supabase device connect,
+  Connections, map keys, Location, access code, and Profile → AI setup
+  (`#pf-ai`, incl. the Claude key field) all render after the new
+  sections, unchanged. Cloud9/Vault structure from bcecef31 untouched;
+  the removed AEO course stays removed (0 remnants); honesty states
+  untouched everywhere.
+- **Verification:** all 4 inline JS blocks `node --check` clean; both
+  JSON-LD blocks and the fgPages JSON parse. Dead-tap audit as a
+  differential against the pre-edit file: 7 data-act values added
+  (logoDel, pfSave, pfAddCred, pfSearch, pfDirOpen, pfDirSelf,
+  pfToEditor — all handled), zero new dead acts / onclick targets / nav
+  targets (the 3 flagged acts and 1 onclick name are pre-existing
+  extraction false positives, identical before/after, handlers verified
+  by hand). Profile view exercised in a node harness with stubbed deps:
+  26/26 checks (face renders photo + logo + real credential with short
+  digest; visibility NAMED from a real reading, NOT CHECKED elsewhere;
+  sample lead excluded from matches; directory NOT CONNECTED pre-0002;
+  honest empty states). Test suites: vault transport 15/15 (the original
+  14 plus a new own-profile round trip: ensure person → seal credential
+  → get shows it NOT_ANCHORED with a SHA-256 digest, idempotent
+  re-ensure) and profile directory 5/5 (publish writes public fields
+  only, updates in place, ANCHORED clamped back to NOT_ANCHORED, search
+  whitelist strips owner_id, missing migration → not_connected).
+  Workbench md5s unchanged: proof-vault.html
+  a229c47e7781de6f109d7be75ae93d25 · oeip-workbench.html
+  35c58153475fa509fc4a808393dd27af · modules/tehri.html
+  c2c3088a1b2fa9d56f10ccb670f60e02 · modules/proof-vault-local.html
+  f1eec84611264aabba16ca6d5e8329 · cloud9-isr.html
+  a6d8f0b5727ae0952e78e09b962836c3.
+- **Still NOT CONNECTED after this push:** the public directory, until
+  the owner runs migration 0002 in the Supabase dashboard (SQL editor)
+  on the freight-greatz project — that one step lights up listing +
+  cross-user search. Everything else in this build works on-device
+  today and on Supabase wherever the device is already connected.

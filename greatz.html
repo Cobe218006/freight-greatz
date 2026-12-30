@@ -2131,6 +2131,7 @@ try{var _ge=localStorage.getItem('fg_sync_email');var _gok=!!((_ge&&localStorage
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="supabase/client/supabase-client.js"></script>
 <script src="supabase/client/vault-supabase.js"></script>
+<script src="supabase/client/profile-directory.js"></script>
 <script src="modules/vault-client.js"></script>
 <script>
 (function(){
@@ -2264,6 +2265,8 @@ function ensure(){
  if(!S.socials||typeof S.socials!=='object')S.socials={};
  Object.keys(m.socials).forEach(function(k){if(S.socials[k]===undefined)S.socials[k]=m.socials[k]});
  if(S.profilePic===undefined)S.profilePic=null;
+ if(S.logoPic===undefined)S.logoPic=null;
+ if(!S.myProf||typeof S.myProf!=='object')S.myProf={type:'both',personName:'',companyName:'',headline:'',about:'',city:'',area:'',phone:'',website:'',listed:false};
 if(!Array.isArray(S.trips))S.trips=[];
  if(S.meetLink===undefined)S.meetLink='';
  if(S.teamsLink===undefined)S.teamsLink='';
@@ -4040,10 +4043,217 @@ function socialsHtml(){
  var rows=SOCIALS.map(function(s){var v=(S.socials&&S.socials[s[0]])||'',u=socialUrl(s[0],v);return '<label class="fld"><span>'+s[1]+'</span><input id="soc-'+s[0]+'" autocomplete="off" placeholder="Handle or full link" value="'+esc(v)+'"></label>'+(u?'<div class="t2" style="margin:-6px 0 8px"><a href="'+esc(u)+'" target="_blank" rel="noopener">Open '+s[1]+' profile</a></div>':'')}).join('');
  return '<div class="h2">Social media accounts</div><div class="card">'+rows+'<div class="t2">Type a handle or paste the full link. Saved on this device with your profile. Blank stays blank.</div></div>'
 }
+function logoPicHtml(){
+ var pic=S.logoPic?'<img src="'+S.logoPic+'" alt="Your company logo" style="width:72px;height:72px;object-fit:contain;border-radius:14px;flex:none">':'<img src="assets/logo-full.png" alt="Freight Greatz logo" style="width:72px;height:72px;object-fit:contain;flex:none">';
+ return '<div class="h2">Company logo</div><div class="card"><div class="row" style="gap:12px;align-items:flex-start">'+pic+'<div class="grow"><label class="fld" style="margin:0"><span>Take a photo</span><input id="lgfile" type="file" accept="image/*" capture="environment"></label><label class="fld" style="margin:6px 0 0"><span>…or choose a picture file</span><input id="lgfileFile" type="file" accept="image/*"></label><div class="t2">'+(S.logoPic?'Shown on your profile page beside your company name. Saved on this device only.':'No logo yet — the Freight Greatz emblem shows until you add one. Saved on this device only.')+'</div>'+(S.logoPic?'<div class="acts"><button class="btn sm danger" data-act="logoDel">Remove logo</button></div>':'')+'</div></div></div>'
+}
+/* ----- Your profile: a LinkedIn-style page on a Proof Vault profile -----
+   Page fields live in S.myProf (saved with your account in the app, and on
+   this device). Identity + credentials live on the vault profile keyed
+   __self__ (FGV.ensureOwnProfile / FGV.sealOwnCredential) — Supabase vault
+   tables when this device is connected, the on-device vault otherwise, and
+   the page says which. The public directory (migration 0002) is a separate,
+   owner-listed card; until that migration runs it reads NOT CONNECTED. */
+var PF={dirState:'not_connected',dirResults:null,dirBusy:false,dirSel:null,q:'',saveMsg:''};
+function pfOwn(){return (window.FGV&&FGV.ownProfile)?FGV.ownProfile():null}
+function pfStateOf(p){if(!p)return null;if(window.FGV&&FGV.stateOf)return FGV.stateOf(p);return (p.anchor&&p.anchor.state)||'NOT_ANCHORED'}
+function pfPill(st){var c=st==='FAIL'?'background:#b3261e;color:#fff':st==='PROSPECT'?'background:#8a6d1f;color:#fff':'background:#2456a6;color:#fff';var lab=st==='NOT_ANCHORED'?'NOT ANCHORED':st;return '<span class="pill" style="'+c+';font-size:10px;padding:1px 7px;border-radius:9px">'+lab+'</span>'}
+function pfDisplayName(){var m=S.myProf||{};return (m.companyName||m.personName||'').trim()}
+function pfKind(){return ((S.myProf||{}).type==='person')?'person':'business'}
+function pfFaceHtml(){
+ var m=S.myProf||{},t=m.type||'both',own=pfOwn(),st=pfStateOf(own);
+ var name=m.companyName||m.personName||S.org||'Your profile';
+ var sub=(t==='both'&&m.companyName&&m.personName)?esc(m.personName)+' · '+esc(m.companyName):'';
+ var face=(t!=='company'&&S.profilePic)?'<img src="'+S.profilePic+'" alt="Your photo" style="width:72px;height:72px;object-fit:cover;border-radius:50%;flex:none">':'';
+ var logo=(t!=='person'&&S.logoPic)?'<img src="'+S.logoPic+'" alt="Company logo" style="width:72px;height:72px;object-fit:contain;border-radius:14px;flex:none">':'';
+ if(!face&&!logo)logo='<img src="assets/logo-full.png" alt="Freight Greatz logo" style="width:72px;height:72px;object-fit:contain;flex:none">';
+ var creds=own?own.records.filter(function(r){return r.type==='credential'}).length:0;
+ var h='<div class="card" id="pf-face"><div class="row" style="gap:14px;align-items:flex-start">'+logo+face+'<div class="grow"><div style="font-size:20px"><b>'+esc(name)+'</b></div>'
+ +(sub?'<div class="t2">'+sub+'</div>':'')
+ +(m.headline?'<div>'+esc(m.headline)+'</div>':'<div class="t2">Add a headline in the editor below — what you do, in one line.</div>')
+ +'<div class="t2">'+[m.city,m.area].filter(Boolean).map(esc).join(' · ')+'</div>'
+ +'<div class="t2">'+[m.phone,m.website].filter(Boolean).map(esc).join(' · ')+'</div>'
+ +'<div style="margin-top:8px">'+(own?pfPill(st):'<span class="pill">NO VAULT PROFILE YET</span>')+' <span class="pill">'+creds+' credential'+(creds===1?'':'s')+' sealed</span> <span class="pill">'+(own?own.records.length:0)+' sealed records</span></div>'
+ +'<div class="t2" style="margin-top:6px">NOT ANCHORED · NOT MINTED ON-CHAIN — a seal proves a record is unchanged, never that it is true. '+(window.FGV?(FGV.serverStorage===true?'Vault: sealed to your Supabase database.':FGV.serverStorage===false?'Vault: ON-DEVICE only right now — server storage NOT CONNECTED on this device.':'Vault storage state not checked yet on this device.'):'')+'</div>'
+ +'</div></div>'
+ +(own?'<div class="t2" style="margin-top:8px">Verification — identity: '+esc(own.verification.identity)+' · insurance: '+esc(own.verification.insurance)+' · authority: '+esc(own.verification.authority)+' · Profile hash (SHA-256): '+esc(String(own.anchor.digest||'').slice(0,24))+'…</div>':'<div class="t2" style="margin-top:8px">Save the editor below and your cryptographic profile is created in the Proof Vault — credentials you seal land on it.</div>')
+ +'</div>';
+ if(m.about)h+='<div class="card"><div class="t2" style="letter-spacing:.14em"><b>ABOUT</b></div><div style="margin-top:6px">'+esc(m.about)+'</div></div>';
+ return h;
+}
+function pfCredsHtml(){
+ var own=pfOwn();
+ var h='<div class="card" id="pf-creds"><div class="t2" style="letter-spacing:.14em"><b>CREDENTIALS — SEALED ON YOUR VAULT PROFILE</b></div>';
+ if(!own||!own.records.length){h+='<div class="t2" style="margin-top:6px">No credentials sealed yet. Add your first one in the editor below — each becomes a vault record with its own SHA-256 digest and its real proof state.</div><div class="acts"><button class="btn sm" data-act="pfToEditor">Add a credential</button></div></div>';return h}
+ var creds=own.records.filter(function(r){return r.type==='credential'});
+ var others=own.records.filter(function(r){return r.type!=='credential'});
+ function row(r){var iss=r.meta&&r.meta.issuer?' · '+esc(r.meta.issuer):'';return '<div class="axis" style="margin-top:8px"><span><b>'+esc((r.payload&&r.payload.summary)||r.type)+'</b>'+iss+'<div class="t2">SHA-256 '+esc(String(r.digest||'').slice(0,16))+'… · '+esc(String(r.at||'').slice(0,10))+' · NOT MINTED ON-CHAIN</div></span>'+pfPill(r.state)+'</div>'}
+ h+=(creds.length?creds.map(row).join(''):'<div class="t2" style="margin-top:6px">No credential records yet — the records below are sealed on this profile under other types.</div>');
+ if(others.length)h+='<div class="t2" style="margin-top:10px;letter-spacing:.14em"><b>ALSO SEALED ON THIS PROFILE</b></div>'+others.map(row).join('');
+ return h+'</div>';
+}
+function pfVisHtml(){
+ var m=S.myProf||{},biz=(m.companyName||m.personName||'').trim();
+ var h='<div class="card"><div class="t2" style="letter-spacing:.14em"><b>VISIBILITY STATUS — WHO NAMES YOU</b></div>';
+ if(!biz){h+='<div class="t2" style="margin-top:6px">Add your company or name in the editor and your standing shows here — read from the same checks Cloud9 runs. No score is invented.</div></div>';return h}
+ var states={},l=leadByName(biz),rec=l?ddRec(l):null;
+ if(rec&&rec.vis)rec.vis.forEach(function(v){var p=mbPlatMatch(v.lane);if(p)states[p]={state:(v.named||v.found)?'NAMED':'NOT NAMED',at:String(rec.at||'').slice(0,10),src:'Deep Dive live check — '+v.lane}});
+ if(rec&&rec.visibility&&rec.visibility.ok){var p2=mbPlatMatch(rec.visibility.lane);if(p2&&!states[p2])states[p2]={state:rec.visibility.named?'NAMED':'NOT NAMED',at:String(rec.at||'').slice(0,10),src:'Deep Dive live check — '+rec.visibility.lane}}
+ (S.aiviz||[]).forEach(function(r){if(r.biz===biz)states[r.platform]={state:r.state,at:r.at,src:'Manual reading'+(r.note?' — '+r.note:'')}});
+ h+=MB_PLATFORMS.map(function(p){var st=states[p];return '<div class="axis" style="margin-top:6px"><span>'+p+'</span>'+(st?'<span class="pill '+(st.state==='NAMED'?'good':'bad')+'">'+st.state+'</span>':'<span class="pill">NOT CHECKED</span>')+'</div>'+(st?'<div class="t2">'+esc(st.at)+' · '+esc(st.src)+'</div>':'')}).join('');
+ var host=mbHostOf(m.website||'');
+ var aud=(S.audits||[]).filter(function(a){return (a.business&&a.business.businessName&&biz&&a.business.businessName.toLowerCase()===biz.toLowerCase())||(host&&a.host===host)}).slice(-1)[0];
+ if(aud)h+='<div class="t2" style="margin-top:8px">AEO 9 audit — '+esc(aud.host||biz)+' · '+String(aud.fetchedAt||'').slice(0,10)+' · PASS '+(aud.counts.PASS||0)+' · PARTIAL '+(aud.counts.PARTIAL||0)+' · GAP '+(aud.counts.GAP||0)+(aud.counts.NOT_CONNECTED?' · NOT CONNECTED '+aud.counts.NOT_CONNECTED:'')+'</div>';
+ else h+='<div class="t2" style="margin-top:8px">AEO 9 audit: not run for '+esc(biz)+' yet — it runs in Cloud9 against your website.</div>';
+ if(!Object.keys(states).length){var keyed=devKey('gemini')||devKey('groq')||devKey('openrouter');h+='<div class="note '+(keyed?'info':'bad')+'" style="margin-top:8px">'+(keyed?'No platform has a dated check for this business yet. Run the Deep Dive live check in Cloud9 and the readings land here.':'Live check NOT CONNECTED — no AI key on this device (Profile → AI setup below). Until a key is saved, every platform reads NOT CHECKED and nothing is estimated.')+'</div>'}
+ h+='<div class="acts"><button class="btn sm" data-act="mbGo" data-id="au-aiviz">Open AI Visibility</button><button class="btn sm" data-act="mbGo" data-id="au-aeo">Open the AEO 9 audit</button></div></div>';
+ return h;
+}
+function pfStrengthHtml(){
+ var m=S.myProf||{},t=m.type||'both',own=pfOwn();
+ var creds=own?own.records.filter(function(r){return r.type==='credential'}).length:0;
+ var recs=own?own.records.length:0;
+ var items=[];
+ if(t!=='company')items.push(['Face photo',!!S.profilePic]);
+ if(t!=='person')items.push(['Company logo',!!S.logoPic]);
+ if(t!=='company')items.push(['Your name',!!(m.personName||'').trim()]);
+ if(t!=='person')items.push(['Company name',!!(m.companyName||'').trim()]);
+ items.push(['Headline',!!(m.headline||'').trim()]);
+ items.push(['About',!!(m.about||'').trim()]);
+ items.push(['City',!!(m.city||'').trim()]);
+ items.push(['Service area',!!(m.area||'').trim()]);
+ items.push(['Business phone',!!(m.phone||'').trim()]);
+ items.push(['Website',!!(m.website||'').trim()]);
+ items.push(['Credentials sealed — '+creds+' on your vault profile',creds>0]);
+ items.push(['Sealed records — '+recs+' total',recs>0]);
+ items.push(['Listed in the public directory',!!m.listed&&PF.dirState==='connected']);
+ var done=items.filter(function(i){return i[1]}).length;
+ return '<div class="card"><div class="t2" style="letter-spacing:.14em"><b>PROFILE STRENGTH — '+done+' OF '+items.length+' IN PLACE</b></div>'
+ +items.map(function(i){return '<div class="axis" style="margin-top:6px"><span>'+i[0]+'</span><span class="pill '+(i[1]?'good':'')+'">'+(i[1]?'IN PLACE':'MISSING')+'</span></div>'}).join('')
+ +'<div class="t2" style="margin-top:6px">Counted from your real profile — nothing estimated. Fill the missing pieces in the editor below.</div></div>';
+}
+function pfMatchedHtml(){
+ var m=S.myProf||{};
+ var h='<div class="card"><div class="t2" style="letter-spacing:.14em"><b>LEADS MATCHED TO YOU</b></div>';
+ var city=(m.city||'').trim().toLowerCase(),area=(m.area||'').trim().toLowerCase();
+ var hay=((m.headline||'')+' '+(m.companyName||'')+' '+(m.about||'')).toLowerCase();
+ var ownName=(m.companyName||'').trim().toLowerCase();
+ if(!city&&!area&&!hay.trim()){h+='<div class="t2" style="margin-top:6px">Add your city, service area and line of work in the editor below — matches are computed from them against the Lead Engine\u2019s real records.</div></div>';return h}
+ var out=[];
+ (window.leadsList?leadsList():[]).forEach(function(l){var s=leadShown(l);if(!s||s.sample)return;var nm=(s.name||'').trim().toLowerCase();if(ownName&&nm===ownName)return;
+  var lc=(s.city||'').trim().toLowerCase(),why='';
+  if(city&&lc&&lc===city)why='Same city — '+s.city+(s.state?', '+s.state:'');
+  else if(area&&lc&&area.indexOf(lc)>=0)why='In your service area — '+s.city+(s.state?', '+s.state:'');
+  else if(s.type){var w=String(s.type).toLowerCase().split(/[^a-z]+/).filter(function(x){return x.length>=4})[0];if(w&&hay.indexOf(w)>=0)why='Line of work — '+s.type}
+  if(why)out.push({l:l,s:s,why:why});
+ });
+ if(!out.length)h+='<div class="t2" style="margin-top:6px">No leads match your profile yet. As the Lead Engine files real leads in your city and line of work, they land here — nothing is invented to fill this space.</div>';
+ else h+=out.slice(0,6).map(function(x){var k=leadKey(x.l);return '<div class="card" style="margin-top:8px"><b>'+esc(x.s.name)+'</b>'+(window.FGV?FGV.badgeHtml(k):'')+'<div class="t2">'+esc(x.why)+'</div><div class="t2">'+esc(x.s.type||'Lead')+(x.s.source?' · Source: '+esc(x.s.source):'')+'</div><div class="acts"><button class="btn sm" data-fgv="openlead" data-id="'+esc(k)+'">Open lead</button></div></div>'}).join('')+(out.length>6?'<div class="t2" style="margin-top:6px">…and '+(out.length-6)+' more in Daily leads.</div>':'');
+ return h+'<div class="acts"><button class="btn sm" data-act="nav" data-id="leads">Open Daily leads</button></div></div>';
+}
+function pfTrackHtml(){return '<div class="h2">Working for you — tracking</div>'+pfVisHtml()+pfStrengthHtml()+pfMatchedHtml()}
+function pfEditorHtml(){
+ var m=S.myProf||{};
+ var dirLine=PF.dirState==='connected'?'<div class="t2">Public directory: connected. '+(m.listed?'Your profile is listed — people can find you by name, company or city.':'Your listing switch is off — turn it on and save to be findable.')+'</div>':PF.dirState==='not_connected'?'<div class="note bad">Public directory NOT CONNECTED — it lights up when this device is connected to the Supabase project and the owner runs migration 0002 (public profile directory) in the Supabase dashboard. Your listing choice saves with your profile and publishes the moment the directory is live.</div>':'<div class="t2">Public directory state not checked yet on this device — save the profile or run a directory search and it reports here.</div>';
+ var h='<div class="card" id="pf-edit"><div class="t2" style="letter-spacing:.14em"><b>BUILD YOUR PROFILE</b></div>'
+ +'<div class="t2" style="margin-top:6px">This page is your LinkedIn-style face in Freight Greatz, powered by your Proof Vault profile. People find you by the name, company, city and credentials you put here.</div>'
+ +'<label class="fld"><span>Profile type</span><select id="pf-type"><option value="person"'+(m.type==='person'?' selected':'')+'>Person — your face and name</option><option value="company"'+(m.type==='company'?' selected':'')+'>Company — logo and company name</option><option value="both"'+(!m.type||m.type==='both'?' selected':'')+'>Both — you and your company</option></select></label>'
+ +'<div class="g2"><label class="fld"><span>Your name</span><input id="pf-pname" value="'+esc(m.personName||'')+'" placeholder="e.g. JC Majors"></label><label class="fld"><span>Company name</span><input id="pf-cname" value="'+esc(m.companyName||'')+'" placeholder="e.g. Freight Greatz"></label></div>'
+ +'<label class="fld"><span>Headline — what you do, in one line</span><input id="pf-headline" value="'+esc(m.headline||'')+'" placeholder="e.g. Same-day & emergency light freight — Las Vegas"></label>'
+ +'<label class="fld"><span>About</span><textarea id="pf-about" rows="3" placeholder="What you run, what you carry, how you work.">'+esc(m.about||'')+'</textarea></label>'
+ +'<div class="g2"><label class="fld"><span>City</span><input id="pf-city" value="'+esc(m.city||'')+'" placeholder="e.g. Las Vegas"></label><label class="fld"><span>Service area</span><input id="pf-area" value="'+esc(m.area||'')+'" placeholder="e.g. Las Vegas · Henderson · Mesquite — 4-hour radius"></label></div>'
+ +'<div class="g2"><label class="fld"><span>Business phone</span><input id="pf-phone" value="'+esc(m.phone||'')+'" placeholder="The number customers should call"></label><label class="fld"><span>Website</span><input id="pf-website" value="'+esc(m.website||'')+'" placeholder="https://…"></label></div>'
+ +'<label class="fld" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pf-listed"'+(m.listed?' checked':'')+'><span>List this profile in the public directory so people can find me</span></label>'
+ +dirLine
+ +'<div class="acts"><button class="btn p" data-act="pfSave">Save profile</button></div>'
+ +(PF.saveMsg?'<div class="note info">'+esc(PF.saveMsg)+'</div>':'')
+ +'</div>'
+ +profilePicHtml()+logoPicHtml()
+ +'<div class="card"><div class="t2" style="letter-spacing:.14em"><b>ADD A CREDENTIAL</b></div><div class="t2" style="margin-top:6px">Each credential seals onto your vault profile as its own record — SHA-256 digest, NOT ANCHORED, NOT MINTED ON-CHAIN. '+(window.FGV&&FGV.serverStorage===false?'Right now credentials seal ON-DEVICE only — server storage NOT CONNECTED on this device.':'')+'</div>'
+ +'<label class="fld"><span>Credential</span><input id="pf-cred-title" placeholder="e.g. USDOT operating authority · CDL · Insurance certificate"></label>'
+ +'<div class="g2"><label class="fld"><span>Issued by</span><input id="pf-cred-issuer" placeholder="e.g. FMCSA · State of Nevada"></label><label class="fld"><span>Note (optional)</span><input id="pf-cred-note" placeholder="e.g. Number or detail, kept in the sealed record"></label></div>'
+ +'<div class="acts"><button class="btn" data-act="pfAddCred">Seal credential onto my profile</button></div></div>';
+ return h;
+}
+function pfDirCardHtml(r,self){
+ var t=r.profile_type||'both';
+ var av=(t!=='company'&&r.photo_ref)?'<img src="'+esc(r.photo_ref)+'" alt="" style="width:46px;height:46px;object-fit:cover;border-radius:50%;flex:none">':'';
+ var lg=(t!=='person'&&r.logo_ref)?'<img src="'+esc(r.logo_ref)+'" alt="" style="width:46px;height:46px;object-fit:contain;border-radius:10px;flex:none">':'';
+ var nm=r.company_name||r.person_name||'Profile';
+ return '<div class="row" style="gap:10px;align-items:flex-start">'+lg+av+'<div class="grow"><b>'+esc(nm)+'</b>'+(t==='both'&&r.company_name&&r.person_name?'<div class="t2">'+esc(r.person_name)+' · '+esc(r.company_name)+'</div>':'')+(r.headline?'<div class="t2">'+esc(r.headline)+'</div>':'')+'<div class="t2">'+[r.city,r.service_area].filter(Boolean).map(esc).join(' · ')+'</div><div style="margin-top:4px">'+pfPill(r.trust_state||'NOT_ANCHORED')+' <span class="pill">'+(r.credential_count||0)+' credentials</span>'+(self?' <span class="pill">YOUR PROFILE</span>':'')+'</div></div></div>';
+}
+function pfDirPageHtml(r){
+ return '<div class="card" style="margin-top:8px">'+pfDirCardHtml(r,false)
+ +'<div class="t2" style="margin-top:8px">'+[r.phone,r.website].filter(Boolean).map(esc).join(' · ')+'</div>'
+ +'<div class="t2">As published by its owner in the public directory · '+(r.credential_count||0)+' sealed credentials on their vault profile · NOT ANCHORED · NOT MINTED ON-CHAIN — a seal proves a record is unchanged, never that it is true.</div></div>';
+}
+function pfDirHtml(){
+ var m=S.myProf||{};
+ var h='<div class="card" id="pf-dir"><div class="t2" style="letter-spacing:.14em"><b>FIND PROFILES — THE DIRECTORY</b></div>'
+ +'<div class="t2" style="margin-top:6px">Search by name, company or city. Listed profiles are the ones their owners chose to publish — that is how people get found here.</div>'
+ +'<div class="row" style="gap:8px;align-items:flex-end;margin-top:8px"><label class="fld grow" style="margin:0"><span>Search the directory</span><input id="pf-q" value="'+esc(PF.q||'')+'" placeholder="Name, company or city"></label><button class="btn p" data-act="pfSearch">Search</button></div>';
+ var q=(PF.q||'').trim().toLowerCase();
+ var own=pfOwn();
+ var ownMatches=!q||[m.personName,m.companyName,m.city].some(function(v){return String(v||'').toLowerCase().indexOf(q)>=0});
+ if(ownMatches&&(pfDisplayName()||own)){
+  var ownRow={profile_type:m.type||'both',person_name:m.personName||'',company_name:m.companyName||'',headline:m.headline||'',city:m.city||'',service_area:m.area||'',phone:m.phone||'',website:m.website||'',photo_ref:S.profilePic,logo_ref:S.logoPic,credential_count:own?own.records.filter(function(r){return r.type==='credential'}).length:0,trust_state:own?pfStateOf(own):'NOT_ANCHORED'};
+  h+='<div class="card" style="margin-top:8px">'+pfDirCardHtml(ownRow,true)+'<div class="acts"><button class="btn sm" data-act="pfDirSelf">Open my profile page</button></div></div>';
+ }
+ if(PF.dirBusy)h+='<div class="t2" style="margin-top:8px">Searching the directory…</div>';
+ else if(PF.dirState==='not_connected')h+='<div class="note bad" style="margin-top:8px">Public directory NOT CONNECTED — it reads from the database once this device is connected to the Supabase project AND migration 0002 (public profile directory) has been run there by the owner. Until then no listed profiles can be read — and none are invented to fill the space. Your own profile above is read from your vault on this device.</div>';
+ else if(PF.dirState==='connected'){
+  var rows=PF.dirResults||[];
+  h+=rows.length?rows.map(function(r,i){return '<button class="card" style="display:block;width:100%;text-align:left;margin-top:8px" data-act="pfDirOpen" data-id="'+i+'">'+pfDirCardHtml(r,false)+'</button>'+(PF.dirSel===i?pfDirPageHtml(r):'')}).join(''):'<div class="t2" style="margin-top:8px">No listed profiles match that search yet. The directory fills as owners list their profiles — yours lists from the editor above.</div>';
+ }
+ return h+'</div>';
+}
+function pfPublish(){
+ var c=(window.FG_SUPABASE&&FG_SUPABASE.configured&&FG_SUPABASE.configured())?FG_SUPABASE.client():null;
+ if(!c||!window.FG_DIRECTORY){PF.dirState='not_connected';return}
+ var own=pfOwn(),m=S.myProf||{};
+ var card={vault_profile_id:own?own.id:null,profile_type:m.type||'both',person_name:m.personName||'',company_name:m.companyName||'',headline:m.headline||'',city:m.city||'',service_area:m.area||'',phone:m.phone||'',website:m.website||'',photo_ref:m.type!=='company'?S.profilePic:null,logo_ref:m.type!=='person'?S.logoPic:null,credential_count:own?own.records.filter(function(r){return r.type==='credential'}).length:0,trust_state:own?(pfStateOf(own)||'NOT_ANCHORED'):'NOT_ANCHORED',is_public:!!m.listed};
+ c.auth.getUser().then(function(r){var u=r&&r.data&&r.data.user;if(!u){PF.dirState='not_connected';if(CUR==='profile')render();return}
+  window.FG_DIRECTORY.publish(c,u.id,card).then(function(res){PF.dirState=res.ok?'connected':'not_connected';if(CUR==='profile')render()});
+ }).catch(function(){PF.dirState='not_connected';if(CUR==='profile')render()});
+}
+async function pfSaveProfile(){
+ var g=function(i){var e=$(i);return e?e.value.trim():''};
+ var m=S.myProf;
+ m.type=($('pf-type')||{}).value||m.type||'both';
+ m.personName=g('pf-pname');m.companyName=g('pf-cname');m.headline=g('pf-headline');m.about=g('pf-about');m.city=g('pf-city');m.area=g('pf-area');m.phone=g('pf-phone');m.website=g('pf-website');
+ m.listed=!!(($('pf-listed')||{}).checked);
+ if(m.companyName)S.org=m.companyName;
+ save();
+ var name=pfDisplayName();
+ if(window.FGV&&FGV.ensureOwnProfile&&name){try{await FGV.ensureOwnProfile(name,pfKind())}catch(e){}}
+ PF.saveMsg='Profile saved. '+(window.FGV&&FGV.serverStorage===false?'Your vault profile is kept ON-DEVICE — server storage NOT CONNECTED on this device.':'Your vault profile carries the identity and credentials; page details save with your account in the app.');
+ pfPublish();
+ render();toast('Profile saved.');
+}
+async function pfAddCredential(){
+ var title=(($('pf-cred-title')||{}).value||'').trim();
+ if(!title){toast('Name the credential first — e.g. USDOT operating authority.');return}
+ var issuer=(($('pf-cred-issuer')||{}).value||'').trim(),note=(($('pf-cred-note')||{}).value||'').trim();
+ if(window.FGV&&FGV.ensureOwnProfile&&FGV.sealOwnCredential){
+  var name=pfDisplayName();
+  if(name)await FGV.ensureOwnProfile(name,pfKind());
+  await FGV.sealOwnCredential(title,issuer,note);
+  pfPublish();
+ }
+ render();toast('Credential sealed on your profile — NOT ANCHORED · NOT MINTED ON-CHAIN.');
+}
+function pfDirSearch(){
+ var q=(($('pf-q')||{}).value||'').trim();PF.q=q;PF.dirSel=null;
+ var c=(window.FG_SUPABASE&&FG_SUPABASE.configured&&FG_SUPABASE.configured())?FG_SUPABASE.client():null;
+ if(!c||!window.FG_DIRECTORY){PF.dirState='not_connected';PF.dirResults=[];render();return}
+ PF.dirBusy=true;render();
+ window.FG_DIRECTORY.search(c,q).then(function(res){PF.dirBusy=false;if(res.ok){PF.dirState='connected';PF.dirResults=res.rows}else{PF.dirState='not_connected';PF.dirResults=[]}if(CUR==='profile')render()}).catch(function(){PF.dirBusy=false;PF.dirState='not_connected';PF.dirResults=[];if(CUR==='profile')render()});
+}
 function vProfile(){
- return '<div class="card"><div class="row" style="gap:12px">'+(S.profilePic?'<img src="'+S.profilePic+'" alt="Profile picture" style="width:54px;height:54px;object-fit:cover;border-radius:12px;flex:none">':'<div class="fulllogo" style="width:54px;flex:none"><img src="assets/logo-full.png" alt="Freight Greatz logo"></div>')+'<div><b>'+esc(S.org)+'</b><div class="t2">Role: '+ROLES[S.role]+'</div></div></div></div>'+
+ return pfFaceHtml()+pfTrackHtml()+pfCredsHtml()+pfEditorHtml()+pfDirHtml()+
+ '<div class="h2">Settings &amp; account</div>'+
  '<label class="fld"><span>Role (demo switch)</span><select id="prole">'+Object.keys(ROLES).map(function(k){return '<option value="'+k+'"'+(S.role===k?' selected':'')+'>'+ROLES[k]+'</option>'}).join('')+'</select></label><div class="note">This switch only changes what the screens allow so you can see each role. It is not access control: the sign-in below syncs your own data between your devices, but roles are not enforced by the server yet.</div>'+
- profilePicHtml()+socialsHtml()+callLinksHtml()+syncHtml()+fgSbCfgHtml()+'<div class="h2">Connections</div>'+connRows()+
+ socialsHtml()+callLinksHtml()+syncHtml()+fgSbCfgHtml()+'<div class="h2">Connections</div>'+connRows()+
  '<div class="h2">Map provider</div><label class="fld"><span>Mapbox public token (optional, for traffic)</span><input id="pmb" type="password" autocomplete="off" value="'+esc(S.mapbox)+'" placeholder="pk.…"></label><label class="fld"><span>Google Maps Platform key (Map Tiles API on)</span><input id="pgk" type="password" autocomplete="off" value="'+esc(S.gkey)+'"></label><label class="fld"><span>Azure Maps subscription key (replaces Bing Maps)</span><input id="paz" type="password" autocomplete="off" value="'+esc(S.azureKey||'')+'"></label><label class="fld"><span>Apple MapKit JS token (JWT)</span><input id="pak" type="password" autocomplete="off" value="'+esc(S.akey||'')+'"></label><label class="fld"><span>Valhalla routing server URL (your own server — truck routing in the Route planner)</span><input id="pval" type="text" autocomplete="off" value="'+esc(S.valhallaUrl||'')+'" placeholder="https://valhalla.your-server.com"></label><div class="t2">Valhalla is the open-source routing engine with a real truck costing profile. There is no default server here on purpose: the public demo servers are fair-use only, not production. Run your own (Docker, one container) and put its address here — until then the Route planner shows Valhalla NOT CONNECTED and the estimate planner keeps working. The address saves on this device and, when signed in, encrypted in your account vault, like the map keys.</div><div class="acts"><button class="btn" data-act="saveMb">Save map keys</button></div>'+mapKeyStatusHtml()+'<div class="acts"><button class="btn" data-act="mapTest">Test map keys</button></div><div class="t2">How to get each key, in your own accounts — never paste a key into chat: Mapbox — mapbox.com, Access tokens, the default public token (pk.…). Google — Google Cloud Console, enable the Map Tiles API, Credentials, API key. Azure Maps — Azure portal, create an Azure Maps account, Authentication, Primary Key. Apple MapKit — Apple Developer, a Maps token (JWT) for your domain.</div><div class="t2">Map keys save on this device and — when you are signed in — encrypted in your account vault, so they follow you between devices. With a Google key saved, pick Google satellite in the map settings; with an Azure key saved, pick Azure Maps; with the slots empty the map stays on the free Esri tiles — that free Esri/OSRM stack is the default engine until a key lands. Microsoft no longer issues new Bing Maps keys, so the old Bing slot is now the Azure Maps slot (Azure is the cloud backbone). Each engine below shows NOT CONNECTED until its key is saved AND a test call succeeds. Apple note: MapKit JS is a separate map engine driven by a signed token (JWT) — it cannot run as tiles inside this Leaflet map, so the token is stored here for MapKit use; this app reaches Apple Maps today through its Open-in-Apple-Maps navigation links. A Mapbox public token is meant for browsers. Never paste a secret key here.</div>'+
  '<div class="h2">Location</div><div class="t2">Your location is used only when you press the location button, only on this device. Driver tracking is not connected, so nothing is shared.</div>'+
  '<div class="h2">Access code</div><form id="codeForm" class="row" style="gap:8px;align-items:flex-end"><label class="fld grow" style="margin:0"><span>Site access code (same as the Leads Bank)</span><input id="pcode" type="password" autocomplete="off" value="'+esc(bankCode())+'"></label><button class="btn p" type="submit">Use</button></form><div class="t2">Kept for this tab only. It unlocks AI, voice and the Leads Bank. The code is stored per device — your phone and your computer each hold their own copy, so a code that works on one can still be typed wrong on the other.</div><div class="acts"><button class="btn sm" data-act="codeTest" '+(CODETEST.state==='busy'?'disabled':'')+'>Test my code</button></div>'+(CODETEST.msg?'<div class="note '+(CODETEST.state==='ok'?'info':CODETEST.state==='bad'?'bad':'')+'">'+esc(CODETEST.msg)+'</div>':'')+
@@ -6591,6 +6801,13 @@ Object.assign(A,{
  docDel:async function(d){await dbDel('docs',d.id).catch(function(){});S.docs=S.docs.filter(function(x){return x.id!==d.id});save();render()},
  notesRead:function(){S.notes.forEach(function(n){n.read=true});S.reefers.forEach(function(r){if(rfAlert(r))r.ack=true});save();chips();render()},
  picDel:function(){S.profilePic=null;save();render();toast('Profile picture removed.')},
+ logoDel:function(){S.logoPic=null;save();render();toast('Company logo removed.')},
+ pfSave:function(){pfSaveProfile()},
+ pfAddCred:function(){pfAddCredential()},
+ pfSearch:function(){pfDirSearch()},
+ pfDirOpen:function(d){PF.dirSel=parseInt(d.id,10);render()},
+ pfDirSelf:function(){PF.dirSel=null;render();setTimeout(function(){var e=document.getElementById('pf-face');if(e)e.scrollIntoView({block:'start'})},60)},
+ pfToEditor:function(){var e=document.getElementById('pf-edit');if(e)e.scrollIntoView({block:'start'})},
  svOpen:async function(){var inp=$('svLead')||$('aiLead');var name=((inp&&inp.value)||SVLEAD||AILEAD||'').trim();var l=leadByName(name);if(!l){toast('Pick a lead first.');return}
   var match=null;S.vault.forEach(function(r){if((r.ref+' '+r.summary).toLowerCase().indexOf(l.name.toLowerCase())>=0||(l.dot&&String(r.ref).indexOf(l.dot)>=0))match=r});
   if(!match){try{match=await addRec('Lead profile',l.name,l.name+' · '+leadLoc(l)+(l.dot?' · DOT '+l.dot:'')+' · PROSPECT · NOT ANCHORED · '+CONST);SVMSG='Sealed a PROSPECT lead profile for '+l.name+' as '+match.id+'. NOT ANCHORED.'}catch(e){toast(e.message);return}}
@@ -6758,6 +6975,7 @@ $('pbody').addEventListener('change',function(e){
  else if(id==='blogUp'){var bf=t.files[0];if(bf)blogUpload(bf)}
  else if(id==='jbPhoto'||id==='jbPhotoFile'){var jf=t.files[0];if(jf)readImg(jf,1280).then(function(u){JOB.photo=u;render();toast('Delivery photo attached to the POD')},function(er){toast('Could not read that photo: '+er.message)})}
  else if(id==='ppfile'||id==='ppfileFile'){var pf=t.files[0];if(pf)readImg(pf).then(function(u){S.profilePic=u;save();render();toast('Profile picture saved on this device.')},function(er){toast(er.message)})}
+ else if(id==='lgfile'||id==='lgfileFile'){var lf=t.files[0];if(lf)readImg(lf).then(function(u){S.logoPic=u;save();render();toast('Company logo saved on this device.')},function(er){toast(er.message)})}
  else if(id==='meetLink'){S.meetLink=t.value.trim();save()}
  else if(id==='teamsLink'){S.teamsLink=t.value.trim();save()}
  else if(id==='discordLink'){S.discordInvite=t.value.trim();save()}

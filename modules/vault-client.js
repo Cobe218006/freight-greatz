@@ -170,6 +170,55 @@
     if (window.toast) toast('Business profile ensured in the Vault — PROSPECT / NOT ANCHORED until records are sealed.');
   };
 
+  // ---------- the signed-in user's own profile (LinkedIn-style page) ----------
+  // The owner's own public-facing profile is a vault profile like any
+  // other, keyed by the reserved greatzLeadId below so ensure/seal stay
+  // idempotent on BOTH transports, with the same hashing and the same
+  // honesty states. Page fields (headline, city, phone…) live in the app
+  // state; the vault profile carries the identity and the credentials.
+  var SELF_KEY = '__self__';
+  FGV.SELF_KEY = SELF_KEY;
+  FGV.stateOf = deriveState;
+  FGV.ownProfile = function () {
+    var out = null;
+    Object.keys(FGV.cache.profiles).forEach(function (id) { var p = FGV.cache.profiles[id]; if (p.externalIds && p.externalIds.greatzLeadId === SELF_KEY) out = p; });
+    return out;
+  };
+  FGV.ensureOwnProfile = function (displayName, kind) {
+    var name = String(displayName || '').slice(0, 200), kd = kind || 'business';
+    var args = { kind: kd, displayName: name, source: 'my-profile', externalIds: { greatzLeadId: SELF_KEY }, crmStage: 'active' };
+    var done = localEnsure(kd, name, 'my-profile', { greatzLeadId: SELF_KEY }, 'active').then(function (p) {
+      // localEnsure never renames an existing profile (v2 rule); the
+      // owner's own page must carry the current name, so patch + re-digest.
+      if (p && (p.displayName !== name || p.kind !== kd)) {
+        var d = localDoc(), q = d.profiles[p.id];
+        if (q) { q.displayName = name; q.kind = kd; q.updatedAt = new Date().toISOString(); return localRefreshDigest(q).then(function () { saveLocalDoc(d); cacheLocalProfile(q); return q; }); }
+      }
+      return p;
+    });
+    if (canServer()) {
+      vCall('ensure', args).then(function (x) {
+        if (x.r.status === 503) { FGV.serverStorage = false; return; }
+        if (x.j && x.j.profile) cacheServerProfile(x.j.profile);
+      }).catch(function () { queue({ op: 'ensure', args: args }); });
+    }
+    return done;
+  };
+  FGV.sealOwnCredential = function (title, issuer, note) {
+    var summary = String(title || '').slice(0, 300);
+    var meta = { ownProfile: true };
+    if (issuer) meta.issuer = String(issuer).slice(0, 200);
+    if (note) meta.note = String(note).slice(0, 500);
+    var local = FGV.ownProfile() ? localSeal(SELF_KEY, 'credential', summary, meta) : Promise.resolve(null);
+    if (canServer()) {
+      var own = FGV.ownProfile();
+      vCall('seal', { type: 'credential', summary: summary, meta: meta, createProfile: true, greatzLeadId: SELF_KEY, kind: (own && own.kind) || 'business', displayName: (own && own.displayName) || '', source: 'my-profile' })
+        .then(function (x) { if (x.r.status === 503) { FGV.serverStorage = false; return; } if (x.j && x.j.profile) cacheServerProfile(x.j.profile); })
+        .catch(function () { queue({ op: 'seal', args: { type: 'credential', summary: summary, meta: meta, createProfile: true, greatzLeadId: SELF_KEY } }); });
+    }
+    return local;
+  };
+
   // ---------- read surfaces ----------
   var STATE_LABEL = { PROSPECT: 'PROSPECT', NOT_ANCHORED: 'NOT ANCHORED', FAIL: 'FAIL' };
   var STATE_CLASS = { PROSPECT: 'background:#8a6d1f;color:#fff', NOT_ANCHORED: 'background:#2456a6;color:#fff', FAIL: 'background:#b3261e;color:#fff' };

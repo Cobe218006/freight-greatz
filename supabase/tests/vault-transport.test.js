@@ -147,6 +147,23 @@ test('list counts include FAIL; get by greatzLeadId finds the profile', async ()
   eq(g.profile.records.filter((x) => x.state === 'FAIL').length, 1, 'FAIL record visible in profile');
 });
 
+test('own profile round trip: ensure person -> seal credential -> get shows it, NOT_ANCHORED', async () => {
+  const e = await V.ensure({ kind: 'person', displayName: 'JC Majors', source: 'my-profile', externalIds: { greatzLeadId: '__self__' }, crmStage: 'active' });
+  eq(e.ok, true, 'ensure ok'); eq(e.created, true, 'own profile created');
+  eq(e.profile.kind, 'person', 'kind person'); eq(e.profile.anchor.mintedOnChain, false, 'mintedOnChain false');
+  const s = await V.seal({ greatzLeadId: '__self__', type: 'credential', summary: 'USDOT operating authority', meta: { ownProfile: true, issuer: 'FMCSA' } });
+  eq(s.ok, true, 'seal ok'); eq(s.record.type, 'credential', 'record type');
+  eq(s.record.state, 'NOT_ANCHORED', 'credential NOT_ANCHORED');
+  ok(/^[0-9a-f]{64}$/.test(s.record.digest), 'credential digest is SHA-256 hex');
+  eq(s.profile.verification.identity, 'SUBMITTED', 'credential seal submits identity');
+  const g = await V.get({ greatzLeadId: '__self__' });
+  eq(g.ok, true, 'get ok'); eq(g.profile.records.length, 1, 'one record on the profile');
+  eq(g.profile.records[0].payload.summary, 'USDOT operating authority', 'credential summary round-trips');
+  eq(g.profile.anchor.state, 'NOT_ANCHORED', 'own profile NOT_ANCHORED — never upgraded');
+  const e2 = await V.ensure({ kind: 'person', displayName: 'JC Majors', source: 'my-profile', externalIds: { greatzLeadId: '__self__' }, crmStage: 'active' });
+  eq(e2.created, false, 'own ensure idempotent'); eq(e2.profile.id, e.profile.id, 'same own profile');
+});
+
 test('seal to a missing profile -> not_found, nothing sealed', async () => {
   const before = mock._store.vault_records.length;
   const r = await V.seal({ greatzLeadId: 'no-such-lead', type: 'pod', summary: 'x', meta: {} });
