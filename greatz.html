@@ -93,12 +93,6 @@ body.mapfs #tr>*:not(#fsbtn){display:none!important}
 .kspt.s1{border-color:#D97706}.kspt.s2{border-color:#34D399;background:rgba(18,184,134,.10)}
 .kspt .kst{display:block;margin-top:3px;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--b44mut)}
 .kspt.s1 .kst{color:#FBBF24}.kspt.s2 .kst{color:#34D399}
-.acad-stage{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
-.acad-stage span{border:1px solid var(--b44goldline);background:var(--b44goldbg);color:#C9B37E;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
-.acad-stage span.done{border-color:var(--b44gold);color:#15120B;background:var(--b44gold)}
-.acad-card{background:#15120B;border:1px solid #2B2414;border-radius:14px;padding:14px;margin:10px 0}
-.acad-card h3{font-family:'Space Grotesk','Chakra Petch',var(--disp);color:#E6B855;margin:0 0 4px;font-size:16px}
-.acad-card .sub,.acad-card .t2{color:#A79B78}
 .b44 .kv{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--b44line)}
 .b44 .kv:last-child{border-bottom:0}
 .b44 .kv span{color:var(--b44mut)}
@@ -4385,7 +4379,6 @@ function vGai(){
  var h='<div class="h2">Greatz AI — interactive learning &amp; workflow center</div><p class="sub">One place to learn everything this app does, everything Freight Greatz stands for and where it is headed — so you can work in here with extreme confidence. High-powered underneath, easy on the surface: learn first (tap a topic), run the workflows second, ask the teacher any time, and the live numbers sit at the bottom. Built only from the company\'s own material — its lessons, FAQs, records and published research. Nothing is invented.</p>';
  h+='<div class="card aic"><div class="t1">Ask Greatz AI — your teacher</div><div class="t2">This center is where you learn — the lessons, workflows, videos and podcasts below — and where you line up your questions. The teacher chat itself has one home: Cloud9, inside AI ISR. Pick a question here and it opens there, asked for you — one assistant, one place, no second copy. Free lanes in order (Gemini → Groq → OpenRouter); key once per device in Profile → AI setup; every reply credited to the brain that answered.</div><div class="acts"><button class="btn ai" data-act="gaiOpen">Open the teacher — in Cloud9 (AI ISR)</button></div><div class="t2" style="margin-top:8px"><b>Ask the teacher about:</b> compliance · insurance and freight insurance · NFTs and invoice factoring · Lloyd\u2019s of London · DeFi · dispatching · digital marketing. Straight answers from the app\u2019s real records, with the standing limits kept: compliance is shown as tracked vs NOT YET MAPPED — never \"certified compliant\"; insurance is connections and value-add — Freight Greatz connects carriers to insurance, it never underwrites or invents policy terms; and no live DeFi rails are implied.</div><div class="acts">'+GAI_Q.slice(5).map(function(q,i){return '<button class="btn sm" data-act="gaiAsk" data-id="'+(i+5)+'">'+esc(q)+'</button>'}).join('')+'</div><div class="t2" style="margin-top:6px">Or start with a question — it opens in the assistant, asked for you:</div><div class="acts">'+GAI_Q.map(function(q,i){return '<button class="btn sm" data-act="gaiAsk" data-id="'+i+'">'+esc(q)+'</button>'}).join('')+'</div></div>';
  h+='<div class="h2">Learn — tap a topic</div>'+gaiLearnHtml();
- h+='<div class="h2">AEO 9 Academy — the full curriculum, in the app</div>'+academyHtml();
  h+='<div class="h2">Workflows — run one</div><p class="sub">Guided workflows run right here, step by step with the teacher — interactive with the workflows, the information, the videos and the audio briefs on this page. No talking or recording here; that lives in Cloud9.</p>'+gaiFlowsHtml()+gaiWfHtml();
  h+='<div class="h2" id="gai-shelf">Watch — the education shelf</div>'+gaiVideosHtml();
  h+='<div class="h2">Podcasts — audio briefs</div>'+gaiPodHtml();
@@ -5802,7 +5795,9 @@ async function testEverything(){
    Role-Play Performance, Client Report, Packages, Maps Lead Import.
    Proof Vault (credentials/data/financing/payments): Keystone 81, AI Treasury
    (Cost Governor), Revenue Validation.
-   Greatz AI (knowledge): the full AEO 9 Academy.
+   Greatz AI (knowledge): lessons, workflows, videos, briefs. The AEO 9
+   Academy course itself is a separate app — only its audit standard
+   (a capability) lives in this app, in Cloud9.
    Design: Base44 tokens scoped under .b44 (dark navy, Space Grotesk, blue
    accent, pill buttons); motion = CSS keyframes + rAF helpers + a canvas grid
    in the hero strips. No Rive, no Spline, no Lottie. Motion is decoration —
@@ -5997,7 +5992,7 @@ function aeoReport(r){const F={};(r.findings||[]).forEach(f=>F[f.id]=f);const da
  return h}
 
 /* ---------- shared helpers for the ported surfaces ---------- */
-var MB={engines:null,lastReport:'',miRows:null,miMsg:'',clientText:'',buyerCalc:null,trcMsg:'',trcDevices:null,acadShow:{},deskInv:''};
+var MB={engines:null,lastReport:'',miRows:null,miMsg:'',clientText:'',buyerCalc:null,trcMsg:'',trcDevices:null,deskInv:''};
 function mbId(p){return p+'-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(16).slice(2,6).toUpperCase()}
 async function mbApi(path,body){var r=await fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})});var j=null;try{j=await r.json()}catch(e){}return {status:r.status,json:j||{}}}
 function mbHostOf(s){try{return new URL(/^https?:\/\//i.test(s)?s:'https://'+s).hostname}catch(e){return ''}}
@@ -6185,44 +6180,6 @@ function mapsImportHtml(){
  return h+'</div>';
 }
 
-/* ---------- AEO 9 Academy (Greatz AI) ---------- */
-var ACAD_STAGES=['Watch','Read','Test','Workstation','Call Lab'];
-var ACAD=[
- {id:'intent',n:'1',t:'Search Intent',e:AEOEDU.intent,q:'A page that only teaches, while buyers search to buy, is matched to which intent — and what does it miss?',a:'It is matched to LEARN intent, and it misses the BUY traffic — the ready-to-spend customers land on competitors\u2019 BUY pages.',task:'Take one service page from any site you know. Write its one intent in a single line (learn, buy, go, or compare) and name the want it serves.'},
- {id:'crawl',n:'2',t:'Crawling and Indexing',e:AEOEDU.crawl,q:'A page is published but not in the index. What can it generate?',a:'Nothing. An unindexed page cannot rank, cannot be cited, and cannot produce a lead — crawling is the foundation finding.',task:'Check any site\u2019s robots.txt and sitemap.xml by hand. Write down: does a sitemap exist, is it listed in robots.txt, is any AI citation crawler blocked?'},
- {id:'clarity',n:'3',t:'On-Page Clarity',e:AEOEDU.clarity,q:'Which homepage opening works harder: "Our Story" or "DELIVERY — LAS VEGAS — SAME DAY"? Why?',a:'The second. It states the service, the place, and the speed in seconds — a visitor (and an AI summarizing the page) knows what is sold and where.',task:'Rewrite one vague page headline into the pattern SERVICE — PLACE — FOR WHOM, in under ten words.'},
- {id:'architecture',n:'4',t:'Site Architecture and Internal Links',e:AEOEDU.architecture,q:'What is an orphan page, in warehouse terms?',a:'A box buried in the back with no aisle leading to it — a page nothing links to, so the crawler and the customer rarely find it.',task:'Pick a money page (service/contact). Count how many clicks from the homepage reach it. If it is over 3, list where a link should be added.'},
- {id:'measurement',n:'5',t:'Measurement with Dated Observations',e:AEOEDU.measurement,q:'Why must every visibility claim carry a date?',a:'Rankings and AI answers move. A claim without a date is a guess; dated observations are what make sales predictable instead of hopeful.',task:'Write one visibility observation with today\u2019s date: one business, one platform, NAMED or NOT NAMED — the way the AI Visibility section records it.'},
- {id:'aeo',n:'6',t:'AI Overviews and Answer Engines',e:AEOEDU.aeo,q:'In AEO, who is "the clerk," and what are you making sure of?',a:'The answer engine is the clerk who names one or two shops out loud. AEO makes sure the clerk knows your name and says it right.',task:'Ask one AI assistant "who does same-day delivery in Las Vegas?" and record the dated answer in AI Visibility — named or not named.'},
- {id:'llmviz',n:'7',t:'LLM Visibility and AI-ZMOT',e:AEOEDU.llmviz,q:'What is the Zero Moment of Truth in the AI era?',a:'The buyer asks an AI instead of searching. Whatever the AI says in that moment IS the market — you are in the answer or a competitor is.',task:'Write the llms.txt opening for a business: name, what it does, where, phone — five plain lines an AI can quote word for word.'},
- {id:'consult',n:'8',t:'Consultative Selling Without Guarantees',e:{edu:'Sell by teaching, never by promising. Show the business what was measured, what it means, and what the fix is — with estimate labels intact and FAIL kept visible. The moment a number is invented or an outcome is guaranteed, the sale stops being consultative and starts being a liability.',impact:'Trust is the product. A report that keeps its labels honest is why a buyer can act on it — and why the relationship survives the re-scan, whatever it shows.'},q:'A finding is an estimate built on typed-in keyword data. What must the client hear, word for word in spirit?',a:'That it is an ESTIMATE, what the inputs were, and that no recovery is promised — only a dated re-measurement.',task:'Take one audit finding and write its three lines: what was measured, why it matters, what the fix is — no promised numbers anywhere.'},
- {id:'vision',n:'14',t:'Computer Vision',e:AEOEDU.vision,q:'A photo named IMG_0042.jpg with no description — what is it to an AI?',a:'Invisible. AI reads images, but file names and nearby text still decide whether the photo becomes evidence a buyer can use.',task:'Rename three photos the descriptive way: service + place + what it shows (e.g. sequoia-hvac-parts-las-vegas.jpg) and write each one\u2019s alt text.'},
- {id:'schema',n:'S',t:'Schema / JSON-LD',e:AEOEDU.schema,q:'The page tells humans; the schema tells whom — and what happens when the two disagree?',a:'The schema tells the engines. When they disagree, the business gets misquoted — wrong hours, wrong phone — and the lead goes to whoever the AI got right.',task:'Write the smallest useful LocalBusiness JSON-LD for a real business: name, address, telephone. Then check every fact against its homepage.'},
- {id:'tracking',n:'T',t:'Tracking Layer',e:AEOEDU.tracking,q:'A pixel is found in the page source. What state does the audit report — and what does it never claim?',a:'PRESENT, with its data flow CONNECTED — TO VERIFY. Presence is never upgraded to "working correctly" without platform-side verification.',task:'Open any site\u2019s page source and search for fbq(, ttq, and GTM-. Record each as PRESENT or NOT FOUND, exactly like the audit.'},
- {id:'profile',n:'P',t:'Cryptographic Profile',e:AEOEDU.profile,q:'What does a seal on a profile prove — and what does it never prove?',a:'It proves the record is unchanged since sealing (integrity). It never proves the claims in it are true, legal, or owned.',task:'Seal one business profile in the Profile Builder, then verify its integrity once — so the seal is proven to work, not just present.'}
-];
-AEOBRIEF.forEach(function(b){ACAD.push({id:'brief'+b.n,n:b.n,t:b.t,e:{edu:b.edu,impact:b.impact},q:'In one line: what is '+b.t+', in the plain-words picture?',a:b.edu.split('—')[0].trim(),task:'Explain '+b.t+' out loud in the plain-words picture, in under 30 seconds, the way you would on a call. Then write the one line you would keep.'})});
-ACAD.push({id:'amazon',n:'18',t:'Amazon Search Fundamentals (A9 / A10)',e:AEOEDU.amazon,q:'Google is a librarian; Amazon is what — and what one question drives its rankings?',a:'A shopkeeper who puts whatever sells fastest at eye level. Its rankings answer one question: "will this make the sale?"',task:'Find one Amazon listing in a category you know. Note its shelf position signals: title terms, photos, bullets — against the eye-level test.'});
-ACAD.push({id:'amazonListing',n:'19',t:'Product Listing Optimization',e:AEOEDU.amazonListing,q:'Why is the listing itself the salesperson on Amazon?',a:'There is no staff to recover a confused buyer — the listing sells at 3 AM or it does not sell at all.',task:'Take one listing and mark each element: title names product + buyer terms? photos clear? bullets answer buyer questions? Write the gaps.'});
-function acadProg(id){return S.academy[id]||0}
-function academyHtml(){
- var done=ACAD.reduce(function(a,x){return a+acadProg(x.id)},0),total=ACAD.length*5;
- var h='<div class="b44"><div class="b44-hero b44-flow"><canvas class="b44-cv" aria-hidden="true"></canvas><div class="b44-hero-in"><h3 style="color:#E6B855">AEO 9 Academy</h3><div class="sub">The full curriculum, built into the app so it studies with you: every lesson runs <b>Watch → Read → Test → Workstation → Call Lab</b>, in that order. Progress: <b>'+done+' of '+total+' stages</b>. The same subjects are the audit standard in Cloud9 — learn one here, check it there.</div></div></div>';
- h+=ACAD.map(function(x){
-  var p=acadProg(x.id),cur=Math.min(p,4);
-  var pills=ACAD_STAGES.map(function(sn,i){return '<span class="'+(i<p?'done':'')+'">'+sn+'</span>'}).join('');
-  var body='';
-  if(p>=5)body='<div class="t2">Lesson complete — all five stages done. Re-run any stage any time from the audit or the Call Lab.</div>';
-  else if(cur===0)body='<div class="t1">Watch</div><div class="t2">Watch the lesson on the education shelf — the Watch section on this page carries the verified videos, each paired with how the feature is built into this app.</div><div class="acts"><button class="btn sm" data-act="acadWatch" data-id="'+x.id+'">Go to the education shelf</button><button class="btn p sm" data-act="acadDone" data-id="'+x.id+'">Watched — mark done</button></div>';
-  else if(cur===1)body='<div class="t1">Read</div><p style="margin:4px 0">'+esc(x.e.edu)+'</p><p class="t2"><b>Why it matters:</b> '+esc(x.e.impact)+'</p><div class="acts"><button class="btn p sm" data-act="acadDone" data-id="'+x.id+'">Read — mark done</button></div>';
-  else if(cur===2)body='<div class="t1">Test</div><p style="margin:4px 0">'+esc(x.q)+'</p>'+(MB.acadShow[x.id]?'<div class="note info">'+esc(x.a)+'</div>':'<div class="acts"><button class="btn sm" data-act="acadReveal" data-id="'+x.id+'">Reveal the answer</button></div>')+'<div class="acts"><button class="btn p sm" data-act="acadDone" data-id="'+x.id+'">I answered it — mark done</button></div>';
-  else if(cur===3)body='<div class="t1">Workstation</div><p style="margin:4px 0">'+esc(x.task)+'</p><div class="acts"><button class="btn p sm" data-act="acadDone" data-id="'+x.id+'">Done at the workstation</button></div>';
-  else body='<div class="t1">Call Lab</div><div class="t2">Take this subject live: open role play in Cloud9 and work it against a real lead — the subject you just studied is the angle you sell.</div><div class="acts"><button class="btn ai sm" data-act="acadLab" data-id="'+x.id+'">Open the Call Lab (Cloud9 role play)</button><button class="btn p sm" data-act="acadDone" data-id="'+x.id+'">Call Lab done</button></div>';
-  return '<div class="acad-card"><div class="row sb"><h3>'+esc(x.n)+' · '+esc(x.t)+'</h3>'+(p>=5?'<span class="vault-pill good">COMPLETE</span>':'<span class="vault-pill warn">STAGE '+(p+1)+' OF 5</span>')+'</div><div class="acad-stage">'+pills+'</div>'+body+'</div>';
- }).join('');
- return h+'</div>';
-}
-
 /* ---------- Traccar (Operations → Telematics) ---------- */
 function traccarHtml(){
  var setUp=!!(S.traccarUrl&&S.traccarToken);
@@ -6333,10 +6290,6 @@ Object.assign(A,{
   save();MB.miMsg='Imported '+added+' lead(s) into the pipeline'+(skipped?' · '+skipped+' duplicate(s) skipped':'')+'. They sit in Daily leads with the gate verdict the preview showed — run a Deep Dive before any call list. Nothing was contacted.';MB.miRows=null;render();
   toast('Imported '+added+' lead(s) \u2713');
  },
- acadDone:function(d){S.academy[d.id]=Math.min(5,(S.academy[d.id]||0)+1);save();render()},
- acadReveal:function(d){MB.acadShow[d.id]=true;render()},
- acadWatch:function(){var el=$('gai-shelf');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},
- acadLab:function(){setView('sith');auGo('au-roleplay')},
  trcSave:function(){
   S.traccarUrl=($('trc-url')||{}).value?$('trc-url').value.trim().replace(/\/+$/,''):S.traccarUrl;
   S.traccarToken=($('trc-token')||{}).value?$('trc-token').value.trim():S.traccarToken;
