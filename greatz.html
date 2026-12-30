@@ -3546,7 +3546,7 @@ function isrPanel(){
  return '<div class="card" style="margin-top:10px"><b>Proof of Research · AI ISR — the intelligence &amp; research workbench</b><div class="t2">Your own uploaded file (Nov 30), kept byte for byte — SHA-256 621d571750cc8e6e…. The research side of Cloud9 — the same brain, not a second app beside it.</div><div class="acts"><button class="btn p sm" data-act="studio" data-id="cloud9-isr.html" data-t="Cloud 9 · AI ISR">Open Cloud 9 · AI ISR</button></div></div>'+wlNote('The AI ISR section')+isrAssistantHtml()
 }
 function isrAssistantHtml(){
- return '<div class="h2">AI ISR — the assistant</div><div class="card"><div class="t2">The AI assistant lives in exactly one place: here, inside Cloud9\'s AI ISR workbench. Greatz AI is a different center — the learning and workflow center — and it is the only Greatz AI there is; its question chips open this same assistant, here in Cloud9. The free lanes in order (Gemini, then Groq, then OpenRouter), keys once per device in Profile → AI setup, and every reply credited to the brain and model that answered.</div></div>'+vAI()
+ return '<div class="h2">AI ISR — the assistant</div><div class="card"><div class="t2">The AI assistant lives in exactly one place: here, inside Cloud9\'s AI ISR workbench. Greatz AI is a different center — the learning and workflow center — and it is the only Greatz AI there is; its question chips open this same assistant, here in Cloud9. The free lanes in order (Gemini, then Groq, then OpenRouter). Claude is in the picker too — an option with its own Anthropic key, answering only when you pick it. Keys once per device in Profile → AI setup, and every reply credited to the brain and model that answered.</div></div>'+vAI()
 }
 function pvFrameHtml(){
  return '<div class="card"><div class="ct">One vault, powered by its features</div>'
@@ -3566,8 +3566,8 @@ function pvFrameHtml(){
 }
 function c9Head(){
  return '<div class="h2">Cloud9</div>'
- +'<p class="sub">Three centers run this platform: <b>Greatz AI</b> — the interactive learning, data and workflow center (More menu) · <b>Proof Vault</b> — one vault powered by its features — the Quantum Workbench, TEHRI and OEIP are its intelligence centers and data centers, holding insurance, verified credentials, document verification, payments and the full company record, organized clean and complete so a lender sees a financing-ready file; built to talk to the distributed ledger, tokens/NFTs and the AI platforms, with machine learning reading what the vault holds and the IBM Quantum checklist and evidence living with Quantum. Payments and ledger anchoring are the design — today every record reads NOT ANCHORED and the payment rails are not live yet · <b>Cloud9</b> — the revenue engine: lead generation, revenue streams, predictable revenue and KPIs. Leads, lead forms, Deep Dive, qualifying, role-play preparation on a real lead, marketing and digital marketing, sales and lead automation, plus the marketing content side (video, AI video generation, music generation) and apparel marketing and sales — with AI ISR inside it: the intelligence and research that feeds the preparation, and the Greatz AI assistant inside it. <b>Deep Dive</b> is the audit that builds the proof all three work from, and the <b>Vault</b> below is the app-sealed record chain. Where a capability lived in more than one of the combined apps, it has ONE home here now — the strongest version. Nothing unique was cut, and no feature or option was taken out of any app in this reorganization.</p>'
- +'<div class="card"><b>Proof Vault talks to the distributed ledger.</b><div class="t2">That is its job in the model: clean, verified, trustworthy information on the company, transparent at all times — and, working with the ledger, paying drivers and paying factoring on the spot once the documents are received. The profile also speaks to social media and to the AI chat platforms — that is the visibility side. Today\'s status, stated plainly: every record here reads NOT ANCHORED and the payment rails are not live yet — the ledger connection is the destination this is built toward, not a claim about today. The Proof Vault original and the app-sealed records keep separate ledgers on purpose — the original runs its own evidence ledger (fgproofvault.v1); records sealed in this app run this app\'s chain — and both are shown, labeled, neither hidden inside the other. Cloud9 is its own workbench on purpose: role-play preparation, with AI ISR inside it feeding the prep.</div></div>'
+ +'<p class="sub">Cloud9 is the revenue engine \u2014 one center, every option in plain order: Deep Dive, call prep and role play, AI ISR research, marketing and video, and AI visibility, all run on the <b>AEO 9 audit standard</b>. Proof Vault \u2014 records, credentials, claims and the workbenches \u2014 lives in the Vault tab. Greatz AI is the learning center. Each thing has one home; nothing opens as a separate app.</p>'
+ +'<div class="card"><b>How the three centers divide the work.</b><div class="t2">Cloud9 works the leads and builds the proof. Proof Vault holds the records, credentials and claims. Greatz AI teaches and runs the workflows. Where a capability used to live in more than one app, it has ONE home now \u2014 nothing was cut.</div></div>'
 }
 function tehriPanel(){
  return '<div class="h2">Proof of Investigation · TEHRI Workbench — your original</div><div class="card"><b>TEHRI — claim investigation, folded in with the rest</b><div class="t2">Claim investigation: evidence for and against, source-quality grading, adversarial review, and what would change the assessment. Your original module, byte for byte — opens in the app frame, here in Claims alongside OEIP. Its automated Investigator runs in claude.ai; outside it, that button disables itself and the manual form still works — the file says so itself.</div><div class="acts"><button class="btn p sm" data-act="studio" data-id="modules/tehri.html" data-t="TEHRI Workbench">Open TEHRI</button></div></div>'+wlNote('TEHRI')
@@ -3930,59 +3930,52 @@ function c9FrameHtml(){
 }
 function vSith(){
  var h=c9Head()+'<div class="acts" style="margin:6px 0 2px"><button class="btn sm" data-act="nav" data-id="gai">Greatz AI center</button><button class="btn sm" data-act="nav" data-id="more">All workspaces</button><button class="btn sm" data-act="nav" data-id="explore">Home</button></div>'+workBannerHtml();
- h+='<div class="h2" style="margin-top:14px">Cloud9</div>';
  h+=c9FrameHtml();
+ h+='<div class="h2" style="margin-top:14px">Deep Dive</div>';
  h+='<div id="au-dd">'+ddPanel()+'</div>';
+ h+='<div class="h2" style="margin-top:14px">Calls \u2014 role-play prep &amp; SITH 9</div>';
  h+='<div id="au-roleplay">'+rpPanel()+'</div>';
  h+='<div id="au-sith9">'+sith9Panel()+'</div>';
- h+='<div id="au-trust">'+trustLayerHtml()+'</div>';
+ h+='<div class="h2" style="margin-top:14px">AI ISR \u2014 research &amp; the assistant</div>';
  h+='<div id="au-isr">'+isrPanel()+'</div>';
  h+='<div id="au-sln">'+slnPanel()+'</div>';
- h+='<div class="h2" style="margin-top:14px">Proof Vault — Quantum · TEHRI · OEIP, combined</div>';
- h+=pvFrameHtml();
- h+=pvLeadBridgeHtml();
  h+='<div id="au-sln-data">'+slnDataPanel()+'</div>';
- h+='<div id="au-pv">'+pvPanel()+'</div>';
- h+=podVaultHtml()+formsVaultHtml();
- h+='<div id="au-claims">'+oeipPanel()+tehriPanel()+'</div>';
- h+='<div id="au-qsm">'+qsmPanel()+'</div>';
- h+=pvComplianceHtml();
- h+='<div class="h2" style="margin-top:14px">Proof Vault — Keystone 81 · AI Treasury · Revenue Validation</div>';
- h+='<div id="au-keystone">'+keystoneHtml()+'</div>';
- h+='<div id="au-treasury">'+treasuryHtml()+'</div>';
- h+='<div id="au-revval">'+revvalHtml()+'</div>';
- h+='<div class="h2" style="margin-top:14px">Proof Vault — Disputes & Payment Security Desk</div>';
- h+='<div id="au-desk">'+deskHtml()+'</div>';
- h+='<div class="h2" style="margin-top:14px">Proof of Records · Vault — sealed records</div>';
- h+='<div id="au-vault">'+vaultPanel()+'</div>';
- h+='<div class="h2" style="margin-top:14px">Cloud9 — growth systems</div>';
- h+='<div id="au-aeo">'+aeoAuditHtml()+'</div>';
+ h+='<div class="h2" style="margin-top:14px">Trust layer</div>';
+ h+='<div id="au-trust">'+trustLayerHtml()+'</div>';
+ h+='<div class="h2" style="margin-top:14px">Marketing &amp; video</div>';
+ h+='<div class="card"><b>Marketing, video and music for the work.</b><div class="t2">The marketing content side runs from here: the Marketing page carries the channels and their true status, and video and music generation live in the Studio connection and the Greatz AI video shelf. Nothing here spends money or posts without your approval.</div><div class="acts"><button class="btn sm" data-act="nav" data-id="marketing">Marketing page</button><button class="btn sm" data-act="nav" data-id="gai">Greatz AI \u2014 video shelf</button></div></div>';
+ h+='<div class="h2" style="margin-top:14px">AI visibility</div>';
  h+='<div id="au-aiviz">'+aivizHtml()+'</div>';
+ h+='<div class="h2" style="margin-top:14px">AEO 9 \u2014 the audit standard</div>';
+ h+='<div id="au-aeo">'+aeoAuditHtml()+'</div>';
+ h+='<div class="h2" style="margin-top:14px">Growth systems</div>';
  h+='<div id="au-buyer">'+buyerHtml()+'</div>';
  h+='<div id="au-rpperf">'+rpPerfHtml()+'</div>';
  h+='<div id="au-client">'+clientReportHtml()+'</div>';
  h+='<div id="au-packages">'+packagesHtml()+'</div>';
  h+='<div id="au-mapsimp">'+mapsImportHtml()+'</div>';
+ h+='<div class="card" style="margin-top:14px"><b>Proof Vault lives in the Vault tab.</b><div class="t2">Records, credentials, claims and the workbenches \u2014 the Proof Vault original, TEHRI, OEIP and the Quantum Workbench \u2014 are combined in Proof Vault, not here. Cloud9 works the leads; the Vault holds the proof.</div><div class="acts"><button class="btn p sm" data-act="nav" data-id="vault">Open Proof Vault</button></div></div>';
  return h
 }
 
 function vVault(){
  var h='<div class="acts" style="margin:6px 0 2px"><button class="btn sm" data-act="nav" data-id="sith">Cloud9</button><button class="btn sm" data-act="nav" data-id="explore">Home</button></div>'+workBannerHtml();
- h+='<div class="h2" style="margin-top:14px">Proof Vault</div>';
+ h+='<div class="h2" style="margin-top:14px">Proof Vault \u2014 records &amp; proof</div>';
  h+=pvFrameHtml();
  h+=pvLeadBridgeHtml();
- h+='<div id="au-pv">'+pvPanel()+'</div>';
  h+=podVaultHtml()+formsVaultHtml();
+ h+=pvComplianceHtml();
+ h+='<div class="h2" style="margin-top:14px">Proof Vault \u2014 the workbenches, combined here</div>';
+ h+='<div id="au-pv">'+pvPanel()+'</div>';
  h+='<div id="au-claims">'+oeipPanel()+tehriPanel()+'</div>';
  h+='<div id="au-qsm">'+qsmPanel()+'</div>';
- h+=pvComplianceHtml();
- h+='<div class="h2" style="margin-top:14px">Proof Vault — Keystone 81 · AI Treasury · Revenue Validation</div>';
+ h+='<div class="h2" style="margin-top:14px">Proof Vault \u2014 Keystone 81 \u00b7 AI Treasury \u00b7 Revenue Validation</div>';
  h+='<div id="au-keystone">'+keystoneHtml()+'</div>';
  h+='<div id="au-treasury">'+treasuryHtml()+'</div>';
  h+='<div id="au-revval">'+revvalHtml()+'</div>';
- h+='<div class="h2" style="margin-top:14px">Proof Vault — Disputes & Payment Security Desk</div>';
+ h+='<div class="h2" style="margin-top:14px">Proof Vault \u2014 Disputes & Payment Security Desk</div>';
  h+='<div id="au-desk">'+deskHtml()+'</div>';
- h+='<div class="h2" style="margin-top:14px">Proof of Records · Vault — sealed records</div>';
+ h+='<div class="h2" style="margin-top:14px">Proof of Records \u00b7 Vault \u2014 sealed records</div>';
  h+='<div id="au-vault">'+vaultPanel()+'</div>';
  return h
 }
@@ -4149,7 +4142,7 @@ async function loadProviders(){
  await loadModels();renderIf('ai');renderIf('profile')
 }
 async function loadModels(){
- var p=S.ai.provider;if(DEVP[p]){var dm=await devModels(p);AI.models[p]=dm;if(dm.length&&dm.indexOf(S.ai.model)<0){S.ai.model=(p==='gemini'?dm.filter(function(m){return /flash/.test(m)&&!/lite|8b|think|exp|preview|image|tts|live/.test(m)})[0]:p==='groq'?dm.filter(function(m){return /llama-3\.3-70b/.test(m)})[0]:null)||dm[0];save()}return}if(!AI.provs||!AI.provs[p]||!AI.provs[p].configured)return;
+ var p=S.ai.provider;if(DEVP[p]){var dm=await devModels(p);AI.models[p]=dm;if(p==='anthropic'&&!dm.length)AI.models[p]=['claude-sonnet-4-5','claude-haiku-4-5','claude-opus-4-5'];if(dm.length&&dm.indexOf(S.ai.model)<0){S.ai.model=(p==='gemini'?dm.filter(function(m){return /flash/.test(m)&&!/lite|8b|think|exp|preview|image|tts|live/.test(m)})[0]:p==='groq'?dm.filter(function(m){return /llama-3\.3-70b/.test(m)})[0]:p==='anthropic'?dm.filter(function(m){return /sonnet/.test(m)})[0]:null)||dm[0];save()}return}if(!AI.provs||!AI.provs[p]||!AI.provs[p].configured)return;
  try{var res=await apiAI('/api/ai?models='+p);if(res.r.ok&&res.j&&res.j.models){AI.models[p]=res.j.models;if(!S.ai.model||res.j.models.indexOf(S.ai.model)<0){var pref=p==='openai'?/^gpt-(5|4\.1|4o)(?!.*(audio|realtime|transcribe|tts|image|search|mini-tts))/:/^grok-[34]/;var pick=res.j.models.filter(function(m){return pref.test(m)}).sort().pop()||res.j.models[0];if(AI.provs[p].defaultModel)pick=AI.provs[p].defaultModel;S.ai.model=pick;save()}}}catch(e){}
 }
 function renderIf(v){if(CUR===v||(v==='ai'&&CUR==='sith'))render()}
@@ -4283,7 +4276,7 @@ function aiSetup(inProfile){
  var h='<p class="sub">One place to see what works and turn things on. A green dot means a real check passed — never a guess.</p>';
  h+='<div class="h2">Is everything green?</div><div class="card">'+setupRows().map(srow).join('')+'<div class="acts" style="margin-top:8px"><button class="btn p sm" data-act="testAll">Test everything</button></div><div class="t2">Test everything runs the real checks: it loads the Leads Bank with your saved code, runs a real FMCSA lookup, asks HubSpot, and asks each keyed AI brain for its model list. It also reads the microphone permission state (without ever turning the mic on), checks speech recognition, counts browser voices, probes on-device storage, and opens the four embedded originals to prove they answer. Green only appears when a check actually passes.</div></div>';
  h+='<div class="h2">Usage — counted on this device</div><div class="card">'+FREE_ORDER.map(function(p){var rl=restLeft(p);return '<div class="axis"><span>'+PNAME[p]+'</span><span class="t2">today '+(S.usage.d[p]||0)+' · this month '+(S.usage.m[p]||0)+(rl?' · RESTING ~'+rl+' min (free limit)':'')+'</span></div>'}).join('')+'<div class="t2" style="margin-top:6px">Counted on this device — the app can\u2019t see the providers\u2019 billing dashboards. Model-list tests are not counted as chats ('+S.usage.tests+' test'+(S.usage.tests===1?'':'s')+' run from the Test buttons). Credit guard: if a brain hits its free limit (429), the app says so in plain words, switches to the next keyed free brain, and does not call the limited one again for at least 15 minutes. AI calls happen only when you send or tap — never in the background, and the daily lead jobs make no AI calls. Paid brains (ChatGPT, Grok) are never used automatically or as a fallback — only when you pick one yourself. Server-side guard already in place: the site\u2019s own AI gate allows 40 AI requests per minute per access code.</div></div>';
- h+='<div class="h2">AI brains &amp; keys</div><div class="card"><div class="t2">Free first, in this order: Gemini, then Groq, then OpenRouter (free models). If the one you picked has no key or hits its free limit, the chat moves to the next keyed free brain before giving up. Server keys (OPENAI_API_KEY, XAI_API_KEY, LEADS_BANK_CODE, FMCSA_WEBKEY) live only in the host settings page — this app never stores them.</div>'+FREE_ORDER.map(function(p){return '<label class="fld"><span>'+PNAME[p]+' key</span><input id="key-'+p+'" type="password" autocomplete="off" value="'+esc(devKey(p))+'"></label><div class="acts"><button class="btn sm" data-act="keyTest" data-id="'+p+'">Test '+PNAME[p]+'</button></div>'}).join('')+'<div class="t2">Typed by you. Stored in this browser and — when you are signed in — encrypted in your account vault, so it follows you to your other device. Sent only to that provider. Never put a key in chat.</div></div>';
+ h+='<div class="h2">AI brains &amp; keys</div><div class="card"><div class="t2">Free first, in this order: Gemini, then Groq, then OpenRouter (free models). If the one you picked has no key or hits its free limit, the chat moves to the next keyed free brain before giving up. Claude (Anthropic) is an extra brain in the picker: it runs only when you pick it, on your own Anthropic key below \u2014 Anthropic bills that key per use, and it is never swapped in automatically. Server keys (OPENAI_API_KEY, XAI_API_KEY, LEADS_BANK_CODE, FMCSA_WEBKEY) live only in the host settings page — this app never stores them.</div>'+Object.keys(DEVP).map(function(p){return '<label class="fld"><span>'+PNAME[p]+' key</span><input id="key-'+p+'" type="password" autocomplete="off" value="'+esc(devKey(p))+'"></label><div class="acts"><button class="btn sm" data-act="keyTest" data-id="'+p+'">Test '+PNAME[p]+'</button></div>'}).join('')+'<div class="t2">Typed by you. Stored in this browser and — when you are signed in — encrypted in your account vault, so it follows you to your other device. Sent only to that provider. Never put a key in chat.</div></div>';
  if(!inProfile)h+='<form id="codeForm" class="row" style="gap:8px;align-items:flex-end;margin-top:10px"><label class="fld grow" style="margin:0"><span>Site access code (unlocks AI, voice and the Leads Bank)</span><input id="pcode" type="password" autocomplete="off" value="'+esc(bankCode())+'"></label><button class="btn p" type="submit">Use</button></form><div class="t2">The same code field also lives in Profile — both write the same place.</div>';
  h+='<div class="h2">Voice</div><div class="card"><label class="fld"><span>Voice source</span><select id="ttsSrc"><option value="browser"'+(S.ai.tts==='browser'?' selected':'')+'>This browser (free, no key)</option><option value="openai"'+(S.ai.tts==='openai'?' selected':'')+'>Server voice (OpenAI, needs key)</option></select></label>'+(S.ai.tts==='openai'?'<label class="fld"><span>Server voice</span><select id="ttsVoice">'+['alloy','echo','fable','onyx','nova','shimmer'].map(function(v){return '<option'+(S.ai.voice===v?' selected':'')+'>'+v+'</option>'}).join('')+'</select></label>':'<label class="fld"><span>Browser voice</span><select id="bvoice"><option value="">Default</option>'+voices.map(function(v){return '<option'+(S.ai.bvoice===v.name?' selected':'')+'>'+esc(v.name)+'</option>'}).join('')+'</select></label>')+'</div>';
  h+='<div class="h2">Map</div><div class="card"><label class="fld"><span>Map size</span><select id="mapSize"><option value="normal"'+(S.ai.mapfs?'':' selected')+'>Normal</option><option value="full"'+(S.ai.mapfs?' selected':'')+'>Start full screen</option></select></label><div class="t2">Start full screen opens the map across the whole screen with the side panel hidden. The Full screen button on the map brings everything back at any time. The default map is the free Esri satellite — no key, no cost.</div><label class="fld"><span>Google Maps key (optional)</span><input id="mapkey-google" type="password" autocomplete="off" value="'+esc(S.gkey||'')+'"></label><label class="fld"><span>Bing Maps key (optional)</span><input id="mapkey-bing" type="password" autocomplete="off" value="'+esc(S.bkey||'')+'"></label><label class="fld"><span>Apple MapKit JS token (JWT, optional)</span><input id="mapkey-apple" type="password" autocomplete="off" value="'+esc(S.akey||'')+'"></label><div class="t2">Map keys save on this device and — when you are signed in — encrypted in your account vault too; the same slots as Profile → Map provider. With a Google or Bing key saved, choose that base map in the map settings and it is used; empty slots change nothing and the free Esri map stays the default. Apple MapKit runs on a signed token (JWT) in its own map engine, so it cannot be a tile layer inside this map — the token is stored here, and the app opens Apple Maps through its navigation links.</div></div>';
@@ -4792,13 +4785,14 @@ function vCompany(){
 /* ---------- dispatch (orders plus freight) ---------- */
 function vDispatchAll(){var acc=S.loads.filter(function(l){return l.status==='ACCEPTED'||l.status==='DISPATCHED'});return vDispatchOrders()+'<div class="h2">Freight loads to dispatch ('+acc.length+')</div>'+(acc.length?acc.map(myLoadCard).join(''):"<div class='t2'>Accepted freight loads appear here.</div>")+triDispatchHtml()}
 /* ---------- AI: device-key providers ---------- */
-var DEVP={gemini:'Gemini',groq:'Groq',openrouter:'OpenRouter'};
-var PNAME={openai:'ChatGPT',xai:'Grok',gemini:'Google Gemini',groq:'Groq',openrouter:'OpenRouter'};
+var DEVP={gemini:'Gemini',groq:'Groq',openrouter:'OpenRouter',anthropic:'Claude'};
+var PNAME={openai:'ChatGPT',xai:'Grok',gemini:'Google Gemini',groq:'Groq',openrouter:'OpenRouter',anthropic:'Claude'};
 function devKey(p){return (S.keys&&S.keys[p])||''}
 async function devModels(p){
  var k=devKey(p);if(!k)return [];
  try{
   if(p==='gemini'){var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':k}});var j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||'HTTP '+r.status);return (j.models||[]).filter(function(m){return (m.supportedGenerationMethods||[]).indexOf('generateContent')>=0}).map(function(m){return m.name.replace('models/','')})}
+  if(p==='anthropic'){var r3=await fetch('https://api.anthropic.com/v1/models?limit=100',{headers:{'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}});var j3=await r3.json();if(!r3.ok)throw new Error((j3.error&&j3.error.message)||'HTTP '+r3.status);return (j3.data||[]).map(function(m){return m.id})}
   var base=p==='groq'?'https://api.groq.com/openai/v1':'https://openrouter.ai/api/v1';var r2=await fetch(base+'/models',{headers:{Authorization:'Bearer '+k}});var j2=await r2.json();if(!r2.ok)throw new Error((j2.error&&j2.error.message)||'HTTP '+r2.status);return (j2.data||[]).map(function(m){return m.id})
  }catch(e){AI.err=PNAME[p]+': '+e.message;return []}
 }
@@ -4811,6 +4805,13 @@ async function devChat(req){
    var j=await r.json();if(!r.ok)return {r:{ok:false,status:r.status},j:{message:(j.error&&j.error.message)||'Gemini error'}};
    var t=(((j.candidates||[])[0]||{}).content||{}).parts;t=(t||[]).map(function(x){return x.text||''}).join('');if(!t)return {r:{ok:false,status:502},j:{message:'Gemini returned no text (it may have been blocked).'}};
    return {r:{ok:true,status:200},j:{provider:p,model:req.model,text:t}}}
+  if(p==='anthropic'){
+   var amsgs=req.messages.map(function(m){if(typeof m.content==='string')return {role:m.role,content:m.content};var parts=[];m.content.forEach(function(c){if(c.type==='text')parts.push({type:'text',text:c.text});else{var mm=/^data:(.+?);base64,(.*)$/.exec(c.image_url.url);if(mm)parts.push({type:'image',source:{type:'base64',media_type:mm[1],data:mm[2]}})}});return {role:m.role,content:parts}});
+   var abody={model:req.model,max_tokens:2048,messages:amsgs};if(req.system)abody.system=req.system;if(req.temperature!=null)abody.temperature=req.temperature;
+   var r3=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','content-type':'application/json'},body:JSON.stringify(abody)});
+   var j3=await r3.json();if(!r3.ok)return {r:{ok:false,status:r3.status},j:{message:(j3.error&&j3.error.message)||'Claude error'}};
+   var atx=(j3.content||[]).filter(function(c){return c.type==='text'}).map(function(c){return c.text||''}).join('');if(!atx)return {r:{ok:false,status:502},j:{message:'Claude returned no text.'}};
+   return {r:{ok:true,status:200},j:{provider:p,model:req.model,text:atx}}}
   var base=p==='groq'?'https://api.groq.com/openai/v1':'https://openrouter.ai/api/v1';
   var msgs=[{role:'system',content:req.system}].concat(req.messages);
   var r2=await fetch(base+'/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+k,'content-type':'application/json'},body:JSON.stringify({model:req.model,messages:msgs,temperature:req.temperature})});
@@ -4858,6 +4859,8 @@ function retryMs(res){
      rate-limited provider is rested by the credit guard in chatSend
      and the next free lane answers — never a retry loop, never a
      scripted or fake reply.
+   - Claude (Anthropic) is an optional device-key lane: it runs only when
+     the user picks it in the chat, never as an automatic fallback.
    - Paid server brains (ChatGPT / Grok through /api/ai) run ONLY when
      the user explicitly picks that provider — never as fallbacks.
    Everything in this app that talks to an AI — the Greatz AI chat,
@@ -4904,7 +4907,7 @@ async function chatSend(rq){
   var got=await attempt(p,order[i]===sel?rq.model:'');
   if(got){if(got.p!==sel)toast(PNAME[sel]+' could not answer — switched to '+PNAME[got.p]+'.');return got}
  }
- if(!order.some(function(p){return devKey(p)}))return {fail:'No free AI brain has a key on this device yet. Add a Gemini, Groq or OpenRouter key in Profile → AI setup — all three have free tiers. Nothing was sent.'};
+ if(!order.some(function(p){return devKey(p)}))return {fail:'No free AI brain has a key on this device yet. Add a Gemini, Groq or OpenRouter key in Profile → AI setup — all three have free tiers — or add a Claude (Anthropic) key and pick Claude. Nothing was sent.'};
  return {fail:'No AI brain could answer right now. '+tried.join(' · ')}
 }
 /* ---------- Setup status board: real checks only, green only on a real pass ---------- */
@@ -6653,7 +6656,7 @@ Object.assign(A,{
  pipeVerify:async function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}var r=await pipeVerifyChain(l);toast(r.ok?('Pipeline proof chain VERIFIED — '+r.n+' entries tied to the profile record.'):('Pipeline proof chain BROKEN at entry '+(r.at+1)+'.'))},
  leadOeip:async function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}setWorkLead(l);save();var p=profileOf(l);var facts=[];facts.push('Company: '+l.name);if(l.dba)facts.push('DBA: '+l.dba);if(l.dot)facts.push('US DOT: '+l.dot+' (FMCSA census via Leads Bank)');if(leadLoc(l))facts.push('Location: '+leadLoc(l)+' (Leads Bank)');if(l.phone)facts.push('Phone on record: '+l.phone+' (Leads Bank)');if(l.email)facts.push('Email on record: '+l.email+' (Leads Bank)');if(l.pu)facts.push('Power units: '+l.pu+' (FMCSA census)');if(l.drivers)facts.push('Drivers: '+l.drivers+' (FMCSA census)');if(p)facts.push('Cryptographic profile SHA-256: '+p.hash+' — PROSPECT · NOT ANCHORED');var claim={claim:'Business profile claim — '+l.name,statement:'Verified facts on record for '+l.name+': '+facts.join('; ')+'. Sources are labeled per fact. Anything not listed here is NOT VERIFIED and is not claimed.',source:'Leads Bank record'+(l.dot?' + FMCSA census (DOT '+l.dot+')':'')+(p?' + sealed profile '+p.hash.slice(0,16)+'…':''),at:now(),verdict:'UNRESOLVED',company:l.name};var id='OC-'+String(S.claims.length+1).padStart(4,'0');claim.hash=await sha(canon(claim));claim.id=id;S.claims.push(claim);S.claimlog.push({id:'CL-'+String(S.claimlog.length+1).padStart(4,'0'),at:now(),note:'Claim '+id+' sealed from lead '+l.name,prev:S.claimlog.length?S.claimlog[S.claimlog.length-1].h:'',h:claim.hash});save();setView('sith');setTimeout(function(){var el=document.getElementById('ws-claims');if(el)el.scrollIntoView({behavior:'smooth'})},60);toast('OEIP claim pre-filled from '+l.name+' — verdict UNRESOLVED.')},
  leadVault:function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}setWorkLead(l);save();A.svOpen({id:l.name})},
- leadTehri:function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}setWorkLead(l);save();setView('sith');setTimeout(function(){A.studio({id:'modules/tehri.html',t:'TEHRI Workbench'})},60);toast('TEHRI opens inside this workspace (Claims group) as its own original file — it cannot take typed input, so the Working lead banner at the top of this workspace carries '+l.name+' with you.')},
+ leadTehri:function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}setWorkLead(l);save();setView('vault');setTimeout(function(){A.studio({id:'modules/tehri.html',t:'TEHRI Workbench'})},60);toast('TEHRI opens inside Proof Vault (Claims group) as its own original file — it cannot take typed input, so the Working lead banner at the top of Proof Vault carries '+l.name+' with you.')},
  leadIsr:function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}setWorkLead(l);save();setView('sith');setTimeout(function(){A.studio({id:'cloud9-isr.html',t:'Cloud 9 · AI ISR'})},60);toast('The AI ISR section of the one Cloud Nine opens with '+l.name+' set as the working lead.')},
  hpSave:function(d){var l=leadByKey(d.id);if(!l)return;function gv(id){var el=document.getElementById(id);if(!el)return '';var v=el.value;if(v==='found'){var n=(document.getElementById('auNotes')||{}).value||'';return n?'found — see notes':''}return v}S.leadAudit[leadKey(l)]={website:gv('auWeb'),socials:gv('auSoc'),reviews:gv('auRev'),notes:(document.getElementById('auNotes')||{}).value||''};save();render();toast('Findings saved on '+l.name+'.')},
  hpOffer:function(d){var l=leadByKey(d.id);if(!l)return;S.leadOffer[leadKey(l)]=d.v;save();render();toast('Offer picked. Next: the Freight Greatz Quote form — the one funnel.')},
@@ -7547,7 +7550,7 @@ function vAuto(){
  h+=srvRow('Leads Bank server',L2.live?'CONNECTED':'NOT CONNECTED','Server-side. Unlocked by your site access code (set it in Profile). New daily leads file into this bank automatically.');
  h+=srvRow('ChatGPT',AI.provs&&AI.provs.openai&&AI.provs.openai.configured?'CONNECTED':'NOT CONNECTED','Server-side. Its key (OPENAI_API_KEY) lives in the host settings page — this app never stores it.');
  h+=srvRow('Grok',AI.provs&&AI.provs.xai&&AI.provs.xai.configured?'CONNECTED':'NOT CONNECTED','Server-side. Its key (XAI_API_KEY) lives in the host settings page — this app never stores it.');
- h+=keyRow('gemini')+keyRow('groq')+keyRow('openrouter');
+ h+=keyRow('gemini')+keyRow('groq')+keyRow('openrouter')+keyRow('anthropic');
  h+='<div class="card"><div class="row sb"><b>HubSpot</b>'+st(hsS)+'</div>'+(HS.msg?'<div class="t2">'+esc(HS.msg)+'</div>':'')+'<div class="acts"><button class="btn sm" data-act="hsTest">Test HubSpot</button></div><div class="t2">Needs a HubSpot private-app token on the server (HUBSPOT_TOKEN). There is no token field in this app — the token never goes in a browser. The test asks HubSpot itself and reads CONNECTED only on a real answer. When connected, each lead gets a working "Send to HubSpot" button.</div></div>';
  h+='<div class="h2">Not set up</div><div class="card">'+CONNS.map(function(x){return '<div class="axis"><span>'+x+'</span><span class="pill">NOT SET UP</span></div>'}).join('')+'<div class="t2" style="margin-top:6px">These are not connected inside this app, and this page cannot connect them. Some of them — Gmail, Google Calendar, Drive, Sheets, Contacts — are connected on Muse\'s side instead: ask Muse in chat to use them. The social apps that used to be listed here (Facebook, Instagram, TikTok, YouTube, LinkedIn, WhatsApp, Telegram) were duplicates, so they came off this list: your profiles for them live in Profile, and the Communications page (More, Dispatch & Operations) is where you reach people on them. Discord lives there too.</div></div>';
  h+='<div class="note info">Device-only credentials stay on this device. Running a connector while your device is off needs a separate, explicitly approved secure server mode. That is not set up.</div>';
