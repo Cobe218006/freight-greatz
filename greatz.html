@@ -2585,7 +2585,7 @@ function setWorkLead(l){if(!l)return;S.workLead=leadKey(l);S.workLeadName=l.name
    OEIP, TEHRI, Quantum — reads this one record, so a lead opened anywhere
    in the app is already loaded in all four. Publish only; the app itself
    keeps working from S.workLead exactly as before. */
-function fgLeadPublish(l){try{if(!window.FGLead)return;if(!l){FGLead.clear();return}var s=leadShown(l);var p=profileOf(l);FGLead.set({key:leadKey(l),name:s.name,dba:s.dba||'',dot:s.dot||'',city:s.city||'',state:s.state||'',phone:s.phone||'',email:s.email||'',contact:s.contact||'',website:s.website||'',type:leadCat(s),power:s.pu||s.power||'',drivers:s.drivers||'',status:s.status||'',sample:!!s.sample,profileHash:p?p.hash:''})}catch(e){}}
+function fgLeadPublish(l){try{if(!window.FGLead)return;if(!l){FGLead.clear();return}var s=leadShown(l);var p=profileOf(l);var vst='';try{if(window.FGV&&FGV.profileFor&&FGV.stateOf){var vp=FGV.profileFor(leadKey(l));if(vp)vst=FGV.stateOf(vp)}}catch(e){}FGLead.set({key:leadKey(l),name:s.name,dba:s.dba||'',dot:s.dot||'',city:s.city||'',state:s.state||'',phone:s.phone||'',email:s.email||'',contact:s.contact||'',website:s.website||'',type:leadCat(s),power:s.pu||s.power||'',drivers:s.drivers||'',status:s.status||'',sample:!!s.sample,profileHash:p?p.hash:'',vstate:vst})}catch(e){}}
 function leadAuditOf(l){var a=(S.leadAudit&&S.leadAudit[leadKey(l)])||null;if(!a)a={website:'',socials:'',reviews:'',notes:''};return a}
 function auditState(v){if(v===undefined||v===null||v==='')return 'NOT CHECKED';if(v==='none')return 'NOT FOUND';return 'FOUND'}
 function profileOf(l){return (S.profiles&&S.profiles[leadKey(l)])||null}

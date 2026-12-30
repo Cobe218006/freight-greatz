@@ -904,9 +904,17 @@ async function sealRecord(contents, opts){
     sealedAt: nowISO(),
     prevHash: headHash(),
     hash: "",
+    digest: "",
+    state: "NOT_ANCHORED",
     reviews: []
   };
   rec.hash = await sha256hex(hashInput(canonicalOf(rec), rec.prevHash));
+  /* Uniform sealed-record envelope (id / digest / state / sealedAt), the
+     same field names the app vault uses. digest and state sit OUTSIDE
+     CONTENT_FIELDS, so the canonical form and the sealed digest are
+     byte-identical to before; state is NOT_ANCHORED because this
+     on-device build has no external anchor. */
+  rec.digest = rec.hash;
   S.records.push(rec);
   if(opts.gateRun){ audit("GATE RUN SEALED", rec.id + " · " + rec.reference + " · " + rec.gateStatus); }
   else { audit("SEAL", rec.id + " · " + rec.type + " · " + rec.reference); }
@@ -1383,7 +1391,7 @@ renderRecords();
     var cur = FGLead.get();
     if (!cur || cur.name !== nm) {
       var rf = document.getElementById('fRef');
-      FGLead.set({ name: nm, reference: rf ? rf.value.trim() : '' });
+      FGLead.set({ name: nm, reference: rf ? rf.value.trim() : '', vstate: 'NOT_ANCHORED' });
     }
   });
 })();

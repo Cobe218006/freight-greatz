@@ -704,3 +704,76 @@ own design language and fed by one shared lead.
   unchanged in the workbench files (they never carried them — that
   vocabulary lives in the app and now in fg-lead.js's labeled facts,
   which add PROSPECT · NOT ANCHORED beside a real profile hash only).
+
+## 2026-12-30 — AI consult alignment pass on the workbench redesign (Gemini + DeepSeek)
+
+The owner ordered ChatGPT/DeepSeek/Claude consulted on the redesign
+(ChatGPT has no live lane — OpenAI key never entered — so the round ran
+Gemini + DeepSeek; full text in
+`~/workspace/freight-greatz-github-consults/AI-CONSULT-2026-12-30.md`).
+Both agreed on four points. The shipped redesign (88f5ea60) was audited
+against each; two were already satisfied, two had real gaps, patched here.
+
+- **1. Event-driven lead bus — ALREADY SATISFIED, verified, no churn.**
+  `fg-lead.js` pushes, never polls: `set()`/`clear()` write the record,
+  re-render and fire `fg:leadchange` in the writing document; the
+  `storage` event re-renders the banner in every other same-origin
+  document (shell + any open workbench frame) with no reload; "Change
+  lead" is one postMessage to the parent. No interval anywhere reads
+  lead state (the app's intervals are the map simulation, the recorder
+  timer and run tickers). Proven live in the harness below: a lead set
+  in a shell-side context re-rendered an already-open workbench
+  context's banner on the storage event alone.
+- **2. One banner + ONE cryptographic status pill — banner was already
+  one component; the pill was MISSING from the workbenches, now added.**
+  The shell has always had its pill (`FGV.badgeHtml`: PROSPECT /
+  NOT_ANCHORED / FAIL, colors #8a6d1f / #2456a6 / #b3261e, title "… ·
+  NOT ANCHORED · NOT MINTED ON-CHAIN"); the shared banner carried no
+  status at all. Now `FGLead.pillHTML` renders that same pill (same
+  labels, colors, title tokens; styles `.fgpill` in fg-app.css) inside
+  the one banner, so all four workbenches show it identically. The
+  state is the shell vault profile's own derived state: `fgLeadPublish`
+  now publishes `vstate` from `FGV.stateOf(FGV.profileFor(lead))`
+  (FAIL included — always visible). Fallback never upgrades a lead:
+  sealed profile digest on the record → NOT_ANCHORED, no digest yet →
+  PROSPECT. (Field is `vstate`, not `state` — `state` on a lead record
+  is the US state and stays untouched.) Proof Vault's seal hook now
+  publishes `vstate: 'NOT_ANCHORED'` for the company it just sealed.
+- **3. Canonical hashing untouched + no hash work on lead switch —
+  ALREADY SATISFIED, verified, no churn.** `lib/vault.js` md5 is the
+  recorded `0b9d92a5…`; the vault-client canonical-JSON SHA-256 path is
+  unchanged; `profileOf` on the publish path is a pure lookup of the
+  precomputed digest. The whole lead-switch path (publish, storage
+  event, banner render, PV/OEIP prefills, TEHRI seed, QSM note) is
+  string work only — no hashing anywhere on it; sealing/signing stay
+  async `crypto.subtle` where they already were.
+- **4. Uniform sealed-record envelope — engine records were already
+  uniform; Proof Vault records were missing two envelope fields, now
+  added.** `lib/vault.js` and `vault-client.js` records already share
+  the exact envelope `{id, type, digest, state, fileId, meta, payload,
+  at}`. Proof Vault's own sealed records had `id` and `sealedAt` but
+  the digest lived only under `hash` and there was no `state`. Seal
+  now also sets `digest` (alias of the sealed hash) and
+  `state: "NOT_ANCHORED"` — both OUTSIDE `CONTENT_FIELDS`, so PV's
+  canonical form and every sealed digest are byte-identical to before
+  (verified: the canonical-contract lines are unchanged). OEIP records
+  keep the OEIP protocol envelope (record_id / integrity.content_hash /
+  factual_status / audit.created_at+updated_at) — renaming would break
+  its independent verifier; TEHRI exports its TEHRI-1.0 case protocol
+  and seals nothing; the Quantum Workbench stores nothing by design.
+  Those three are complete for their kind and were not churned.
+- **Verification:** all inline JS blocks `node --check` clean (13/13
+  across the five pages) + fg-lead.js; JSON-LD ×2 parses. Shared-lead
+  harness 17/17, including the live storage-event banner update, all
+  three pill states, the state/vstate non-conflation, clear
+  propagation, and the unchanged prefill/seed/claim round trip.
+  Existing suites still green: vault transport 15/15, profile
+  directory 5/5. Dead-tap differential on greatz.html vs the
+  pre-patch tree: data-act values (with counts), onclick function set
+  and action-handler set all identical — 0 new dead. Honesty strings:
+  no count decreased anywhere and FAIL is unchanged in every file;
+  the only increases are the pill's own labels in fg-lead.js
+  (PROSPECT 1→5, NOT ANCHORED 1→2, NOT MINTED 0→2, FAIL 0→2 — comment
+  + pill title + state key) and the pill's data-state selectors in
+  fg-app.css (PROSPECT 0→1, FAIL 0→1). Workbench files' honesty
+  counts are byte-for-byte what they were.

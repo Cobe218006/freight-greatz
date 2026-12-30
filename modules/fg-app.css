@@ -55,6 +55,10 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sa
 .fglead .fgmeta { color: #8B95A8; }
 .fglead .fgsp { flex: 1; }
 .fglead .fgsample { font: 600 11px ui-monospace, 'SF Mono', Menlo, Consolas, monospace; padding: 2px 7px; border-radius: 3px; background: rgba(245,159,0,.13); color: #F59F00; }
+.fglead .fgpill { font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 9px; color: #fff; white-space: nowrap; }
+.fglead .fgpill[data-state="PROSPECT"] { background: #8a6d1f; }
+.fglead .fgpill[data-state="NOT_ANCHORED"] { background: #2456a6; }
+.fglead .fgpill[data-state="FAIL"] { background: #b3261e; }
 .fglead .fgbtn { border: 1px solid #2A3344; background: #12161E; color: #3DB8F5; border-radius: 8px; padding: 5px 12px; font-weight: 700; font-size: 13px; cursor: pointer; min-height: 32px; }
 .fglead .fgbtn:hover { background: rgba(59,184,245,.14); border-color: #3DB8F5; }
 body.fg-wb-pv > .fglead { margin: 10px 12px 4px; }

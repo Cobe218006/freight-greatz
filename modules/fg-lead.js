@@ -21,6 +21,12 @@
   function esc(s) { return str(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function slug(s) { return str(s).toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24); }
 
+  var STATES = { PROSPECT: 1, NOT_ANCHORED: 1, FAIL: 1 };
+  function vstateOf(raw) {
+    var s = str(raw && raw.vstate).toUpperCase().replace(/\s+/g, '_');
+    return STATES[s] ? s : '';
+  }
+
   function normalize(raw) {
     if (!raw) return null;
     var name = str(raw.name || raw.company).trim();
@@ -37,6 +43,7 @@
       website: str(raw.website || ''), type: str(raw.type || raw.cat || raw.category || ''),
       power: str(raw.power || raw.pu || ''), drivers: str(raw.drivers || ''),
       status: str(raw.status || ''), sample: !!raw.sample,
+      vstate: vstateOf(raw),
       profileHash: str(raw.profileHash || ''), reference: str(raw.reference || ''),
       at: str(raw.at || '')
     };
@@ -122,6 +129,28 @@
     return 'Working lead carried in from Freight Greatz: ' + l.name + (l.loc ? ' · ' + l.loc : '') + (l.dot ? ' · US DOT ' + l.dot : '') + '. Evidence fingerprinted in this workbench is for this lead. This workbench stores nothing — the lead record stays in the app, not here.';
   }
 
+  /* ---------- the one cryptographic status pill ----------
+     Same labels, colors and title tokens as the app's own profile badge
+     (FGV.badgeHtml in the shell): PROSPECT (profile ensured, nothing
+     sealed yet) / NOT_ANCHORED (sealed on-device, no external anchor) /
+     FAIL (integrity failure — always shown, never hidden). The state is
+     the shell vault profile's own derived state when the shell publishes
+     the lead (vstate); the fallback never upgrades a lead: a sealed
+     profile digest on the record means NOT_ANCHORED, no digest yet
+     means PROSPECT. NOT MINTED ON-CHAIN always — mintedOnChain is false
+     on every profile this app creates. */
+  function stateOf(l) {
+    if (!l) return '';
+    if (l.vstate && STATES[l.vstate]) return l.vstate;
+    return l.profileHash ? 'NOT_ANCHORED' : 'PROSPECT';
+  }
+  function pillHTML(l) {
+    var st = stateOf(l);
+    if (!st) return '';
+    var title = 'Proof Vault profile' + (l.profileHash ? ' · integrity hash ' + l.profileHash.slice(0, 12) + '…' : '') + ' · NOT ANCHORED · NOT MINTED ON-CHAIN';
+    return '<span class="fgpill" data-state="' + st + '" title="' + esc(title) + '">' + st.replace('_', ' ') + '</span>';
+  }
+
   /* ---------- the slim lead banner ---------- */
   function bannerHTML(l) {
     if (!l) {
@@ -133,6 +162,7 @@
     return '<span class="fglab">Current lead</span>' +
       '<b class="fgname">' + esc(l.name) + '</b>' +
       (l.sample ? '<span class="fgsample">SAMPLE</span>' : '') +
+      pillHTML(l) +
       (meta ? '<span class="fgmeta">' + esc(meta) + '</span>' : '') +
       '<span class="fgsp"></span><button type="button" class="fgbtn" data-fg-change>Change lead</button>';
   }
@@ -170,6 +200,7 @@
 
   window.FGLead = {
     KEY: KEY, get: get, set: set, clear: clear, normalize: normalize,
+    stateOf: stateOf, pillHTML: pillHTML,
     facts: facts, claimText: claimText, tehriSeed: tehriSeed,
     prefillPV: prefillPV, prefillOEIP: prefillOEIP, qsmNote: qsmNote,
     mount: renderAll, changeLead: changeLead
