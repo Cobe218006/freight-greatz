@@ -121,6 +121,293 @@
 </head>
 <body>
 <div id="root"></div>
+<script src="modules/fg-lead.js"></script>
+<script>
+/* Freight Greatz — Cloud9 ISR filing bridge.
+   The user's rule (2027-01-01): any information found within Cloud9 is
+   uploaded into the lead, and copying the full report also builds the
+   customer audit packet (+ demo website when the site is missing/poor).
+   greatz.html keeps that data in its state S, persisted at localStorage
+   key 'fg-greatz-v1': S.leadReport[key]={at,text}, S.leadPacket[key]=
+   {at,verdict,demo}, S.leadInfo[key]=overlay of filled contact fields,
+   S.leadAudit[key]={website,socials,reviews,notes}; key = leadKey(lead)
+   = DOT if present, else company name — the same key fgLeadPublish puts
+   on the shared working-lead snapshot at 'fg.currentLead.v1'.
+   This bridge read-modify-writes ONLY those entries for the one lead.
+   Filled fields are empty-only, never overwriting (leadShown semantics:
+   the bank record shows through the overlay). AI research is labeled
+   UNVERIFIED with source + date. The demo is labeled DEMO — NOT A LIVE
+   SITE on its face. A pay link appears only when S.payLink is set.
+   Because greatz.html holds S in memory while it is open, a later save
+   there can overwrite a filing made here; every filing is therefore
+   also kept under 'c9_filed', and repair() re-files any entry that went
+   missing (fill-only — repair never overwrites what greatz holds). */
+window.FGBridge = (function () {
+  'use strict';
+  var LS = 'fg-greatz-v1';
+  var CL = 'fg.currentLead.v1';
+  var FILED = 'c9_filed';
+
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function fmtPhone(p) { var d = String(p || '').replace(/\D/g, ''); if (d.length === 11 && d.charAt(0) === '1') d = d.slice(1); if (d.length === 10) return '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6); return String(p || ''); }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function parseKey(k) { try { var v = lsGet(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+
+  /* Same offers and demo feature list as greatz.html (OFFERS / demoFeatures) —
+     the packet a customer sees is identical whichever side of Cloud9 builds it. */
+  var OFFERS = [
+    { id: 'pkg', name: 'AI Visibility + Lead Package', price: '$2,000–$3,000/mo', blurb: 'Your business gets found when customers ask AI and Google — profiles, listings and content built and kept current, with fresh leads filed to your bank.' },
+    { id: 'm5', name: '5 qualified meetings', price: '$1,000–$1,500', blurb: 'Five booked, qualified meetings with the kind of customers you name. You take the meetings; we fill the calendar.' },
+    { id: 'm10', name: '10 qualified meetings', price: '$2,000–$2,500', blurb: 'Ten booked, qualified meetings. Same deal, bigger week.' }
+  ];
+  function demoFeatures() {
+    return ['Mobile-first design — loads fast on the phones your customers actually use',
+      'Click-to-call and a request-a-quote form on every page — every request lands in the Freight Greatz lead system, answered fast',
+      'Your cryptographic profile on display — verified credentials and proof records a customer can check',
+      'Built to be found: Google-ready and AI-ready structure (schema, llms.txt, listings kept in step) so search and AI name your business',
+      'Services and service-area pages written from your real record — no invented claims',
+      'Reviews and proof section — your sealed delivery records do the talking',
+      'Your picture, your logo, your colors — your business, not a template with your name pasted in'];
+  }
+
+  function loadS() { var S = parseKey(LS); return (S && typeof S === 'object' && !Array.isArray(S)) ? S : null; }
+  /* Mirrors greatz.html save(): same key, same _r/_ll/img strip. */
+  function saveS(S) { return lsSet(LS, JSON.stringify(S, function (k, v) { return (k === '_r' || k === '_ll' || k === 'img') ? undefined : v; })); }
+
+  function getWorkLead() {
+    try { if (window.FGLead && FGLead.get) { var l = FGLead.get(); if (l) return l; } } catch (e) {}
+    var raw = parseKey(CL);
+    if (!raw || !raw.name) return null;
+    return raw;
+  }
+
+  function leadKeyOf(rec) { if (!rec) return ''; return String(rec.dot || '') || String(rec.name || ''); }
+  function leadLoc(rec) { if (!rec) return ''; if (rec.loc) return String(rec.loc); return [rec.city || '', rec.state || ''].filter(Boolean).join(', '); }
+
+  /* greatz.html leadShown(): the on-device overlay (S.leadInfo) merged over the record. */
+  function shownOf(S, rec) {
+    var m = {}, k;
+    if (rec) for (k in rec) m[k] = rec[k];
+    if (S) {
+      var o = (S.leadInfo && S.leadInfo[leadKeyOf(rec)]) || null;
+      if (o) ['phone', 'email', 'contact', 'note', 'website', 'dot', 'linkedin'].forEach(function (f) { if (o[f]) m[f] = o[f]; });
+    }
+    return m;
+  }
+
+  /* siteVerdict() ported to the ISR's own evidence: the live scrape either
+     loaded the homepage (fetched) or it did not, and the audit's own gap
+     signals stand in for the crawl/stack. 'none' is only claimed when no
+     website exists anywhere on the record or the audit. */
+  function computeVerdict(ev, shown) {
+    var url = String((shown && shown.website) || '');
+    if (ev && ev.domain && !url) url = 'https://' + ev.domain;
+    if (!ev || !ev.ran) {
+      if (!url) return { state: 'unknown', why: 'No audit evidence on file yet — the website check runs with the audit.' };
+      return { state: 'unknown', why: 'A website is on record (' + url + ') but no Cloud9 audit evidence is on file for it yet.', url: url };
+    }
+    if (!url && !ev.domain) return { state: 'none', why: 'Verified across the audit evidence: no website found for this business.' };
+    if (!ev.fetched) return { state: 'poor', why: 'A website is on record (' + url + ') but the Cloud9 audit could not load it through its fetch lanes — from a customer\u2019s side that can be a broken front door.', url: url };
+    var gaps = (ev.gaps || []).filter(function (g) { return /meta|h1|schema|tag|pixel|analytics/i.test(String(g)); });
+    if (gaps.length) return { state: 'poor', why: 'The site exists (' + url + ') but the audit flags it: ' + gaps.join(' · '), url: url };
+    return { state: 'ok', why: 'A website is live and the audit found no website-level gaps on it (' + url + ').', url: url };
+  }
+
+  /* custFindings() ported to ISR evidence only: a finding is included only
+     when this audit actually produced it. The ISR runs no AI-naming check
+     and no FMCSA lookup, so neither is ever claimed here. */
+  function buildFindings(rec, shown, ev, verdict) {
+    var out = [];
+    out.push({ k: 'Website', t: verdict.state === 'none' ? 'No website found — verified across the audit evidence. Every customer who searches for you lands nowhere.' : verdict.state === 'poor' ? ('Your website is working against you — ' + verdict.why) : verdict.state === 'ok' ? ('Website live: ' + verdict.url) : 'Website not verified yet.' });
+    if (ev && ev.ran && ev.fetched && ev.gaps && ev.gaps.length) {
+      out.push({ k: 'Tracking & findability gaps', t: 'The audit of your own homepage found: ' + ev.gaps.join(' · ') + '. Each one is a place customers and AI look for you and find less than they should.' });
+    }
+    if (ev && ev.ran && ev.fetched) {
+      var soc = ev.socials || [];
+      out.push({ k: 'Social & listings', t: soc.length ? ('Found linked from your website: ' + soc.join(', ') + '. Every one of them should point at the same verified profile.') : 'No social profiles are linked from your website — LinkedIn included. For a freight business, that is invisible.' });
+    }
+    return out;
+  }
+
+  /* custPacketText() ported: same sections, same offers, same how-it-works.
+     The pay link appears only when the owner has set S.payLink in
+     greatz.html; otherwise the packet says NOT CONNECTED, in the open. */
+  function buildPacketText(rec, shown, ev, verdict, demo, payLink, at) {
+    var out = ['YOUR FREIGHT GREATZ AUDIT — ' + rec.name, 'Prepared by Freight Greatz · Under Promising and Over Delivering', ''];
+    buildFindings(rec, shown, ev, verdict).forEach(function (f) { out.push(f.k + ': ' + f.t); });
+    out.push('', 'WHAT YOU CAN GET:');
+    OFFERS.forEach(function (o) { out.push(' - ' + o.name + ' — ' + o.price + '. ' + o.blurb); });
+    if (demo) {
+      out.push('', 'YOUR DEMO WEBSITE: we built you a free demo of the website we would create for you' + (verdict.state === 'poor' ? ' — because your current site is costing you customers' : ' — because you have no website today') + '. It comes with:');
+      demoFeatures().forEach(function (f) { out.push(' - ' + f); });
+      out.push('The demo file is attached / was downloaded with this packet.');
+    }
+    out.push('', 'HOW IT WORKS:', '1. Your free cryptographic profile is created — your verified facts, sealed with proof.', '2. The profile and your site are built to be found — Google and AI read verified facts.', '3. Leads land in one system and get answered fast.', '4. Every load closes with a proof record anyone can check.', '', 'GET STARTED: call (702) 279-7682 or reply to this email.' + (payLink ? (' Pay and start online: ' + payLink) : ''));
+    if (!payLink) out.push('', 'Online pay link: NOT CONNECTED — getting started runs through the call until the link lands.');
+    out.push('', 'Findings are from your Cloud9 audit of ' + String(at || '').slice(0, 10) + '. The audit\u2019s AI research is UNVERIFIED until checked against the source; anything the audit could not check says so — nothing is padded in.');
+    return out.join('\n');
+  }
+
+  /* demoSiteHtml() ported: built only from the lead's own record (the
+     shown record — bank fields plus the on-device overlay), labeled DEMO
+     on its face, never presented as their live site. */
+  function buildDemoHtml(name, shown) {
+    var s = shown || {}, loc = leadLoc(s) || '';
+    var feats = demoFeatures().map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('');
+    return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>' + esc(name) + ' — DEMO website preview by Freight Greatz</title>\n<style>body{margin:0;font-family:system-ui,Arial,sans-serif;background:#0A1428;color:#EBF8FF}header{padding:28px 20px;background:#070D1D;border-bottom:3px solid #3DB8F5}.wrap{max-width:860px;margin:0 auto;padding:0 20px}h1{margin:4px 0;font-size:30px}.demo{background:#C69A51;color:#141414;font-weight:700;text-align:center;padding:8px;font-size:13px;letter-spacing:.06em}.hero{padding:34px 0 8px}.btn{display:inline-block;background:#3DB8F5;color:#04121F;font-weight:700;padding:12px 20px;border-radius:10px;text-decoration:none;margin:10px 10px 0 0}.card{background:#101E38;border:1px solid #22355A;border-radius:12px;padding:16px;margin:14px 0}li{margin:7px 0;line-height:1.45}footer{padding:22px 20px;color:#9FB8D8;font-size:13px}</style>\n</head>\n<body>\n'
+      + '<div class="demo">DEMO — A PREVIEW OF THE WEBSITE FREIGHT GREATZ WOULD BUILD FOR ' + esc(String(name).toUpperCase()) + '. NOT A LIVE SITE.</div>\n'
+      + '<header><div class="wrap"><div style="color:#3DB8F5;font-weight:700;letter-spacing:.08em">' + esc(loc || ' ') + '</div><h1>' + esc(name) + '</h1><div>' + esc(s.type || 'Freight & delivery services') + '</div>'
+      + (s.phone ? '<a class="btn" href="tel:' + esc(String(s.phone).replace(/[^+0-9]/g, '')) + '">Call ' + esc(fmtPhone(s.phone)) + '</a>' : '')
+      + (s.email ? '<a class="btn" href="mailto:' + esc(s.email) + '">Email us</a>' : '')
+      + '</div></header>\n<div class="wrap">\n'
+      + '<div class="hero"><h2>Freight moved right, proof on every load.</h2><p>This home page is generated from ' + esc(name) + '\u2019s own Freight Greatz record — the same verified facts that feed their cryptographic profile and their AI visibility.</p></div>\n'
+      + '<div class="card"><h3>What this website comes with</h3><ul>' + feats + '</ul></div>\n'
+      + '<div class="card"><h3>Verified profile</h3><p>' + esc(name) + ' holds a cryptographic profile with Freight Greatz — credentials and delivery records sealed with SHA-256 fingerprints, readable by customers and by AI. A seal proves a record is unchanged, never that a claim is true — that honesty is the point.</p></div>\n'
+      + '<div class="card"><h3>Request a quote</h3><p>On the live build, this form sends straight into the Freight Greatz lead system — no inbox black hole. (In this demo the form is a picture of the real thing.)</p></div>\n'
+      + '</div>\n<footer><div class="wrap">Demo built free by Freight Greatz · Under Promising and Over Delivering · (702) 279-7682 · jc@freightgreatz.com</div></footer>\n</body>\n</html>';
+  }
+
+  /* The filing itself. input: {reportText, ev, target, at}.
+     target is the lead record to file onto (the shared working-lead
+     snapshot when one is set; otherwise the audited company's identity). */
+  function fileAudit(input) {
+    input = input || {};
+    var at = input.at || new Date().toISOString();
+    var target = input.target || {};
+    var ev = input.ev || null;
+    var name = String(target.name || (ev && ev.title) || (ev && ev.domain) || '');
+    if (!name) return { ok: false, why: 'no-lead' };
+    var rec = {}, k0;
+    for (k0 in target) rec[k0] = target[k0];
+    rec.name = name;
+    var key = leadKeyOf(rec);
+    if (!key) return { ok: false, why: 'no-lead' };
+
+    var S = loadS();
+    var shown = shownOf(S, rec);
+    var cur = (S && S.leadInfo && S.leadInfo[key]) || {};
+
+    /* Filled fields: only what this audit's own live scrape of the
+       company's website produced — website (the audited domain), public
+       email, public phone, LinkedIn URL. Empty fields only, never
+       overwriting the record or the overlay (ddWriteBack/gWriteBack
+       semantics). The roleplay persona name is invented for practice and
+       is NEVER filed as a contact; the ISR runs no FMCSA lookup, so no
+       DOT is ever filed from here. */
+    var cand = [];
+    if (ev && ev.ran) {
+      var src = 'Cloud9 ISR live scrape of ' + (ev.domain || 'the company website') + ' ' + at.slice(0, 10);
+      if (ev.domain) cand.push({ field: 'website', value: 'https://' + ev.domain, source: src });
+      if (ev.emails && ev.emails.length) cand.push({ field: 'email', value: ev.emails[0], source: src });
+      if (ev.phones && ev.phones.length) cand.push({ field: 'phone', value: ev.phones[0], source: src });
+      if (ev.linkedin) cand.push({ field: 'linkedin', value: ev.linkedin, source: src });
+    }
+    var info = {}, filled = [];
+    cand.forEach(function (c) {
+      var v = String(c.value || '').trim();
+      if (v && !shown[c.field] && !cur[c.field] && !info[c.field]) { info[c.field] = v; filled.push({ field: c.field, value: v, source: c.source, at: at }); }
+    });
+
+    var verdict = computeVerdict(ev, shown);
+    var demo = (verdict.state === 'none' || verdict.state === 'poor');
+    var payLink = S ? String(S.payLink || '') : '';
+    var shown2 = {}, k1;
+    for (k1 in shown) shown2[k1] = shown[k1];
+    Object.keys(info).forEach(function (f) { shown2[f] = info[f]; });
+
+    var packetText = buildPacketText(rec, shown2, ev, verdict, demo, payLink, at);
+    var reportEntry = { at: at, text: String(input.reportText || ''), source: 'Cloud9 ISR', filled: filled };
+    var packetEntry = { at: at, verdict: verdict.state, demo: demo, text: packetText, source: 'Cloud9 ISR' };
+    if (demo) packetEntry.demoHtml = buildDemoHtml(name, shown2);
+
+    var noteLine = 'Cloud9 ISR audit ' + at.slice(0, 10) + ': ' + (filled.length
+      ? ('uploaded ' + filled.length + ' field(s) into the lead — ' + filled.map(function (x) { return x.field + ' (' + x.source + ')'; }).join(' · '))
+      : 'nothing new — the lead already holds what the audit found');
+
+    var stored = false;
+    if (S) {
+      if (!S.leadInfo || typeof S.leadInfo !== 'object') S.leadInfo = {};
+      if (!S.leadAudit || typeof S.leadAudit !== 'object') S.leadAudit = {};
+      if (!S.leadReport || typeof S.leadReport !== 'object') S.leadReport = {};
+      if (!S.leadPacket || typeof S.leadPacket !== 'object') S.leadPacket = {};
+      if (filled.length) S.leadInfo[key] = Object.assign({}, cur, info);
+      var a = S.leadAudit[key] || { website: '', socials: '', reviews: '', notes: '' };
+      var na = { website: a.website || '', socials: a.socials || '', reviews: a.reviews || '', notes: a.notes || '' };
+      if (info.website) na.website = info.website;
+      if (ev && ev.socials && ev.socials.length) na.socials = ev.socials.join(', ');
+      na.notes = (na.notes ? na.notes + '\n' : '') + noteLine;
+      S.leadAudit[key] = na;
+      S.leadReport[key] = reportEntry;
+      S.leadPacket[key] = packetEntry;
+      stored = saveS(S);
+    }
+
+    /* Durable copy of the filing, so repair() can restore it if the
+       parent app's in-memory state saves over the shared blob. */
+    try {
+      var filed = parseKey(FILED) || {};
+      filed[key] = { at: at, report: reportEntry, packet: packetEntry, info: info, auditNote: noteLine, website: info.website || '', socials: (ev && ev.socials) ? ev.socials.join(', ') : '' };
+      lsSet(FILED, JSON.stringify(filed));
+    } catch (e) {}
+
+    return { ok: true, key: key, name: name, filled: filled, verdict: verdict.state, demo: demo, stored: stored, packetText: packetText, demoHtml: packetEntry.demoHtml || '' };
+  }
+
+  /* Re-file any ISR filing that a later greatz.html save overwrote.
+     Fill-only: an entry greatz currently holds is never replaced. */
+  function repair() {
+    var S = loadS(); if (!S) return false;
+    var filed = parseKey(FILED); if (!filed) return false;
+    var changed = false;
+    Object.keys(filed).forEach(function (key) {
+      var f = filed[key]; if (!f) return;
+      if (!S.leadReport || typeof S.leadReport !== 'object') S.leadReport = {};
+      if (!S.leadPacket || typeof S.leadPacket !== 'object') S.leadPacket = {};
+      if (!S.leadInfo || typeof S.leadInfo !== 'object') S.leadInfo = {};
+      if (!S.leadAudit || typeof S.leadAudit !== 'object') S.leadAudit = {};
+      if (!S.leadReport[key] && f.report) { S.leadReport[key] = f.report; changed = true; }
+      if (!S.leadPacket[key] && f.packet) { S.leadPacket[key] = f.packet; changed = true; }
+      if (f.info && Object.keys(f.info).length) {
+        var cur = S.leadInfo[key] || {}, add = {};
+        Object.keys(f.info).forEach(function (fld) { if (!cur[fld]) add[fld] = f.info[fld]; });
+        if (Object.keys(add).length) { S.leadInfo[key] = Object.assign({}, cur, add); changed = true; }
+      }
+      if (f.auditNote) {
+        var a = S.leadAudit[key] || { website: '', socials: '', reviews: '', notes: '' };
+        if (String(a.notes || '').indexOf(f.auditNote) === -1) {
+          var na = { website: a.website || '', socials: a.socials || '', reviews: a.reviews || '', notes: (a.notes ? a.notes + '\n' : '') + f.auditNote };
+          if (f.website && !na.website) na.website = f.website;
+          if (f.socials && !na.socials) na.socials = f.socials;
+          S.leadAudit[key] = na; changed = true;
+        }
+      }
+    });
+    if (changed) saveS(S);
+    return changed;
+  }
+
+  /* For the Download demo website button: rebuild the demo from the
+     lead's current shown record whenever the verdict is none/poor. */
+  function demoFor(target, ev) {
+    var S = loadS();
+    var rec = target || {};
+    var shown = shownOf(S, rec);
+    var verdict = computeVerdict(ev, shown);
+    var demo = (verdict.state === 'none' || verdict.state === 'poor');
+    return { verdict: verdict.state, why: verdict.why, html: demo ? buildDemoHtml(String(rec.name || shown.name || ''), shown) : '' };
+  }
+
+  return {
+    OFFERS: OFFERS, demoFeatures: demoFeatures,
+    loadS: loadS, saveS: saveS, getWorkLead: getWorkLead,
+    leadKeyOf: leadKeyOf, leadLoc: leadLoc, shownOf: shownOf,
+    computeVerdict: computeVerdict, buildFindings: buildFindings,
+    buildPacketText: buildPacketText, buildDemoHtml: buildDemoHtml,
+    fileAudit: fileAudit, repair: repair, demoFor: demoFor, esc: esc
+  };
+})();
+</script>
 <script type="text/babel">
 const { useState, useEffect, useRef } = React;
 
@@ -272,6 +559,44 @@ function App() {
   const [leads, setLeads] = useState(() => store.get('c9_leads', []));
   const [toast, setToast] = useState('');
   const lastProvider = useRef('');
+
+  // ---- Lead filing (FGBridge): working lead + audit evidence + last filing ----
+  const [workLead, setWorkLead] = useState(() => { try { return window.FGBridge ? FGBridge.getWorkLead() : null; } catch { return null; } });
+  const [ev, setEv] = useState(() => store.get('c9_ev', null));
+  const [filedInfo, setFiledInfo] = useState(null);
+  useEffect(() => { store.set('c9_ev', ev); }, [ev]);
+  useEffect(() => {
+    try { if (window.FGBridge) FGBridge.repair(); } catch {}
+    try { if (window.FGLead && FGLead.mount) FGLead.mount(); } catch {}
+    const refresh = () => { try { setWorkLead(window.FGBridge ? FGBridge.getWorkLead() : null); } catch {} };
+    const onStorage = (e) => {
+      if (e.key === 'fg-greatz-v1') { try { if (window.FGBridge) FGBridge.repair(); } catch {} }
+      if (e.key === 'fg.currentLead.v1') refresh();
+    };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('fg:leadchange', refresh);
+    return () => { window.removeEventListener('storage', onStorage); window.removeEventListener('fg:leadchange', refresh); };
+  }, []);
+  useEffect(() => {
+    if (workLead && workLead.website && !domain) {
+      const host = String(workLead.website).replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+      if (host) setDomain(host);
+    }
+  }, [workLead]);
+
+  const resolveTarget = () => {
+    if (workLead && workLead.name) return { ...workLead };
+    const host = String(domain || '').replace(/^https?:\/\//, '').replace(/\/$/, '').split('/')[0];
+    return { name: company || host || '', website: host ? 'https://' + host : '', dot: '' };
+  };
+  const fileAuditNow = (reportText, evObj, target) => {
+    try {
+      if (!window.FGBridge) return null;
+      const sum = FGBridge.fileAudit({ reportText, ev: evObj, target, at: new Date().toISOString() });
+      if (sum && sum.ok) setFiledInfo(sum);
+      return sum;
+    } catch (e) { console.warn('fileAudit', e); return null; }
+  };
 
   useEffect(() => { store.setStr('c9_gemini', geminiKey); }, [geminiKey]);
   useEffect(() => { store.setStr('c9_grok', grokKey); }, [grokKey]);
@@ -652,6 +977,36 @@ function App() {
         }
       } catch {}
 
+      // Filing evidence: what the live scrape of the company's own site
+      // actually produced — public email / phone / LinkedIn / socials and
+      // the audit's gap signals. This (not the AI prose, and never the
+      // invented roleplay persona) is what gets filed into the lead.
+      const evLinks = links.slice();
+      const mailtos = evLinks.filter(h => /^mailto:/i.test(h)).map(h => h.replace(/^mailto:/i, '').split('?')[0]);
+      const tels = evLinks.filter(h => /^tel:/i.test(h)).map(h => h.replace(/^tel:/i, ''));
+      const emailRx = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+      const foundEmails = Array.from(new Set([...mailtos, ...((body || '').match(emailRx) || [])]))
+        .filter(e => !/example\.|sentry|wixpress|\.(png|jpe?g|gif|svg)$/i.test(e) && !/@\d/.test(e)).slice(0, 3);
+      const foundPhones = Array.from(new Set([...tels.map(t => t.replace(/[^\d+]/g, '')).filter(t => t.replace(/\D/g, '').length >= 7), ...((body || '').match(/\(\d{3}\)\s*\d{3}[- ]\d{4}/g) || [])])).slice(0, 3);
+      const socMap = [['facebook', 'facebook.com'], ['instagram', 'instagram.com'], ['linkedin', 'linkedin.com'], ['youtube', 'youtube.com'], ['x', 'x.com'], ['x', 'twitter.com'], ['tiktok', 'tiktok.com']];
+      const foundSocials = []; let foundLinkedin = '';
+      evLinks.forEach(h => {
+        const low = String(h).toLowerCase();
+        socMap.forEach(([n, frag]) => { if (low.includes(frag) && !foundSocials.includes(n)) foundSocials.push(n); });
+        if (low.includes('linkedin.com/') && !foundLinkedin && /^https?:\/\//i.test(h)) foundLinkedin = h;
+      });
+      const evGaps = [];
+      if (html) {
+        const hlow = html.toLowerCase();
+        if (!desc && !ogDesc) evGaps.push('Meta description missing or weak');
+        if (!h1) evGaps.push('No clear H1 detected');
+        if (!hlow.includes('gtm') && !hlow.includes('googletagmanager') && !hlow.includes('gtag(') && !hlow.includes('google-analytics')) evGaps.push('Google tag / GTM not clearly detected');
+        if (!hlow.includes('facebook.net') && !hlow.includes('fbevents')) evGaps.push('Meta Pixel not clearly detected');
+        if (!hlow.includes('application/ld+json')) evGaps.push('JSON-LD schema not detected');
+      }
+      const evObj = { ran: true, at: new Date().toISOString(), domain: d, fetched: !!html, title: title || ogTitle || '', emails: foundEmails, phones: foundPhones, linkedin: foundLinkedin, socials: foundSocials, gaps: evGaps };
+      setEv(evObj);
+
       const fileBlock = fileContext ? `\n\nUPLOADED FILE CONTEXT (use where relevant):\n${fileContext.slice(0, 5000)}` : '';
       const evidence = `LIVE SITE DATA for ${d}:
 - Title: ${title || 'n/a'}
@@ -778,6 +1133,10 @@ A practical operator who is time-poor, mildly skeptical of agency calls, and res
       setTalking(extract(report, 'CALL TALKING POINTS') || '');
       setCompany(title || ogTitle || d);
 
+      // His rule: an audit that completes inside Cloud9 files itself into
+      // the lead — full report, filled fields, customer packet, demo site.
+      const auditSum = fileAuditNow(report, evObj, (() => { try { return (window.FGBridge && FGBridge.getWorkLead()) || null; } catch { return null; } })() || { name: title || ogTitle || d, website: 'https://' + d, dot: '' });
+
       const persona = extract(report, 'PROSPECT PERSONA');
       const name = NAMES.f[Math.floor(Math.random()*NAMES.f.length)] + ' ' + NAMES.l[Math.floor(Math.random()*NAMES.l.length)];
       setProspectName(name);
@@ -801,7 +1160,11 @@ A practical operator who is time-poor, mildly skeptical of agency calls, and res
       setMessages([{ role:'prospect', text: greet }]);
       setQual(QUAL.map(q => ({...q, done:false})));
       setBooked(false);
-      showToast('Audit ready — open Roleplay');
+      showToast(auditSum && auditSum.ok
+        ? (auditSum.stored
+          ? `Audit ready — filed to ${auditSum.name}: report + packet${auditSum.demo ? ' + demo site' : ''}${auditSum.filled && auditSum.filled.length ? ` + ${auditSum.filled.length} field(s)` : ''}`
+          : 'Audit ready — filing kept in this panel (open Freight Greatz once so it lands on the lead)')
+        : 'Audit ready — open Roleplay');
       setTab('roleplay');
       setTimeout(() => speak(greet), 400);
     } catch (e) {
@@ -810,6 +1173,37 @@ A practical operator who is time-poor, mildly skeptical of agency calls, and res
     } finally {
       setLoading(false);
     }
+  };
+
+  // ---- Copy full report = copy + file into the lead + build the packet ----
+  const copyAndFile = () => {
+    if (navigator.clipboard) navigator.clipboard.writeText(fullReport).then(() => {}, () => {});
+    const host = String(domain || '').replace(/^https?:\/\//, '').replace(/\/$/, '').split('/')[0];
+    const evUse = (ev && ev.ran && (!host || ev.domain === host)) ? ev : null;
+    const sum = fileAuditNow(fullReport, evUse, resolveTarget());
+    if (sum && sum.ok) {
+      const parts = ['report', 'packet'];
+      if (sum.demo) parts.push('demo site');
+      if (sum.filled && sum.filled.length) parts.push(sum.filled.length + ' field' + (sum.filled.length > 1 ? 's' : ''));
+      showToast(sum.stored
+        ? `Report copied + filed to ${sum.name}: ${parts.join(', ')}`
+        : 'Report copied — filing kept in this panel (open Freight Greatz once so it lands on the lead)');
+    } else {
+      showToast('Report copied');
+    }
+  };
+
+  const downloadDemo = () => {
+    try {
+      const r = window.FGBridge ? FGBridge.demoFor(resolveTarget(), ev) : null;
+      const html = (filedInfo && filedInfo.demoHtml) || (r && r.html) || '';
+      if (!html) return showToast('No demo for this lead — the audit verdict is not missing/poor');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+      a.download = 'demo-website-' + String(company || domain || 'lead').replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.html';
+      a.click();
+      showToast('Demo website downloaded — a labeled preview, built from their record');
+    } catch (e) { showToast('Demo download failed'); }
   };
 
   // ---- Roleplay ----
@@ -1269,6 +1663,7 @@ Spoken buyer words only.`;
   };
 
   // ---- UI ----
+  const curDemo = (() => { try { return window.FGBridge ? FGBridge.demoFor(resolveTarget(), ev) : null; } catch { return null; } })();
   return (
     <div className="shell">
       {toast && <div className="toast">{toast}</div>}
@@ -1288,6 +1683,21 @@ Spoken buyer words only.`;
           <div>
             <h2>Deep dive audit</h2>
             <p className="sub">Real domain → live scrape + AI audit → persona seeded for roleplay</p>
+
+            <div className="card">
+              <div data-fg-lead-banner></div>
+              <p style={{fontSize:12, color:'var(--muted)', marginTop:8}}>
+                {workLead
+                  ? <>Filings from this panel — the full report, the fields the audit fills, the customer packet and any demo site — land on <strong>{workLead.name}</strong>. Copy full report files everything, every time.</>
+                  : 'No working lead set. Open a lead in Freight Greatz and it follows you into this panel — filings then land on that lead. Without one, a filing keys to the audited company name.'}
+              </p>
+              {filedInfo && filedInfo.ok && (
+                <p style={{fontSize:12, marginTop:6}}>
+                  <span className="badge ok">Filed to {filedInfo.name}</span>{' '}
+                  <span style={{color:'var(--muted)'}}>report + packet{filedInfo.demo ? ' + demo site' : ''}{filedInfo.filled && filedInfo.filled.length ? ` · ${filedInfo.filled.length} field(s) uploaded` : ''} · verdict {String(filedInfo.verdict || '').toUpperCase()}</span>
+                </p>
+              )}
+            </div>
 
             <div className="card">
               <h3><i className="fas fa-key"/> API connection</h3>
@@ -1357,7 +1767,8 @@ Spoken buyer words only.`;
                 {talking && <div className="audit-block"><strong>Talking points</strong>{'\n'}{talking}</div>}
                 <div className="row">
                   <button className="btn good" onClick={()=>setTab('roleplay')}><i className="fas fa-headset"/> Start roleplay</button>
-                  {fullReport && <button className="btn ghost" onClick={()=>navigator.clipboard.writeText(fullReport).then(()=>showToast('Report copied'))}>Copy full report</button>}
+                  {fullReport && <button className="btn ghost" onClick={copyAndFile}><i className="fas fa-copy"/> Copy full report</button>}
+                  {fullReport && curDemo && curDemo.html && <button className="btn ghost" onClick={downloadDemo}><i className="fas fa-download"/> Download demo website</button>}
                 </div>
               </div>
             )}
