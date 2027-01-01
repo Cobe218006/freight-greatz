@@ -4601,6 +4601,16 @@ function ctxSummary(){
 }
 function bankCodeFn(){return bankCode()}
 async function apiAI(path,opts){opts=opts||{};var h={'x-bank-code':bankCode()};if(opts.body)h['content-type']='application/json';var r=await fetch(path,{method:opts.method||'GET',headers:h,body:opts.body?JSON.stringify(opts.body):undefined});var j=null;try{j=await r.json()}catch(e){}return {r:r,j:j}}
+/* HubSpot server lane — a Supabase Edge Function holds the HubSpot token on
+   the server; the app never sees it. Until the function is deployed, the
+   gateway answers 404 and the app says so plainly instead of guessing. */
+async function hsCall(opts){opts=opts||{};var cfg=null;try{cfg=window.FG_SUPABASE?FG_SUPABASE.getConfig():null}catch(e){}
+ if(!cfg||!cfg.url||!cfg.anonKey)return {r:{ok:false,status:0},j:{connected:false,sent:false,message:'Supabase is not reachable from this device, so the HubSpot lane cannot be reached.'}};
+ var h={'apikey':cfg.anonKey,'Authorization':'Bearer '+cfg.anonKey};if(opts.body)h['content-type']='application/json';
+ var r=await fetch(cfg.url+'/functions/v1/hubspot',{method:opts.method||'GET',headers:h,body:opts.body?JSON.stringify(opts.body):undefined});
+ var j=null;try{j=await r.json()}catch(e){}
+ if(r.status===404)j={connected:false,sent:false,message:'The HubSpot lane is not deployed on the server yet.'};
+ return {r:r,j:j}}
 function aiErrText(res){var r=res&&res.r,j=res&&res.j;if(!r||!r.status)return 'Could not reach the AI service. Host this app with the site /api folder.';if(r.status===404&&!j)return 'AI service not found. Host this app with the site /api folder.';if(r.status===401)return 'Wrong or missing access code. Enter it in Profile.';if(r.status===429)return 'Too many AI calls too fast — wait a minute and try again.';return (j&&j.message)||('AI request failed (HTTP '+r.status+').')}
 async function loadProviders(){
  if(typeof fgSbOn==='function'&&fgSbOn()){AI.provs={openai:{configured:false},xai:{configured:false},voice:false};AI.err='';await loadModels();renderIf('ai');renderIf('profile');return}
@@ -6277,7 +6287,7 @@ async function runCodeTest(){
 async function testEverything(){
  toast('Testing everything — real checks only…');
  var jobs=[];
- jobs.push((async function(){HS.state='loading';try{var x=await apiAI('/api/hubspot');var j=x.j||{};if(j.connected){HS.state='connected';HS.msg=''}else{HS.state='off';HS.msg=j.message||'Not connected.'}}catch(e){HS.state='off';HS.msg='Could not reach the server to check HubSpot.'}})());
+ jobs.push((async function(){HS.state='loading';try{var x=await hsCall();var j=x.j||{};if(j.connected){HS.state='connected';HS.msg=''}else{HS.state='off';HS.msg=j.message||'Not connected.'}}catch(e){HS.state='off';HS.msg='Could not reach the server to check HubSpot.'}})());
  if(!AI.provs)jobs.push(loadProviders());
  if((fgSbOn()?SYNC.signedIn:bankCode())&&!L2.live)jobs.push(connectLeads(bankCode()));
  if(!V.res&&!V.list)jobs.push((async function(){await doVerify('name','FedEx');if(V.err){SETUPCHK.fmcsaErr=V.err}})());
@@ -7426,7 +7436,7 @@ var CONNS=['Google Drive','Google Sheets','Gmail / Muse Mail','Google Calendar',
 var AUTOTEST={},HS={state:'unknown',msg:''};
 function hsProbe(){
  if(HS.state==='loading'||HS.state==='connected'||HS.state==='off')return;HS.state='loading';
- apiAI('/api/hubspot').then(function(x){var j=x.j||{};if(j.connected){HS.state='connected';HS.msg=''}else{HS.state='off';HS.msg=j.message||'Not connected.'}if(CUR==='auto'||CUR==='leads'||CUR==='sith')render()}).catch(function(){HS.state='off';HS.msg='Could not reach the server to check HubSpot.';if(CUR==='auto')render()})
+ hsCall().then(function(x){var j=x.j||{};if(j.connected){HS.state='connected';HS.msg=''}else{HS.state='off';HS.msg=j.message||'Not connected.'}if(CUR==='auto'||CUR==='leads'||CUR==='sith')render()}).catch(function(){HS.state='off';HS.msg='Could not reach the server to check HubSpot.';if(CUR==='auto')render()})
 }
 function hsRow(l){
  hsProbe();
@@ -7447,7 +7457,7 @@ A.hsSend=async function(d){
  var l=leadByName(d.id);if(!l){toast('Lead not found in the list.');return}
  if(HS.state!=='connected'){toast('HubSpot is not connected.');return}
  toast('Sending '+l.name+' to HubSpot…');
- var x=await apiAI('/api/hubspot',{method:'POST',body:{action:'send',lead:{name:l.name,phone:l.phone||'',email:l.email||'',city:l.city||'',state:l.state||''}}});
+ var x=await hsCall({method:'POST',body:{action:'send',lead:{name:l.name,phone:l.phone||'',email:l.email||'',city:l.city||'',state:l.state||''}}});
  var ok=!!(x.j&&x.j.sent);
  if(ok){var k=leadKey(l);S.leadQual=S.leadQual||{};var q=S.leadQual[k]=S.leadQual[k]||{log:[]};q.hubspot='Synced \u00b7 '+new Date().toISOString().replace('T',' ').slice(0,16)+' UTC';qualLog(q,'Synced to HubSpot (manual send)','APPROVED');save()}
  toast(ok?('Sent to HubSpot: '+l.name):((x.j&&x.j.message)||'HubSpot send failed.'))
@@ -7505,7 +7515,7 @@ async function qualHubspot(l,q){
  if(HS.state!=='connected'){qualLog(q,'HubSpot sync skipped \u2014 HubSpot is not connected yet','AUTO');return}
  try{
   var s=leadShown(l);
-  var x=await apiAI('/api/hubspot',{method:'POST',body:{action:'send',lead:{name:l.name,phone:s.phone||'',email:s.email||'',city:l.city||'',state:l.st||l.state||''}}});
+  var x=await hsCall({method:'POST',body:{action:'send',lead:{name:l.name,phone:s.phone||'',email:s.email||'',city:l.city||'',state:l.st||l.state||''}}});
   if(x.j&&x.j.sent){q.hubspot='Synced \u00b7 '+new Date().toISOString().replace('T',' ').slice(0,16)+' UTC';qualLog(q,'Synced to HubSpot','AUTO')}
   else qualLog(q,'HubSpot sync did not go through: '+((x.j&&x.j.message)||'no answer'),'AUTO');
  }catch(e){qualLog(q,'HubSpot sync failed \u2014 could not reach the server','AUTO')}
