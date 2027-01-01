@@ -2562,10 +2562,11 @@ var VEGAS_AREA=['las vegas','north las vegas','henderson','boulder city','pahrum
 function inVegasArea(l){var c=String((l&&l.city)||'').trim().toLowerCase();return VEGAS_AREA.indexOf(c)>=0}
 var LEAD_BUCKETS={mine:'My leads (Freight Greatz CRM)',warm:'Warm Manager (driver-hiring)',delivery:'Delivery / Hot-Shot',remote:'Remote / Small-Town Lane',network:'Driver Network',carrier:'New Carrier (FMCSA census)'};
 var LQ='',LTYPE='mine',LEDITKEY='';
-/* Best-effort write-back to the Leads Bank (stage, CRM flag, profile seal, note). Local
-   state is saved first and stays the source the screens render from; a failed bank
-   write never blocks the driver. Replaces the old pattern of passing this body to
-   syncPush(), which silently discarded it. */
+/* Best-effort write-back to the Leads Bank (stage, CRM flag, profile seal, note,
+   and — since 2027-01-01 — contact fields a Deep Dive filled: phone, website,
+   contact, email). Local state is saved first and stays the source the screens
+   render from; a failed bank write never blocks the driver. Replaces the old
+   pattern of passing this body to syncPush(), which silently discarded it. */
 async function bankPush(body){
  if(!body||body.action!=='update')return;
  /* Supabase stack: the write-back lands in public.leads under the signed-in
@@ -2579,6 +2580,7 @@ async function bankPush(body){
    var m={};for(var k in l)m[k]=l[k];
    var p=body.patch||{};
    if(p.stage){m.stage=p.stage;m.status=p.stage}
+   if(p.fields){['phone','website','contact','email'].forEach(function(f){var v=String(p.fields[f]||'').trim();if(v&&!String(l[f]||'').trim()){l[f]=v;m[f]=v}})}
    await FG_LEADS.push(m);
   }catch(e){}
   return;
@@ -7794,6 +7796,14 @@ function ddWriteBack(l,rec){
  S.leadDeep[k]=rec;
  var k2=leadKey(l);
  if(k2&&k2!==k){S.leadDeep[k2]=rec;S.leadAudit[k2]=na;if(S.workLead===k)S.workLead=k2}
+ /* His rule (2027-01-01): any information found within Cloud9 is uploaded
+    into the lead — automatically. The contact fields this dive filled are
+    written back into the lead's own Leads Bank record: same record, updated
+    in place, empty fields only, never overwriting what is already there.
+    Only bank leads (stable bankKey) are written to the bank; the source and
+    date for every filled field stay in rec.filled / S.leadInfo above. The
+    leads schema holds no DOT column, so a filled DOT stays in the overlay. */
+ if(Object.keys(info).length&&l.bankKey){try{bankPush({action:'update',key:l.bankKey,dot:l.dot||'',patch:{fields:info}})}catch(e){}}
 }
 function ddOpportunities(rec,l){
  var s=leadShown(l);
