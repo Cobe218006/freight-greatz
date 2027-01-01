@@ -5206,11 +5206,55 @@ var BASES=[['hybrid','Satellite with labels'],['sat','Satellite only'],['street'
 var MAPTEST={};
 function mapProbe(url){return new Promise(function(res){var im=new Image(),done=false,to=setTimeout(function(){if(!done){done=true;res(false)}},9000);im.onload=function(){if(!done){done=true;clearTimeout(to);res(true)}};im.onerror=function(){if(!done){done=true;clearTimeout(to);res(false)}};im.src=url})}
 function mapKeyRow(label,key,st){return '<div class="axis"><span>'+label+'</span><span class="pill '+(st===true?'good':st===false?'bad':'')+'">'+(!key?'NOT CONNECTED':st===true?'CONNECTED — TEST PASSED':st===false?'TEST FAILED — CHECK THE KEY':'KEY SAVED — NOT TESTED')+'</span></div>'}
-function mapKeyStatusHtml(){return '<div style="margin-top:8px">'+mapKeyRow('Free Esri / OSRM (satellite base option + tracking ETAs)','free',true)+mapKeyRow('MapLibre GL vector (OpenFreeMap) — the map renderer','free',true)+mapKeyRow('Mapbox (traffic layer)',S.mapbox,MAPTEST.mapbox)+mapKeyRow('Google Maps Platform',S.gkey,MAPTEST.google)+mapKeyRow('Azure Maps',S.azureKey,MAPTEST.azure)+(S.valhallaUrl?mapKeyRow('Valhalla routing (truck profile — your own server)',S.valhallaUrl,null):'<div class="axis"><span>Valhalla routing (truck profile — public FOSSGIS server)</span><span class="pill good">CONNECTED — PUBLIC SERVER (RATE-LIMITED)</span></div>')+mapKeyRow('Apple MapKit (token stored only — separate engine, see note)',S.akey,null)+'</div>'}
+function mapKeyStatusHtml(){return '<div style="margin-top:8px">'+mapKeyRow('Free Esri / OSRM (satellite base option + tracking ETAs)','free',true)+((typeof ML_STATE!=='undefined'&&ML_STATE.status==='failed')?'<div class="axis"><span>MapLibre GL vector (OpenFreeMap) — the map renderer</span><span class="pill bad">MapLibre unavailable in this browser — standard map shown</span></div>':mapKeyRow('MapLibre GL vector (OpenFreeMap) — the map renderer','free',true))+mapKeyRow('Mapbox (traffic layer)',S.mapbox,MAPTEST.mapbox)+mapKeyRow('Google Maps Platform',S.gkey,MAPTEST.google)+mapKeyRow('Azure Maps',S.azureKey,MAPTEST.azure)+(S.valhallaUrl?mapKeyRow('Valhalla routing (truck profile — your own server)',S.valhallaUrl,null):'<div class="axis"><span>Valhalla routing (truck profile — public FOSSGIS server)</span><span class="pill good">CONNECTED — PUBLIC SERVER (RATE-LIMITED)</span></div>')+mapKeyRow('Apple MapKit (token stored only — separate engine, see note)',S.akey,null)+'</div>'}
 var tileLayers=[],baseTok=0;
 L.TileLayer.Bing=L.TileLayer.extend({getTileUrl:function(c){var z=this._getZoomForUrl(),q='';for(var i=z;i>0;i--){var d=0,m=1<<(i-1);if(c.x&m)d+=1;if(c.y&m)d+=2;q+=d}return L.Util.template(this._url,{q:q,s:this._getSubdomain(c)})}});
-function clearTiles(){tileLayers.forEach(function(t){map.removeLayer(t)});tileLayers=[]}
-function baseUi(){var s=$('baseSel');if(s)s.value=S.base||'maplibre';var n=$('baseNote');if(!n)return;var m=S.base||'maplibre';n.textContent={hybrid:'Esri World Imagery with road and place labels. Real satellite and aerial photos, refreshed by the provider every so often. No satellite provider offers a minute-by-minute live feed.',sat:'Esri World Imagery without labels.',street:'CARTO street map from OpenStreetMap data.',maplibre:'MapLibre GL vector map on the free OpenFreeMap style — crisp vector tiles that stay sharp at every zoom, no key and no cost. Needs internet for the vector tiles and the MapLibre library.',outline:'Built-in simplified outline of the West. Works with no internet.',google:'Google Map Tiles API, satellite with roads. Uses your Google key and your Google billing.',azure:'Azure Maps road layer — Microsoft\'s current map service. It replaces Bing Maps, which no longer issues new keys. Uses your Azure Maps subscription key.',traffic:'Mapbox navigation style, which includes traffic colors.'}[m]||''}
+function clearTiles(){tileLayers.forEach(function(t){try{map.removeLayer(t)}catch(e){}});tileLayers=[]}
+function baseUi(){var s=$('baseSel');if(s)s.value=S.base||'maplibre';var n=$('baseNote');if(!n)return;var m=S.base||'maplibre';n.textContent={hybrid:'Esri World Imagery with road and place labels. Real satellite and aerial photos, refreshed by the provider every so often. No satellite provider offers a minute-by-minute live feed.',sat:'Esri World Imagery without labels.',street:'CARTO street map from OpenStreetMap data.',maplibre:'MapLibre GL vector map on the free OpenFreeMap style — crisp vector tiles that stay sharp at every zoom, no key and no cost. Needs internet for the vector tiles and the MapLibre library.',outline:'Built-in simplified outline of the West. Works with no internet.',google:'Google Map Tiles API, satellite with roads. Uses your Google key and your Google billing.',azure:'Azure Maps road layer — Microsoft\'s current map service. It replaces Bing Maps, which no longer issues new keys. Uses your Azure Maps subscription key.',traffic:'Mapbox navigation style, which includes traffic colors.'}[m]||'';mlStatusRender()}
+/* ML_WATCHDOG fail-safe (2027-01-01): the MapLibre GL layer must never be able
+   to blank the map. Root cause found in the 0.0.22 plugin: L.MaplibreGL extends
+   L.Layer and has NO bringToBack() (that method lives on TileLayer/ImageOverlay),
+   yet setTiles called tileLayers[0].bringToBack() right after adding the GL
+   layer — a TypeError thrown AFTER the layer was added and BEFORE the GL 'load'
+   handler was registered, with no fallback anywhere in the add path. Any GL
+   failure (that throw, a WebGL context failure inside the plugin's onAdd, a
+   style that never renders) now falls back to the known-good Esri raster base
+   automatically, and a render watchdog swaps the base back if the GL map has
+   not actually rendered within ML_WD_MS or errors before rendering. */
+var ML_FALLBACK_BASE='hybrid';
+var ML_STATE={status:'idle',why:'',timer:null,_loaded:false};
+var ML_WD_MS=6000;
+function mlStatusRender(){
+ if(ML_STATE.status!=='failed')return;
+ var n=$('baseNote');if(n)n.textContent='MapLibre unavailable in this browser \u2014 standard map shown.'+(ML_STATE.why?' ('+ML_STATE.why+')':'');
+}
+function mlFailover(why){
+ ML_STATE.status='failed';ML_STATE.why=String(why||'');
+ if(ML_STATE.timer){clearTimeout(ML_STATE.timer);ML_STATE.timer=null}
+ clearTiles();
+ toast('MapLibre unavailable in this browser \u2014 standard map shown.');
+ var p=setTiles(ML_FALLBACK_BASE);if(p&&p.catch)p.catch(function(){});
+}
+function mlArmWatchdog(tok,layer){
+ if(ML_STATE.timer)clearTimeout(ML_STATE.timer);
+ ML_STATE._loaded=false;
+ var settled=false;
+ function ok(){if(settled)return;settled=true;if(ML_STATE.timer){clearTimeout(ML_STATE.timer);ML_STATE.timer=null}if(tok!==baseTok)return;ML_STATE.status='ok';ML_STATE.why='';gBase.clearLayers();gRoads.clearLayers();gLbl.clearLayers();mlStatusRender()}
+ function bad(why){if(settled)return;settled=true;if(tok!==baseTok)return;mlFailover(why)}
+ try{
+  var gm=layer&&layer.getMaplibreMap?layer.getMaplibreMap():null;
+  if(gm&&gm.on){
+   gm.on('load',function(){ML_STATE._loaded=true;ok()});
+   gm.on('error',function(e){var loaded=false;try{loaded=!!(gm.loaded&&gm.loaded())}catch(x){}if(!loaded)bad('MapLibre reported an error before the map rendered'+((e&&e.error&&e.error.message)?': '+e.error.message:''))});
+  }
+ }catch(e){}
+ ML_STATE.timer=setTimeout(function(){
+  if(tok!==baseTok||settled)return;
+  var rendered=false;
+  try{var g2=layer&&layer.getMaplibreMap?layer.getMaplibreMap():null;rendered=!!(ML_STATE._loaded||(g2&&g2.loaded&&g2.loaded()))}catch(e){}
+  if(rendered)ok();else bad('MapLibre did not render within '+Math.round(ML_WD_MS/1000)+' seconds.');
+ },ML_WD_MS);
+}
 async function setTiles(mode){
  mode=mode||'outline';var tok=++baseTok;clearTiles();S.base=mode;var layers=[];
  try{
@@ -5225,6 +5269,7 @@ async function setTiles(mode){
    var dk=document.documentElement.getAttribute('data-theme')!=='light';
    layers.push(L.tileLayer('https://api.mapbox.com/styles/v1/mapbox/'+(dk?'navigation-night-v1':'navigation-day-v1')+'/tiles/{z}/{x}/{y}?access_token='+encodeURIComponent(S.mapbox),{tileSize:512,zoomOffset:-1,maxZoom:18,attribution:'© Mapbox © OpenStreetMap'}));
   }else if(mode==='maplibre'){
+   ML_STATE.status='loading';ML_STATE.why='';
    await mlLoadLib();
    if(!L.maplibreGL)throw new Error('The MapLibre library did not load — check the connection and try again.');
    layers.push(L.maplibreGL({style:'https://tiles.openfreemap.org/styles/liberty',attribution:'© OpenMapTiles © OpenStreetMap contributors'}));
@@ -5238,15 +5283,21 @@ async function setTiles(mode){
    if(!S.azureKey)throw new Error('Add an Azure Maps subscription key in Profile. Azure Maps replaces Bing Maps — Microsoft no longer issues new Bing Maps keys.');
    layers.push(L.tileLayer('https://atlas.microsoft.com/map/tile?api-version=2.0&tilesetId=microsoft.base.road&x={x}&y={y}&zoom={z}&subscription-key='+encodeURIComponent(S.azureKey),{maxZoom:18,attribution:'© Microsoft Azure Maps'}));
   }
- }catch(e){if(tok!==baseTok)return;toast(e.message||'That map could not load.');mode='outline';layers=[]}
+ }catch(e){if(tok!==baseTok)return;if(mode==='maplibre'){mlFailover(e.message||'The MapLibre library could not load.');return}toast(e.message||'That map could not load.');mode='outline';layers=[]}
  if(tok!==baseTok)return;
  if(mode==='outline'||!layers.length){S.base='outline';drawBase();syncMarkers();baseUi();save();return}
  S.base=mode;
- layers.forEach(function(l){l.addTo(map);tileLayers.push(l)});tileLayers[0].bringToBack();
+ try{
+  layers.forEach(function(l){l.addTo(map);tileLayers.push(l)});
+  if(tileLayers[0]&&tileLayers[0].bringToBack)tileLayers[0].bringToBack();
+ }catch(e){
+  if(mode==='maplibre'){mlFailover('The MapLibre layer could not start in this browser: '+((e&&e.message)||e));return}
+  toast((e&&e.message)||'That map could not load.');S.base='outline';drawBase();syncMarkers();baseUi();save();return;
+ }
  var seen=false;var tl0=tileLayers[0];
- if(mode==='maplibre'&&tl0.getMaplibreMap){try{var gm=tl0.getMaplibreMap();if(gm&&gm.once)gm.once('load',function(){gBase.clearLayers();gRoads.clearLayers();gLbl.clearLayers()})}catch(e){}}
+ if(mode==='maplibre'){mlArmWatchdog(tok,tl0)}
  else tl0.on('tileload',function(){if(seen)return;seen=true;gBase.clearLayers();gRoads.clearLayers();gLbl.clearLayers()});
- baseUi();save();
+ baseUi();mlStatusRender();save();
 }
 /* MapLibre GL (vector engine) — library loaded on demand from CDN, only when the
    MapLibre base is picked; the free OpenFreeMap style needs no key. If the library
@@ -5257,7 +5308,7 @@ function mlLoadLib(){
  if(_mlP)return _mlP;
  var css=document.createElement('link');css.rel='stylesheet';css.href='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css';document.head.appendChild(css);
  var load=function(src){return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.onload=res;s.onerror=function(){rej(new Error('A map library file could not load.'))};document.head.appendChild(s)})};
- _mlP=load('https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js').then(function(){return load('https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js')});
+ _mlP=load('https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js').then(function(){return load('https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js')}).catch(function(e){_mlP=null;throw e});
  return _mlP;
 }
 function ctr(){var c=map.getCenter();return {lat:c.lat.toFixed(5),lng:c.lng.toFixed(5),z:Math.round(map.getZoom())}}
@@ -5566,7 +5617,7 @@ function gaiAppsHtml(){
  h+=row('HubSpot',HS.state==='connected'?'CONNECTED':(HS.state==='loading'?'CHECKING…':'NOT CONNECTED'),HS.state==='connected'?'good':'',HS.state==='connected'?'HubSpot itself answered the status check. Qualified leads sync from the app to HubSpot (one way — the app is the source).':('Not connected — it needs the HubSpot private-app token on the server.'+(HS.msg?' '+esc(HS.msg):'')));
  h+='<div class="h2" style="font-size:15px">Maps</div>';
  h+=row('Esri satellite + OSRM routing','BUILT IN — FREE, NO KEY','good','No key, no cost. Esri satellite stays one tap away in the map settings, and OSRM still powers the live-tracking ETAs.');
- h+=row('MapLibre vector (OpenFreeMap)','CONNECTED — THE MAP RENDERER','good','MapLibre GL renders the base map — the free OpenFreeMap vector style — under every pin layer: carriers, hot loads, routes, Traccar devices. Sharp at every zoom, no key, no cost. Other base maps stay one tap away in the map settings.');
+ h+=(typeof ML_STATE!=='undefined'&&ML_STATE.status==='failed')?row('MapLibre vector (OpenFreeMap)','MapLibre unavailable in this browser — standard map shown','bad','The MapLibre GL layer did not render in this browser, so the map automatically fell back to the standard raster base. Pins, routes and every other layer are unaffected. Pick MapLibre again in the map settings to retry.'):row('MapLibre vector (OpenFreeMap)','CONNECTED — THE MAP RENDERER','good','MapLibre GL renders the base map — the free OpenFreeMap vector style — under every pin layer: carriers, hot loads, routes, Traccar devices. Sharp at every zoom, no key, no cost. Other base maps stay one tap away in the map settings.');
  h+=row('Valhalla routing (truck profile)',S.valhallaUrl?'CONNECTED — YOUR OWN SERVER':'CONNECTED — PUBLIC SERVER (FOSSGIS)','good',S.valhallaUrl?'Your own Valhalla server (saved in Profile → Map provider) does truck-profile routing in the Route planner.':'Real road routes with the truck costing profile run on the Valhalla — public routing server (FOSSGIS) · rate-limited community server, not our own instance. Save your own server in Profile → Map provider and it takes over.');
  h+=row('Traccar (GPS telematics)',(MB.trcDevices||MB.trcUp)?'CONNECTED':'NOT CONNECTED',(MB.trcDevices||MB.trcUp)?'good':'','Your own Traccar server (Docker on the Mac, port 8082) — the Operations → Telematics panel probes it and reads CONNECTED only when the server actually answers. Until then: NOT CONNECTED — server not running yet. Start it by double-clicking TRACCAR-SETUP.command (staged in ~/workspace/staged-launchers, guide in TRACCAR-SETUP.txt); the phone\u2019s Traccar Client app is what reports the Sequoia\u2019s GPS to it.');
  h+=row('Google Maps',S.gkey?'KEY SAVED':'NO KEY SAVED',S.gkey?'good':'','With a key saved, pick the Google base map in the map settings. The key lives in Profile → Map provider.');
