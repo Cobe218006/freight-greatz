@@ -703,6 +703,8 @@ function App() {
   const [ev, setEv] = useState(() => store.get('c9_ev', null));
   const [filedInfo, setFiledInfo] = useState(null);
   const [filedStatus, setFiledStatus] = useState(null);
+  const auditLeadKeyRef = useRef(null);
+  const domainTouchedRef = useRef(false);
   const [gSearching, setGSearching] = useState(false);
   useEffect(() => { store.set('c9_ev', ev); }, [ev]);
   useEffect(() => {
@@ -728,10 +730,27 @@ function App() {
     document.addEventListener('visibilitychange', onVis);
     return () => { window.removeEventListener('storage', onStorage); window.removeEventListener('fg:leadchange', refresh); window.removeEventListener('focus', onFocus); document.removeEventListener('visibilitychange', onVis); };
   }, []);
+  // Audit prefill (his order 2027-01-01): opening this panel — or the
+  // working lead changing — populates Company + Domain from the lead
+  // record, so the audit opens already filled in. The domain is the
+  // lead's recorded website shown as the bare host (scheme/www/path
+  // stripped for display only; the record is untouched). A lead with
+  // no website on record leaves Domain empty and the note under the
+  // field says so — nothing is guessed. A manual edit is never
+  // overwritten while the lead is unchanged; only an actual lead
+  // change (a different lead key) re-fills both fields.
   useEffect(() => {
-    if (workLead && workLead.website && !domain) {
-      const host = String(workLead.website).replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
-      if (host) setDomain(host);
+    if (!workLead) return;
+    const key = String(workLead.key || workLead.dot || workLead.name || '');
+    const host = String(workLead.website || '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').split('/')[0];
+    if (key !== auditLeadKeyRef.current) {
+      auditLeadKeyRef.current = key;
+      domainTouchedRef.current = false;
+      if (workLead.name) setCompany(workLead.name);
+      setDomain(host || '');
+    } else {
+      if (!company && workLead.name) setCompany(workLead.name);
+      if (!domainTouchedRef.current && !domain && host) setDomain(host);
     }
   }, [workLead]);
 
@@ -1032,12 +1051,28 @@ function App() {
   const speakGenRef = useRef(0);
   const sendingRef = useRef(false);
   const endingRef = useRef(false);
+  // Doubling repair #2 (2027-01-01): the generation guard now covers BOTH
+  // voice engines (previously speakLocal had none, so a superseded line
+  // could still speak through the device voice), the current utterance is
+  // tracked so a stopped line's onend/onerror can't fire auto-listen, and
+  // the mic is hard-blocked while the prospect speaks (+ an echo tail
+  // window) so the recognizer can never transcribe the prospect's own
+  // voice and answer itself.
+  const currentUttRef = useRef(null);
+  const speakingRef = useRef(false);
+  const listeningRef = useRef(false);
+  const listenBlockUntilRef = useRef(0);
+  const listenTimerRef = useRef(null);
+  const blockListenFor = (ms) => { listenBlockUntilRef.current = Math.max(listenBlockUntilRef.current, Date.now() + ms); };
+  const noteSpeechEnd = () => { speakingRef.current = false; setSpeaking(false); blockListenFor(900); };
   // One voice at a time: a new line stops whatever is still talking, on both
   // the Gemini buffer path and the device-voice path, so prospect lines can
   // never talk over each other.
   const stopSpeaking = () => {
     speakGenRef.current++;
     if (currentSrcRef.current) { try { currentSrcRef.current.stop(); } catch {} currentSrcRef.current = null; }
+    currentUttRef.current = null;
+    speakingRef.current = false;
     if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch {} }
     setSpeaking(false);
   };
@@ -1082,16 +1117,21 @@ function App() {
       src.connect(ctx.destination);
       if (gen !== speakGenRef.current) return 'stale';
       currentSrcRef.current = src;
+      speakingRef.current = true;
+      blockListenFor((buf.duration / (voiceRate || 1)) * 1000 + 800);
       setSpeaking(true);
       src.onended = () => {
         if (currentSrcRef.current !== src) return; // a newer line owns the speaker now
         currentSrcRef.current = null;
-        setSpeaking(false);
-        if (autoListen && !listening) setTimeout(() => startListening(true), 400);
+        noteSpeechEnd();
+        if (autoListen && !listeningRef.current) setTimeout(() => startListening(true), 400);
       };
       src.start();
       return true;
     } catch (e) {
+      // A superseded line must NOT fall back to the device voice — that was
+      // the second voice: the old line speaking locally over the new one.
+      if (gen !== speakGenRef.current) return 'stale';
       return false;
     }
   };
@@ -1105,16 +1145,33 @@ function App() {
       .trim();
     if (!clean) return;
     stopSpeaking();
-    // Real voice first (Gemini neural TTS); the built-in device voice is the fallback
-    speakViaGemini(clean).then((ok) => { if (ok === false) speakLocal(clean); }).catch(() => speakLocal(clean));
+    // Mic hard-off while the prospect talks: a live recognizer hears the
+    // prospect's voice through the speakers and answers it — a second,
+    // self-triggered exchange. Kill any running recognition and any
+    // pending auto-listen before any audio starts.
+    if (recRef.current) { try { recRef.current.stop(); } catch {} recRef.current = null; }
+    listeningRef.current = false;
+    setListening(false);
+    if (listenTimerRef.current) { clearTimeout(listenTimerRef.current); listenTimerRef.current = null; }
+    blockListenFor(1500);
+    // Real voice first (Gemini neural TTS); the built-in device voice is the
+    // fallback — and the fallback fires only while this line is still the
+    // current generation, so a stale line can never speak over a newer one.
+    const gen = speakGenRef.current;
+    speakViaGemini(clean).then((ok) => { if (ok === false && gen === speakGenRef.current) speakLocal(clean, gen); }).catch(() => { if (gen === speakGenRef.current) speakLocal(clean, gen); });
   };
 
-  const speakLocal = (clean) => {
+  const speakLocal = (clean, gen) => {
+    if (gen != null && gen !== speakGenRef.current) return; // superseded — stay silent
     if (!window.speechSynthesis) return;
     try { window.speechSynthesis.cancel(); } catch {}
 
     const doSpeak = () => {
+      if (gen != null && gen !== speakGenRef.current) return; // superseded while waiting for voices
       const u = new SpeechSynthesisUtterance(clean);
+      currentUttRef.current = u;
+      speakingRef.current = true;
+      blockListenFor((clean.length / (14 * (voiceRate || 1))) * 1000 + 800);
       u.rate = voiceRate;
       u.pitch = voicePitch;
       u.volume = 1;
@@ -1126,12 +1183,22 @@ function App() {
         || voices.find(v => (v.lang || '').startsWith('en'))
         || voices[0];
       if (pref) u.voice = pref;
-      u.onstart = () => setSpeaking(true);
+      u.onstart = () => { if (currentUttRef.current === u) setSpeaking(true); };
       u.onend = () => {
-        setSpeaking(false);
-        if (autoListen && !listening) setTimeout(() => startListening(true), 400);
+        // Only the CURRENT utterance may end the speech state or trigger
+        // auto-listen. A stopped/cancelled line's onend used to schedule
+        // the mic while the NEXT line was already speaking — the
+        // recognizer then transcribed the prospect and answered itself.
+        if (currentUttRef.current !== u) return;
+        currentUttRef.current = null;
+        noteSpeechEnd();
+        if (autoListen && !listeningRef.current) setTimeout(() => startListening(true), 400);
       };
-      u.onerror = () => setSpeaking(false);
+      u.onerror = () => {
+        if (currentUttRef.current !== u) return;
+        currentUttRef.current = null;
+        noteSpeechEnd();
+      };
       // Chrome bug: speech can fail silently if not resumed
       window.speechSynthesis.resume();
       window.speechSynthesis.speak(u);
@@ -1155,6 +1222,15 @@ function App() {
       if (!fromAuto) alert('Chrome is required for microphone input.');
       return;
     }
+    // Echo guard: never open the mic while the prospect is speaking or
+    // inside the post-speech tail window — speaker audio would be
+    // transcribed as the rep and the prospect would answer itself.
+    const wait = listenBlockUntilRef.current - Date.now();
+    if (speakingRef.current || wait > 0) {
+      if (listenTimerRef.current) clearTimeout(listenTimerRef.current);
+      listenTimerRef.current = setTimeout(() => { listenTimerRef.current = null; startListening(fromAuto); }, Math.max(wait, 250) + 60);
+      return;
+    }
     try {
       if (recRef.current) { try { recRef.current.stop(); } catch {} }
       const rec = new SR();
@@ -1162,9 +1238,9 @@ function App() {
       rec.lang = 'en-US';
       rec.interimResults = false;
       rec.continuous = false;
-      rec.onstart = () => setListening(true);
-      rec.onend = () => setListening(false);
-      rec.onerror = () => setListening(false);
+      rec.onstart = () => { listeningRef.current = true; setListening(true); };
+      rec.onend = () => { listeningRef.current = false; setListening(false); };
+      rec.onerror = () => { listeningRef.current = false; setListening(false); };
       rec.onresult = (e) => {
         const t = e.results[0][0].transcript;
         setInput(t);
@@ -1616,6 +1692,7 @@ Spoken buyer words only. No markdown. No sales scripts. No repeating the rep.`;
     setMessages(prev => [...prev, { role:'rep', text: msg }]);
     markQual(msg);
     setTyping(true);
+    let replyAppended = false;
     try {
       const hist = [...messages, { role:'rep', text: msg }];
       const histText = hist.map(m => (m.role === 'rep' ? 'Rep' : 'Prospect') + ': ' + m.text).join('\n');
@@ -1667,16 +1744,22 @@ Spoken buyer words only.`;
         reply = localReply(msg, hist);
       }
       setMessages(prev => [...prev, { role:'prospect', text: reply }]);
+      replyAppended = true;
       setTimeout(() => speak(reply), 50);
       setCoachTip(liveCoach(msg, reply, hist));
       if (errMsg && aiReady) console.warn('[Roleplay] recovered with local/fallback:', errMsg);
     } catch (e) {
       console.error('[Roleplay]', e);
-      const hist = [...messages, { role:'rep', text: msg }];
-      const fallback = localReply(msg, hist);
-      setMessages(prev => [...prev, { role:'prospect', text: fallback }]);
-      speak(fallback);
-      setCoachTip(liveCoach(msg, fallback, hist));
+      // Never append a second prospect reply for the same turn: if the
+      // reply already landed and something after it threw, the fallback
+      // stays out of the transcript.
+      if (!replyAppended) {
+        const hist = [...messages, { role:'rep', text: msg }];
+        const fallback = localReply(msg, hist);
+        setMessages(prev => [...prev, { role:'prospect', text: fallback }]);
+        speak(fallback);
+        setCoachTip(liveCoach(msg, fallback, hist));
+      }
       showToast('Reply error: ' + (e.message || 'unknown') + ' — check keys in Audit');
     } finally {
       sendingRef.current = false;
@@ -2033,13 +2116,19 @@ Spoken buyer words only.`;
               <div className="row">
                 <div style={{flex:2}}>
                   <label>Domain</label>
-                  <input value={domain} onChange={e=>setDomain(e.target.value)} placeholder="example.com" onKeyDown={e=>e.key==='Enter'&&runAudit()}/>
+                  <input value={domain} onChange={e=>{domainTouchedRef.current=true;setDomain(e.target.value);}} placeholder="example.com" onKeyDown={e=>e.key==='Enter'&&runAudit()}/>
                 </div>
                 <button className="btn" disabled={loading} onClick={runAudit}>
                   {loading ? <i className="fas fa-spinner fa-spin"/> : <i className="fas fa-rocket"/>}
                   {loading ? ' Auditing…' : ' Run deep audit'}
                 </button>
               </div>
+              {workLead && workLead.website && domain && domain === String(workLead.website).replace(/^https?:\/\//i, '').replace(/^www\./i, '').split('/')[0] && (
+                <p style={{marginTop:10,fontSize:12,color:'var(--muted)'}}>Prefilled from the lead record — website on record: {workLead.website}. Edit freely; your edits hold until the working lead changes.</p>
+              )}
+              {workLead && !workLead.website && !domain && (
+                <p style={{marginTop:10,fontSize:12,color:'var(--warn)'}}>No website on record for {workLead.name} — Domain is empty on purpose; nothing was guessed. Type a domain you know, or find the website first with Search Google above.</p>
+              )}
               {fileContext && <p style={{marginTop:10,fontSize:12,color:'var(--muted)'}}><i className="fas fa-paperclip"/> File context attached ({Math.round(fileContext.length/100)/10}k chars)</p>}
             </div>
 
