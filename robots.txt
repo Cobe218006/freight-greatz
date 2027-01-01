@@ -42,4 +42,4 @@ Allow: /
 User-agent: Meta-ExternalAgent
 Allow: /
 
-Sitemap: https://freight-greatz-map-jc-majors.vercel.app/sitemap.xml
+Sitemap: https://freightgreatz.com/sitemap.xml

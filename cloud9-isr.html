@@ -182,7 +182,13 @@ window.FGBridge = (function () {
     return raw;
   }
 
-  function leadKeyOf(rec) { if (!rec) return ''; return String(rec.dot || '') || String(rec.name || ''); }
+  /* The working-lead snapshot carries the exact key greatz.html published
+     with it (fgLeadPublish sets key = leadKey(shown record)). Prefer it:
+     fg-lead's normalize() trims the name while greatz's leadKey() does
+     not, so recomputing dot||name here could file under a key the parent
+     app never looks up. Fall back to dot||name for targets that carry
+     no published key (the audit's name-keyed fallback). */
+  function leadKeyOf(rec) { if (!rec) return ''; return String(rec.key || '') || String(rec.dot || '') || String(rec.name || ''); }
   function leadLoc(rec) { if (!rec) return ''; if (rec.loc) return String(rec.loc); return [rec.city || '', rec.state || ''].filter(Boolean).join(', '); }
 
   /* greatz.html leadShown(): the on-device overlay (S.leadInfo) merged over the record. */
@@ -193,6 +199,15 @@ window.FGBridge = (function () {
       var o = (S.leadInfo && S.leadInfo[leadKeyOf(rec)]) || null;
       if (o) ['phone', 'email', 'contact', 'note', 'website', 'dot', 'linkedin'].forEach(function (f) { if (o[f]) m[f] = o[f]; });
     }
+    /* This panel's own durable filings (c9_filed) count as held too: they
+       are the same fields, filed into that same overlay. If the shared
+       state was overwritten before it ever held them, the shown record
+       must still not treat them as blank — or research would re-ask for
+       them and filing would stack duplicates. Fill-only, like the overlay. */
+    try {
+      var fb = (parseKey(FILED) || {})[leadKeyOf(rec)];
+      if (fb && fb.info) ['phone', 'email', 'contact', 'note', 'website', 'dot', 'linkedin'].forEach(function (f) { if (!m[f] && fb.info[f]) m[f] = fb.info[f]; });
+    } catch (e) {}
     return m;
   }
 
@@ -354,6 +369,117 @@ window.FGBridge = (function () {
     return { ok: true, key: key, name: name, filled: filled, verdict: verdict.state, demo: demo, stored: stored, packetText: packetText, demoHtml: packetEntry.demoHtml || '' };
   }
 
+  /* Search Google filing — the same write-back greatz.html's gWriteBack
+     performs for its lead-card button, through this bridge: the research
+     pass's website / first public email / first decision maker (as the
+     contact) / LinkedIn upload into the lead EMPTY FIELDS ONLY, never
+     overwriting the record, the overlay, or this panel's earlier
+     filings. Every field carries its provenance — Google search, the AI
+     lane that ran, UNVERIFIED, the date — and a dated note lands on the
+     lead's audit trail. Socials found are named on the audit record.
+     The ISR has no bank access and runs no FMCSA lookup, so nothing is
+     pushed to the bank and no DOT is ever filed from here.
+     input: {target, research:{website, socials, decisionMakers, emails,
+     lane}, pass: 1|2, at}. */
+  function fileResearch(input) {
+    input = input || {};
+    var at = input.at || new Date().toISOString();
+    var target = input.target || {};
+    var r = input.research || {};
+    var name = String(target.name || '');
+    if (!name) return { ok: false, why: 'no-lead' };
+    var rec = {}, k0;
+    for (k0 in target) rec[k0] = target[k0];
+    rec.name = name;
+    var key = leadKeyOf(rec);
+    if (!key) return { ok: false, why: 'no-lead' };
+
+    var S = loadS();
+    var shown = shownOf(S, rec);
+    var cur = (S && S.leadInfo && S.leadInfo[key]) || {};
+    var lane = String(r.lane || 'AI lane');
+    var src = 'Google search — AI research (' + lane + '), UNVERIFIED · ' + at.slice(0, 10);
+
+    var cand = [];
+    if (r.website) cand.push({ field: 'website', value: r.website });
+    if (r.emails && r.emails.length) cand.push({ field: 'email', value: r.emails[0] });
+    if (r.decisionMakers && r.decisionMakers.length) {
+      var dm = r.decisionMakers[0] || {};
+      if (String(dm.name || '').trim()) cand.push({ field: 'contact', value: String(dm.name) + (dm.role ? ' — ' + dm.role : '') });
+    }
+    if (r.socials && r.socials.linkedin) cand.push({ field: 'linkedin', value: r.socials.linkedin });
+
+    var info = {}, filled = [];
+    cand.forEach(function (c) {
+      var v = String(c.value || '').trim();
+      if (v && !shown[c.field] && !cur[c.field] && !info[c.field]) { info[c.field] = v; filled.push({ field: c.field, value: v, source: src, at: at }); }
+    });
+
+    var socNames = Object.keys(r.socials || {}).filter(function (x) { return r.socials[x]; });
+    var noteLine = 'Google search' + (input.pass === 2 ? ' (second pass)' : '') + ' ' + at.slice(0, 10) + ': ' + (filled.length
+      ? ('uploaded ' + filled.length + ' field(s) into the lead — ' + filled.map(function (x) { return x.field; }).join(', ') + ' (Google research, UNVERIFIED)')
+      : 'nothing new — the lead already holds what the research found');
+
+    var stored = false;
+    if (S) {
+      if (!S.leadInfo || typeof S.leadInfo !== 'object') S.leadInfo = {};
+      if (!S.leadAudit || typeof S.leadAudit !== 'object') S.leadAudit = {};
+      if (filled.length) S.leadInfo[key] = Object.assign({}, cur, info);
+      var a = S.leadAudit[key] || { website: '', socials: '', reviews: '', notes: '' };
+      var na = { website: a.website || '', socials: a.socials || '', reviews: a.reviews || '', notes: a.notes || '' };
+      if (socNames.length) na.socials = socNames.join(', ');
+      if (info.website) na.website = info.website;
+      na.notes = (na.notes ? na.notes + '\n' : '') + noteLine;
+      S.leadAudit[key] = na;
+      stored = saveS(S);
+    }
+
+    /* Durable copy, same discipline as fileAudit: repair() restores the
+       fields and the note if a later parent-app save overwrites them. */
+    try {
+      var filed = parseKey(FILED) || {};
+      var f = filed[key] || { at: at, info: {} };
+      if (!f.info || typeof f.info !== 'object') f.info = {};
+      Object.keys(info).forEach(function (fld) { if (!f.info[fld]) f.info[fld] = info[fld]; });
+      if (!Array.isArray(f.researchNotes)) f.researchNotes = [];
+      if (f.researchNotes.indexOf(noteLine) === -1) f.researchNotes.push(noteLine);
+      if (info.website && !f.website) f.website = info.website;
+      if (socNames.length && !f.socials) f.socials = socNames.join(', ');
+      f.researchAt = at;
+      filed[key] = f;
+      lsSet(FILED, JSON.stringify(filed));
+    } catch (e) {}
+
+    return { ok: true, key: key, name: name, filled: filled, stored: stored, socials: socNames, note: noteLine };
+  }
+
+  /* What this panel has filed onto a lead, read from the durable
+     c9_filed backup — plus a live check of whether the shared app state
+     currently holds it, so the status line can tell "in the app" from
+     "kept in this panel" without guessing. */
+  function filedStatusFor(target) {
+    var key = leadKeyOf(target || {});
+    if (!key) return null;
+    var filed = parseKey(FILED) || {};
+    var f = filed[key];
+    if (!f) return { key: key, name: String((target && target.name) || ''), filed: false };
+    var fields = Object.keys(f.info || {}).map(function (fld) { return { field: fld, value: f.info[fld] }; });
+    var S = loadS();
+    var inReport = !!(S && S.leadReport && S.leadReport[key]);
+    var inPacket = !!(S && S.leadPacket && S.leadPacket[key]);
+    var inFields = 0;
+    if (S && S.leadInfo && S.leadInfo[key]) fields.forEach(function (x) { if (S.leadInfo[key][x.field]) inFields++; });
+    var at = f.at || '';
+    if (f.researchAt && f.researchAt > at) at = f.researchAt;
+    return {
+      key: key, name: String((target && target.name) || ''), filed: true, at: at,
+      hasReport: !!f.report, hasPacket: !!f.packet, demo: !!(f.packet && f.packet.demo),
+      fields: fields, researchNotes: Array.isArray(f.researchNotes) ? f.researchNotes : [],
+      inReport: inReport, inPacket: inPacket, inFields: inFields,
+      confirmed: (!f.report || inReport) && (!f.packet || inPacket) && inFields === fields.length
+    };
+  }
+
   /* Re-file any ISR filing that a later greatz.html save overwrote.
      Fill-only: an entry greatz currently holds is never replaced. */
   function repair() {
@@ -382,6 +508,17 @@ window.FGBridge = (function () {
           S.leadAudit[key] = na; changed = true;
         }
       }
+      if (f.researchNotes && f.researchNotes.length) {
+        var a2 = S.leadAudit[key] || { website: '', socials: '', reviews: '', notes: '' };
+        var notesNow = String(a2.notes || '');
+        var addN = f.researchNotes.filter(function (n) { return notesNow.indexOf(n) === -1; });
+        if (addN.length) {
+          var na2 = { website: a2.website || '', socials: a2.socials || '', reviews: a2.reviews || '', notes: (notesNow ? notesNow + '\n' : '') + addN.join('\n') };
+          if (f.website && !na2.website) na2.website = f.website;
+          if (f.socials && !na2.socials) na2.socials = f.socials;
+          S.leadAudit[key] = na2; changed = true;
+        }
+      }
     });
     if (changed) saveS(S);
     return changed;
@@ -404,7 +541,8 @@ window.FGBridge = (function () {
     leadKeyOf: leadKeyOf, leadLoc: leadLoc, shownOf: shownOf,
     computeVerdict: computeVerdict, buildFindings: buildFindings,
     buildPacketText: buildPacketText, buildDemoHtml: buildDemoHtml,
-    fileAudit: fileAudit, repair: repair, demoFor: demoFor, esc: esc
+    fileAudit: fileAudit, fileResearch: fileResearch, filedStatusFor: filedStatusFor,
+    repair: repair, demoFor: demoFor, esc: esc
   };
 })();
 </script>
@@ -564,18 +702,31 @@ function App() {
   const [workLead, setWorkLead] = useState(() => { try { return window.FGBridge ? FGBridge.getWorkLead() : null; } catch { return null; } });
   const [ev, setEv] = useState(() => store.get('c9_ev', null));
   const [filedInfo, setFiledInfo] = useState(null);
+  const [filedStatus, setFiledStatus] = useState(null);
+  const [gSearching, setGSearching] = useState(false);
   useEffect(() => { store.set('c9_ev', ev); }, [ev]);
   useEffect(() => {
     try { if (window.FGBridge) FGBridge.repair(); } catch {}
     try { if (window.FGLead && FGLead.mount) FGLead.mount(); } catch {}
     const refresh = () => { try { setWorkLead(window.FGBridge ? FGBridge.getWorkLead() : null); } catch {} };
+    const repairNow = () => { try { if (window.FGBridge) FGBridge.repair(); } catch {} };
+    const statusNow = () => { try { const wl = window.FGBridge ? FGBridge.getWorkLead() : null; if (wl) setFiledStatus(FGBridge.filedStatusFor(wl)); } catch {} };
     const onStorage = (e) => {
-      if (e.key === 'fg-greatz-v1') { try { if (window.FGBridge) FGBridge.repair(); } catch {} }
+      if (e.key === 'fg-greatz-v1') { repairNow(); statusNow(); }
       if (e.key === 'fg.currentLead.v1') refresh();
     };
+    /* The parent app holds its state in memory and rewrites the whole
+       shared blob on any save, which can overwrite a filing made here.
+       Storage events catch that while this panel is open; focus and
+       visibility catch it when the user comes back to this panel after
+       working in the parent — repair() re-files whatever went missing. */
+    const onVis = () => { if (!document.hidden) { repairNow(); statusNow(); } };
+    const onFocus = () => { repairNow(); statusNow(); };
     window.addEventListener('storage', onStorage);
     window.addEventListener('fg:leadchange', refresh);
-    return () => { window.removeEventListener('storage', onStorage); window.removeEventListener('fg:leadchange', refresh); };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVis);
+    return () => { window.removeEventListener('storage', onStorage); window.removeEventListener('fg:leadchange', refresh); window.removeEventListener('focus', onFocus); document.removeEventListener('visibilitychange', onVis); };
   }, []);
   useEffect(() => {
     if (workLead && workLead.website && !domain) {
@@ -593,9 +744,77 @@ function App() {
     try {
       if (!window.FGBridge) return null;
       const sum = FGBridge.fileAudit({ reportText, ev: evObj, target, at: new Date().toISOString() });
-      if (sum && sum.ok) setFiledInfo(sum);
+      if (sum && sum.ok) { setFiledInfo(sum); try { setFiledStatus(FGBridge.filedStatusFor(target)); } catch {} }
       return sum;
     } catch (e) { console.warn('fileAudit', e); return null; }
+  };
+  const refreshFiledStatus = () => { try { setFiledStatus(window.FGBridge ? FGBridge.filedStatusFor(resolveTarget()) : null); } catch { setFiledStatus(null); } };
+  useEffect(() => { refreshFiledStatus(); }, [workLead, company, domain]);
+
+  // ---- Search Google (parity with the lead-card button in Freight Greatz) ----
+  // Same research intent as ddResearch: public sources only — the company
+  // website, team/contact pages, LinkedIn first among socials, other social
+  // profiles, public listings, load-board and job-board postings. Results
+  // file through FGBridge.fileResearch with gWriteBack semantics:
+  // empty-fields-only, UNVERIFIED, source + date per field. A second pass
+  // (ddResearchGaps parity) re-asks only for the fields still blank.
+  const researchParse = (text) => {
+    if (!text) return null;
+    const m = String(text).match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    try { const j = JSON.parse(m[0]); return (j && typeof j === 'object' && !Array.isArray(j)) ? j : null; } catch { return null; }
+  };
+  const researchShape = (j, lane) => ({
+    lane,
+    website: String(j.website || ''),
+    socials: (j.socials && typeof j.socials === 'object') ? j.socials : {},
+    decisionMakers: Array.isArray(j.decisionMakers) ? j.decisionMakers.filter(d => d && (d.name || d.role)) : [],
+    emails: Array.isArray(j.emails) ? j.emails.filter(Boolean) : []
+  });
+  const searchGoogle = async () => {
+    const target = resolveTarget();
+    if (!target.name) { showToast('Set a working lead, or type the company domain first'); return; }
+    if (!window.FGBridge) { showToast('Filing bridge unavailable — reload the panel'); return; }
+    if (!aiReady) { showToast('Search Google needs an AI key — add a Gemini or Groq key above'); return; }
+    const SYS = 'You research companies from public sources. Reply with JSON only, no prose. Never invent facts.';
+    setGSearching(true);
+    try {
+      const shown = (() => { try { return FGBridge.shownOf(FGBridge.loadS(), target); } catch { return target; } })();
+      const loc = FGBridge.leadLoc(shown) || 'not on file';
+      const typ = shown.type || 'not on file';
+      showToast(`Searching Google for ${target.name} — full sweep: their site, LinkedIn, the listings…`);
+      const prompt1 = 'DEEP DIVE RESEARCH\nCompany: ' + target.name + '\nLocation: ' + loc + '\nType: ' + typ + '\n\nFrom public sources only (the company website, its team/contact pages, LinkedIn, its social profiles, public listings, AND its postings on load boards and job boards — postings are volume, pay and hiring evidence), return JSON with exactly these keys:\n{"website":"the company\'s real website URL, or empty","socials":{"linkedin":"","facebook":"","instagram":"","x":"","youtube":"","tiktok":""},"decisionMakers":[{"name":"","role":"","source":"where this is publicly listed","email":"only if publicly listed, else empty"}],"emails":["public contact emails, only if publicly listed"]}\nDecision makers: priority to whoever handles DIGITAL MARKETING (owner, marketing manager, operations lead). LinkedIn is the first social to check. Empty means unknown — never fill a gap with a plausible name.';
+      let text = null;
+      try { text = await callAI(prompt1, SYS, 0.2, 2000); } catch (e) { showToast('Google search did not return — ' + (e.message || 'lane error')); return; }
+      const j1 = researchParse(text);
+      if (!j1) { showToast('The AI answered, but not in a form that can be filed — nothing was saved'); return; }
+      const sum1 = FGBridge.fileResearch({ target, research: researchShape(j1, lastProvider.current || 'AI lane'), pass: 1, at: new Date().toISOString() });
+      let total = (sum1 && sum1.ok) ? sum1.filled.length : 0;
+
+      const shown2 = (() => { try { return FGBridge.shownOf(FGBridge.loadS(), target); } catch { return {}; } })();
+      const blanks = ['website', 'email', 'contact', 'linkedin'].filter(f => !shown2[f]);
+      if (blanks.length) {
+        showToast(`First pass filed ${total} field(s). Second pass — searching again for the blanks: ${blanks.join(', ')}…`);
+        const prompt2 = 'SECOND RESEARCH PASS — fill blanks only.\nCompany: ' + target.name + '\nLocation: ' + loc + '\nType: ' + typ + '\nStill blank on their record: ' + blanks.join(', ') + '.\nSearch again, thoroughly — their website, their LinkedIn (company page and decision makers), Google listings, public directories. Return JSON with exactly these keys:\n{"website":"","socials":{"linkedin":"","facebook":"","instagram":"","x":"","youtube":"","tiktok":""},"decisionMakers":[{"name":"","role":"","source":"","email":""}],"emails":[]}\nOnly facts from public sources. Empty means truly not found — never fill a blank with a plausible guess.';
+        let text2 = null, lane2 = '';
+        try { if (useGroq && isGroqOk()) { text2 = await callGroq(prompt2, SYS, 0.2, 1500); lane2 = 'Groq'; } } catch (e) {}
+        if (!text2) { try { text2 = await callAI(prompt2, SYS, 0.2, 2000); lane2 = lastProvider.current || 'AI lane'; } catch (e) {} }
+        if (text2) {
+          const j2 = researchParse(text2);
+          if (j2) {
+            const sum2 = FGBridge.fileResearch({ target, research: researchShape(j2, lane2 + ' (second pass)'), pass: 2, at: new Date().toISOString() });
+            if (sum2 && sum2.ok) total += sum2.filled.length;
+          }
+        }
+      }
+      try { setFiledStatus(FGBridge.filedStatusFor(target)); } catch {}
+      showToast(total
+        ? `Uploaded ${total} field(s) into ${target.name} — everything found is on the file (UNVERIFIED, check before you quote it)`
+        : `Both passes ran — nothing new for ${target.name}; the file already holds what the sources show`);
+    } catch (e) {
+      console.warn('searchGoogle', e);
+      showToast('Search Google failed: ' + (e.message || 'unknown'));
+    } finally { setGSearching(false); }
   };
 
   useEffect(() => { store.setStr('c9_gemini', geminiKey); }, [geminiKey]);
@@ -666,8 +885,8 @@ function App() {
         lastProvider.current = 'Gemini';
         return text;
       } catch (e) {
-        if (e.name === 'AbortError') lastErr = new Error('Gemini timed out');
-        else lastErr = e;
+        if (e.name === 'AbortError') { lastErr = new Error('Gemini timed out'); break; }
+        lastErr = e;
       } finally { clearTimeout(t); }
     }
     throw lastErr || new Error('Gemini failed');
@@ -700,8 +919,8 @@ function App() {
         lastProvider.current = 'Grok';
         return text;
       } catch (e) {
-        if (e.name === 'AbortError') lastErr = new Error('Grok timed out');
-        else lastErr = e;
+        if (e.name === 'AbortError') { lastErr = new Error('Grok timed out'); break; }
+        lastErr = e;
       } finally { clearTimeout(t); }
     }
     throw lastErr || new Error('Grok failed');
@@ -734,8 +953,8 @@ function App() {
         lastProvider.current = 'DeepSeek';
         return text;
       } catch (e) {
-        if (e.name === 'AbortError') lastErr = new Error('DeepSeek timed out');
-        else lastErr = e;
+        if (e.name === 'AbortError') { lastErr = new Error('DeepSeek timed out'); break; }
+        lastErr = e;
       } finally { clearTimeout(t); }
     }
     throw lastErr || new Error('DeepSeek failed');
@@ -766,6 +985,7 @@ function App() {
         return text;
       } catch (e) {
         lastErr = e.name === 'AbortError' ? new Error('Groq timed out') : e;
+        if (e.name === 'AbortError') break;
       } finally { clearTimeout(t); }
     }
     throw lastErr || new Error('Groq failed');
@@ -785,7 +1005,14 @@ function App() {
       ? [...(tryG?['gemini']:[]), ...(tryQ?['groq']:[]), ...(tryX?['grok']:[]), ...(tryD?['deepseek']:[])]
       : [...(tryQ?['groq']:[]), ...(tryG?['gemini']:[]), ...(tryX?['grok']:[]), ...(tryD?['deepseek']:[])];
     const errors = [];
+    // One overall budget for chat-size calls: each lane already fails fast on
+    // its own timeout, and the walk stops at the budget instead of stacking
+    // per-lane timeouts into a multi-minute "typing" hang. Audit-size calls
+    // (long reports) keep the unbounded walk.
+    const startedAt = Date.now();
+    const budgetMs = auditMode ? 0 : 45000;
     for (const p of order) {
+      if (budgetMs && Date.now() - startedAt > budgetMs) { errors.push('overall time budget reached — remaining lanes skipped'); break; }
       try {
         if (p === 'groq') return await callGroq(prompt, system, temperature, maxTokens);
         if (p === 'gemini') return await callGemini(prompt, temperature, maxTokens, system, !auditMode);
@@ -801,9 +1028,25 @@ function App() {
 
   // ---- Voice ----
   const audioCtxRef = useRef(null);
+  const currentSrcRef = useRef(null);
+  const speakGenRef = useRef(0);
+  const sendingRef = useRef(false);
+  const endingRef = useRef(false);
+  // One voice at a time: a new line stops whatever is still talking, on both
+  // the Gemini buffer path and the device-voice path, so prospect lines can
+  // never talk over each other.
+  const stopSpeaking = () => {
+    speakGenRef.current++;
+    if (currentSrcRef.current) { try { currentSrcRef.current.stop(); } catch {} currentSrcRef.current = null; }
+    if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch {} }
+    setSpeaking(false);
+  };
   const speakViaGemini = async (clean) => {
-    // Real neural voice via the Gemini key already in this panel; any failure returns false
+    // Real neural voice via the Gemini key already in this panel; any failure returns false.
+    // Returns 'stale' instead when a newer line superseded this one mid-fetch —
+    // the caller must not fall back to the device voice for a stale line.
     if (!isGeminiOk()) return false;
+    const gen = speakGenRef.current;
     try {
       const voiceName = voiceGender === 'female' ? 'Kore' : 'Charon';
       const ctrl = new AbortController();
@@ -818,8 +1061,10 @@ function App() {
         })
       });
       clearTimeout(t);
+      if (gen !== speakGenRef.current) return 'stale';
       if (!res.ok) return false;
       const data = await res.json();
+      if (gen !== speakGenRef.current) return 'stale';
       const b64 = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
       if (!b64) return false;
       const bin = atob(b64);
@@ -835,8 +1080,12 @@ function App() {
       src.buffer = buf;
       src.playbackRate.value = voiceRate || 1;
       src.connect(ctx.destination);
+      if (gen !== speakGenRef.current) return 'stale';
+      currentSrcRef.current = src;
       setSpeaking(true);
       src.onended = () => {
+        if (currentSrcRef.current !== src) return; // a newer line owns the speaker now
+        currentSrcRef.current = null;
         setSpeaking(false);
         if (autoListen && !listening) setTimeout(() => startListening(true), 400);
       };
@@ -855,8 +1104,9 @@ function App() {
       .replace(/\s+/g, ' ')
       .trim();
     if (!clean) return;
+    stopSpeaking();
     // Real voice first (Gemini neural TTS); the built-in device voice is the fallback
-    speakViaGemini(clean).then((ok) => { if (!ok) speakLocal(clean); }).catch(() => speakLocal(clean));
+    speakViaGemini(clean).then((ok) => { if (ok === false) speakLocal(clean); }).catch(() => speakLocal(clean));
   };
 
   const speakLocal = (clean) => {
@@ -1227,6 +1477,20 @@ A practical operator who is time-poor, mildly skeptical of agency calls, and res
       talking ? talking.slice(0, 400) : ''
     ].filter(Boolean).join('\n').slice(0, 700);
 
+    // Negotiation Playbook — the same playbook text the app generates from
+    // the lead's record (Negotiation Playbook section, Cloud9 role-play
+    // prep in greatz.html). The buyer practices AGAINST these plays: push
+    // where the playbook says a good rep holds, and use one pressure
+    // tactic so the rep practices spotting it. Internal context only —
+    // never quote this block or name the plays.
+    const playbook = [
+      'PRICE ANCHOR: the rep holds ONE standing published price and anchors it on a finding from YOUR audit. Push on price once, hard, and watch whether the number moves — it should not.',
+      'OBJECTION ANSWERS: the rep may only answer from facts on your company\u2019s record (audit findings, the live AI-visibility check). If they invent a statistic, a client, or an urgency — react the way a real buyer would to being sold fiction.',
+      'DISCOVERY: the rep should ask about the gaps in their own record (who decides, how the work moves, how it is paid). Reward specific questions; punish generic ones.',
+      'WALK-AWAY: the rep\u2019s terms are contract-only, never hourly, at the standing price. If you demand hourly billing or a spot discount, a good rep declines cleanly instead of folding.',
+      'PRESSURE TEST: at least once in the call, use ONE pressure tactic on the rep — an artificial deadline ("I need an answer in the next ten minutes") or authority pressure ("my VP says it is this price or nothing"). A good rep slows down, refuses to decide on the spot, and asks for it in writing.'
+    ].join('\n');
+
     return `You are the BUYER on a live phone call — a senior B2B Marketing Manager / Director at a multi-million-dollar company.
 You are NOT the salesperson. You are NOT Freight Greatz. You are NOT an AI.
 
@@ -1254,6 +1518,9 @@ ${companyBlock || 'Limited audit on file — ask the rep to be specific about wh
 
 WHAT THE REP MAY TRY (awareness only — never speak these lines yourself)
 ${repMaySay || 'Standard agency cold-call angles.'}
+
+NEGOTIATION PLAYS — PRACTICE AGAINST THESE (internal — never name or quote them)
+${playbook}
 
 HARD RULES
 - Do not book until they earned it (~${difficulty === 'easy' ? 50 : difficulty === 'hard' ? 80 : 65}% qual depth).
@@ -1343,7 +1610,8 @@ Spoken buyer words only. No markdown. No sales scripts. No repeating the rep.`;
 
   const sendMessage = async (overrideText) => {
     const msg = (overrideText != null ? overrideText : input).trim();
-    if (!msg || typing) return;
+    if (!msg || typing || sendingRef.current) return;
+    sendingRef.current = true;
     setInput('');
     setMessages(prev => [...prev, { role:'rep', text: msg }]);
     markQual(msg);
@@ -1365,7 +1633,8 @@ Spoken buyer words only.`;
       let errMsg = '';
       if (aiReady) {
         try {
-          // Gemini first — it is the lane that answers from the browser; one pass, fail fast
+          // One pass through callAI's speed order (Groq → Gemini lite → Grok → DeepSeek),
+          // each lane fail-fast under one overall budget; local reply if every lane fails
           reply = await callAI(userPrompt, system, 0.92, 800, 'gemini');
         } catch (e1) {
           console.warn('[Roleplay] all AI failed', e1.message);
@@ -1410,6 +1679,7 @@ Spoken buyer words only.`;
       setCoachTip(liveCoach(msg, fallback, hist));
       showToast('Reply error: ' + (e.message || 'unknown') + ' — check keys in Audit');
     } finally {
+      sendingRef.current = false;
       setTyping(false);
     }
   };
@@ -1525,6 +1795,8 @@ Spoken buyer words only.`;
 
   const endAndSaveCall = async () => {
     if (messages.length < 2) return alert('Have a short conversation first.');
+    if (endingRef.current) return; // a double-tap must not save the same call twice
+    endingRef.current = true;
     const audioId = isRecording ? await stopRecording() : recordingIdRef.current;
     const score = scoreCall(messages, qualPct);
     setLastScore(score);
@@ -1533,7 +1805,7 @@ Spoken buyer words only.`;
     if (aiReady) {
       try {
         coaching = await callAI(
-          `Score and coach this ISR roleplay. Company: ${company || domain || 'n/a'}.\nQual ${qualPct}%.\n\nTRANSCRIPT:\n${transcript.slice(0, 6000)}\n\nWrite:\nSCORE: overall/100\nSTRENGTHS: (2 bullets)\nCOACHING: (3 specific next-time improvements)\nNEXT CALL OPEN: (one better opening line)`,
+          `Score and coach this ISR roleplay. Company: ${company || domain || 'n/a'}.\nQual ${qualPct}%.\n\nTRANSCRIPT:\n${transcript.slice(0, 6000)}\n\nWrite:\nSCORE: overall/100\nSTRENGTHS: (2 bullets)\nCOACHING: (3 specific next-time improvements)\nPLAYBOOK CHECK: (judge the rep against the Negotiation Playbook — did they hold the standing price without inventing a discount, answer objections only from facts on the record, ask discovery questions about the record's gaps, and spot any pressure tactic instead of folding to it? Name one play they ran well and one they missed.)\nNEXT CALL OPEN: (one better opening line)`,
           'You are an ISR sales coach for Freight Greatz. Be direct and practical.',
           0.4, 700, 'gemini'
         );
@@ -1565,6 +1837,7 @@ Spoken buyer words only.`;
     setCoachTip('Call saved. Open Leads to replay, read the score, and review coaching.');
     showToast('Call saved with score + coaching');
     setTab('leads');
+    endingRef.current = false;
   };
 
   const playCallAudio = async (audioId) => {
@@ -1691,12 +1964,24 @@ Spoken buyer words only.`;
                   ? <>Filings from this panel — the full report, the fields the audit fills, the customer packet and any demo site — land on <strong>{workLead.name}</strong>. Copy full report files everything, every time.</>
                   : 'No working lead set. Open a lead in Freight Greatz and it follows you into this panel — filings then land on that lead. Without one, a filing keys to the audited company name.'}
               </p>
-              {filedInfo && filedInfo.ok && (
+              {filedStatus && filedStatus.filed ? (
                 <p style={{fontSize:12, marginTop:6}}>
-                  <span className="badge ok">Filed to {filedInfo.name}</span>{' '}
-                  <span style={{color:'var(--muted)'}}>report + packet{filedInfo.demo ? ' + demo site' : ''}{filedInfo.filled && filedInfo.filled.length ? ` · ${filedInfo.filled.length} field(s) uploaded` : ''} · verdict {String(filedInfo.verdict || '').toUpperCase()}</span>
+                  <span className="badge ok">Filed to {filedStatus.name || (workLead && workLead.name) || 'this lead'}</span>{' '}
+                  <span style={{color:'var(--muted)'}}>
+                    {filedStatus.hasReport ? 'report ✓ · ' : ''}{filedStatus.hasPacket ? 'packet ✓ · ' : ''}{filedStatus.demo ? 'demo ✓ · ' : ''}{filedStatus.fields.length ? `${filedStatus.fields.length} field${filedStatus.fields.length > 1 ? 's' : ''} (${filedStatus.fields.map(f => f.field).join(', ')}) · ` : ''}{filedStatus.researchNotes.length ? 'Google research ✓ · ' : ''}{filedStatus.at ? `— ${filedStatus.at.slice(0, 10)} ${filedStatus.at.slice(11, 16)}` : ''}
+                    {filedStatus.confirmed ? ' · in app state ✓' : ' · kept in this panel — the app state does not hold it yet; it re-files itself when the app next saves or this panel refocuses'}
+                  </span>
                 </p>
+              ) : (
+                <p style={{fontSize:12, marginTop:6, color:'var(--muted)'}}>Nothing filed to this lead from this panel yet — Copy full report or Search Google files it, and the filing shows here.</p>
               )}
+              <div className="row" style={{marginTop:8}}>
+                <button className="btn ghost" disabled={gSearching} onClick={searchGoogle}>
+                  {gSearching ? <i className="fas fa-spinner fa-spin"/> : <i className="fab fa-google"/>}
+                  {gSearching ? ' Searching…' : ' Search Google'}
+                </button>
+                <span style={{fontSize:12, color:'var(--muted)'}}>Full sweep — their site, LinkedIn first, listings, load boards — everything found uploads into the lead (UNVERIFIED).</span>
+              </div>
             </div>
 
             <div className="card">
@@ -1768,6 +2053,7 @@ Spoken buyer words only.`;
                 <div className="row">
                   <button className="btn good" onClick={()=>setTab('roleplay')}><i className="fas fa-headset"/> Start roleplay</button>
                   {fullReport && <button className="btn ghost" onClick={copyAndFile}><i className="fas fa-copy"/> Copy full report</button>}
+                  <button className="btn ghost" disabled={gSearching} onClick={searchGoogle}>{gSearching ? <i className="fas fa-spinner fa-spin"/> : <i className="fab fa-google"/>}{gSearching ? ' Searching…' : ' Search Google'}</button>
                   {fullReport && curDemo && curDemo.html && <button className="btn ghost" onClick={downloadDemo}><i className="fas fa-download"/> Download demo website</button>}
                 </div>
               </div>

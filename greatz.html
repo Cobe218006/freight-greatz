@@ -2338,6 +2338,7 @@ if(!Array.isArray(S.trips))S.trips=[];
  if(!S.leadPacket||typeof S.leadPacket!=='object')S.leadPacket={};
  if(typeof S.payLink!=='string')S.payLink='';
  if(typeof S.packetOpen!=='string')S.packetOpen='';
+ if(typeof S.deckOpen!=='string')S.deckOpen='';
  if(!S.leadQual||typeof S.leadQual!=='object')S.leadQual={};
  if(!Array.isArray(S.formLeads))S.formLeads=[];
  if(!Array.isArray(S.hotAlerts))S.hotAlerts=[];
@@ -2395,9 +2396,31 @@ try{SYNC.lastHash=localStorage.getItem('fg_sync_lasthash')||'';SYNC.lastSave=loc
 function syncMark(){try{localStorage.setItem('fg_sync_lasthash',SYNC.lastHash||'');localStorage.setItem('fg_sync_lastsaved',SYNC.lastSave||'')}catch(e){}}
 try{var _qs=new URLSearchParams(location.search);var _oh=_qs.get('oauth'),_oe=_qs.get('oauth_error');if(_oh||_oe){history.replaceState(null,'',location.pathname);if(_oe)SYNC.msg=oauthErrText(_oe);else if(_oh==='linked')SYNC.msg='Google/GitHub account linked \u2713 \u2014 see Sign-in security below.';else SYNC.oauthHandoff=_oh}}catch(e){}
 function oauthErrText(c){if(c==='not_activated')return 'Google/GitHub sign-in is not activated yet \u2014 it needs the owner\u2019s app keys on the server (see Sign-in security in Profile).';if(c==='no_account')return 'No Freight Greatz account uses that email yet. Create the account here with email + PIN first, then link Google/GitHub from Sign-in security.';if(c==='state_expired')return 'That sign-in took too long and expired. Try again.';if(c==='provider')return 'The provider did not complete the sign-in. Nothing was changed.';return 'Google/GitHub sign-in did not complete. Nothing was changed.'}
+/* Cloud9 ISR filings are kept durably under localStorage 'c9_filed' by the
+   panel's bridge (FGBridge). This app holds S in memory, so without this
+   merge an ISR filing is invisible here until reload — and any save from
+   this side would overwrite it with the stale in-memory copy. Fill-only,
+   mirroring FGBridge.repair(): an entry this app already holds is never
+   replaced. Runs at boot and at the head of every save(). */
+function fgMergeFiled(){try{
+ if(!S||typeof S!=='object')return;
+ var filed=null;try{filed=JSON.parse(localStorage.getItem('c9_filed')||'null')}catch(e){}
+ if(!filed)return;
+ Object.keys(filed).forEach(function(key){var f=filed[key];if(!f)return;
+  if(!S.leadReport||typeof S.leadReport!=='object')S.leadReport={};
+  if(!S.leadPacket||typeof S.leadPacket!=='object')S.leadPacket={};
+  if(!S.leadInfo||typeof S.leadInfo!=='object')S.leadInfo={};
+  if(!S.leadAudit||typeof S.leadAudit!=='object')S.leadAudit={};
+  if(!S.leadReport[key]&&f.report)S.leadReport[key]=f.report;
+  if(!S.leadPacket[key]&&f.packet)S.leadPacket[key]=f.packet;
+  if(f.info&&Object.keys(f.info).length){var cur=S.leadInfo[key]||{},add={};Object.keys(f.info).forEach(function(fld){if(!cur[fld])add[fld]=f.info[fld]});if(Object.keys(add).length){var m={},kk;for(kk in cur)m[kk]=cur[kk];for(kk in add)m[kk]=add[kk];S.leadInfo[key]=m}}
+  var notes=[];if(f.auditNote)notes.push(f.auditNote);if(f.researchNotes&&f.researchNotes.length)notes=notes.concat(f.researchNotes);
+  if(notes.length){var a=S.leadAudit[key]||{website:'',socials:'',reviews:'',notes:''};var now=String(a.notes||'');var addN=notes.filter(function(n){return now.indexOf(n)===-1});if(addN.length){var na={website:a.website||'',socials:a.socials||'',reviews:a.reviews||'',notes:(now?now+'\n':'')+addN.join('\n')};if(f.website&&!na.website)na.website=f.website;if(f.socials&&!na.socials)na.socials=f.socials;S.leadAudit[key]=na}}
+ });
+}catch(e){}}
 function load(){try{var j=JSON.parse(localStorage.getItem(LS)||'null');if(j&&j.v===1)return j}catch(e){}return null}
-function save(){try{localStorage.setItem(LS,JSON.stringify(S,function(k,v){return (k==='_r'||k==='_ll'||k==='img')?undefined:v}));if(SYNC.localErr){SYNC.localErr='';syncStatRender()}}catch(e){if(!SYNC.localErr){SYNC.localErr='This device could not save - its storage may be full.';syncStatRender();toast(SYNC.localErr)}}try{syncSchedule()}catch(e){}}
-S=load()||seed();ensure();
+function save(){fgMergeFiled();try{localStorage.setItem(LS,JSON.stringify(S,function(k,v){return (k==='_r'||k==='_ll'||k==='img')?undefined:v}));if(SYNC.localErr){SYNC.localErr='';syncStatRender()}}catch(e){if(!SYNC.localErr){SYNC.localErr='This device could not save - its storage may be full.';syncStatRender();toast(SYNC.localErr)}}try{syncSchedule()}catch(e){}}
+S=load()||seed();fgMergeFiled();ensure();
 function drv(id){return S.drivers.filter(function(d){return d.id===id})[0]}
 function ord(id){return S.orders.filter(function(o){return o.id===id})[0]}
 function rf(id){return S.reefers.filter(function(r){return r.id===id})[0]}
@@ -2721,6 +2744,32 @@ function pvComplianceHtml(){
  +row('Legal work, if needed','Records, contracts, PODs and sealed documents held ready for legal needs if needed \u2014 records held for legal needs, NOT legal services and NOT legal advice \u00b7 legal review: NOT DONE')
  +'</div>'
 }
+function pvHygieneHtml(){
+ function row(f,items){return '<div class="kv"><span>'+f+'</span><b>'+items+'</b></div>'}
+ return '<div class="h2" style="margin-top:14px">App hygiene checklist \u2014 tracking only</div><div class="card">'
+ +'<div class="t2">NOT LEGAL ADVICE \u00b7 legal review NOT DONE. This card tracks the 20-item app-hygiene checklist (from a reel sent Jan 1, 2027) against the app\u2019s real state \u2014 nothing more. Completing this list does not certify compliance with anything. Every item is stamped from the code as it stands \u2014 PRESENT, TRACKED IN APP PRACTICE, NOT DONE or NOT APPLICABLE \u2014 and no stamp on this card changes any label anywhere else. Items stamped NOT DONE are tracked here only; building them is separate work, separately approved. As stamped today: 3 PRESENT \u00b7 5 TRACKED IN APP PRACTICE \u00b7 10 NOT DONE \u00b7 2 NOT APPLICABLE.</div>'
+ +row('1 \u00b7 Terms of service','NOT DONE \u2014 no standalone Terms of Service page exists in the app (the public pages run Home, Platform, Price list, Disclosures, Privacy and the rest \u2014 no Terms page). The Disclosures page carries the fine print in plain words. A Terms page is tracked here only, not built.')
+ +row('2 \u00b7 Privacy policy','PRESENT \u2014 the public Privacy page ships in the app (\u201cPrivacy, in plain words\u201d) and is linked from the site index. Its legal sufficiency: NOT DONE \u2014 see the header.')
+ +row('3 \u00b7 Cookie consent banner','NOT DONE \u2014 no consent banner exists in this build (the word cookie appears nowhere in it). Tracked here only.')
+ +row('4 \u00b7 Age check at sign-up','NOT DONE \u2014 sign-up takes an email and a PIN; no age check is built anywhere in the app. Freight Greatz accounts are business accounts; this card tracks Freight only.')
+ +row('5 \u00b7 Delete account button','NOT DONE \u2014 no delete-account control exists anywhere in the app. Tracked here only; a real deletion flow is a separate build.')
+ +row('6 \u00b7 Remove fake reviews','NOT APPLICABLE \u2014 the app runs no public review or rating system of its own, so there is no review feed for fake reviews to sit in. (Review / testimonial entries a user seals on their own profile are their own records, not a public feed.)')
+ +row('7 \u00b7 Refund policy','NOT DONE \u2014 no refund policy is published anywhere in the app (the word appears only inside a BBB category label). Payments are NOT CONNECTED today; a refund policy is tracked here for when they are.')
+ +row('8 \u00b7 Easy cancel button','NOT APPLICABLE \u2014 Freight Greatz sells no in-app subscription or recurring billing (payments are NOT CONNECTED), so there is nothing in the app to cancel.')
+ +row('9 \u00b7 Audit third-party SDKs','NOT DONE \u2014 third-party code loads from CDNs: Leaflet (the map), supabase-js (the database client) and Google Fonts. No audit of those SDKs is on file anywhere in the app.')
+ +row('10 \u00b7 Hide your API keys','PRESENT \u2014 the only key in this client code is the Supabase publishable key, which is public by design; no secret or service-role key exists in the file (checked). Server keys live in the host settings, never in this app and never in chat.')
+ +row('11 \u00b7 Encrypt passwords','PRESENT \u2014 account credentials are Supabase Auth credentials: on this connection the account PIN is the account password, hashed server-side by Supabase. No account password is stored in this app\u2019s code.')
+ +row('12 \u00b7 Remove hidden fees','TRACKED IN APP PRACTICE \u2014 the public Price list shows prices in the open, the Disclosures page states the fine print in plain words, and every load rate is set by the user and shown before a driver is assigned. Formal fee-disclosure mapping: NOT DONE.')
+ +row('13 \u00b7 Unsubscribe link in emails','NOT DONE \u2014 in-app email sending is NOT CONNECTED: email actions hand off to the user\u2019s own mail app (mailto), so no in-app email exists to carry an unsubscribe link, and no unsubscribe machinery is built.')
+ +row('14 \u00b7 Accessibility alt text','TRACKED IN APP PRACTICE \u2014 content images carry descriptive alt text in this build (the public pages\u2019 photos, for one). A full image-by-image accessibility audit: NOT DONE.')
+ +row('15 \u00b7 AI content disclaimer','TRACKED IN APP PRACTICE \u2014 AI output is labeled where it shows: AI-generated stamps with the provider named on AI verdicts and reports, and the sales chat states which brain is talking. A standalone public AI policy page: NOT DONE.')
+ +row('16 \u00b7 Remove dark patterns','TRACKED IN APP PRACTICE \u2014 no countdown timers, fake scarcity or forced-continuity patterns exist in this build (checked); the honesty labels are the standing guard. A formal dark-pattern UX audit: NOT DONE.')
+ +row('17 \u00b7 License fonts and images','NOT DONE \u2014 fonts load from Google Fonts (open-license families). But public pages hotlink third-party photos (a container-ship photo from another site, for one) and their licensing is NOT VERIFIED. Tracked here until every image is licensed or replaced.')
+ +row('18 \u00b7 Data breach plan','NOT DONE \u2014 no breach-response plan exists anywhere in the app or its pages (the word appears nowhere in this build). Tracked here only.')
+ +row('19 \u00b7 Marketing email consent','NOT DONE \u2014 no marketing-email consent capture is built, and no marketing email sends from inside the app (sending is NOT CONNECTED \u2014 see item 13). Consent machinery is tracked for the day sending connects.')
+ +row('20 \u00b7 Remove unsupported claims','TRACKED IN APP PRACTICE \u2014 the honesty-label regime is the standing rule: sample data labeled sample, records labeled NOT ANCHORED / NOT MINTED ON-CHAIN, no fabricated scores. A formal claim-by-claim review: NOT DONE.')
+ +'</div>'
+}
 function leadStageOf(l){return (S.leadStage&&S.leadStage[leadKey(l)])||'lead'}
 function creatorLabel(){return (SYNC.signedIn&&SYNC.email)?SYNC.email:'this device (not signed in)'}
 
@@ -2743,7 +2792,7 @@ async function doVerify(type,q){
 var CUR='explore',SEL=null,FILT='all',COLD=null;
 function counts(){return {pend:S.orders.filter(function(o){return o.status==='pending'}).length,run:S.orders.filter(function(o){return o.status==='in_transit'||o.status==='arrived'}).length,arr:S.orders.filter(function(o){return o.status==='arrived'}).length,deliv:S.orders.filter(function(o){return o.status==='delivered'}).length,alerts:S.reefers.filter(function(r){return rfAlert(r)&&!r.ack}).length,avail:S.drivers.filter(function(d){return d.st==='available'}).length}}
 function chips(){
- var c=counts(),n={trucks:S.drivers.length,loads:c.pend+c.run,cold:S.reefers.length,leads:leadsList().length,live:Object.keys(S.livePos||{}).length,freight:visibleLoads().length,carriers:S.carriers.length,hubs:HUBS.length,density:'',radius:''};
+ var c=counts(),n={trucks:S.drivers.length,loads:c.pend+c.run,cold:S.reefers.length,leads:leadsList().length,live:Object.keys(S.livePos||{}).length,freight:visibleLoads().length,carriers:lbCarriers().length,hubs:HUBS.length,density:'',radius:''};
  $('chips').innerHTML=Object.keys(LAYERS).map(function(k){var l=LAYERS[k];return '<button class="chip" type="button" data-act="layer" data-id="'+k+'" aria-pressed="'+l.on+'"><span class="dot" style="background:'+l.dot+'"></span>'+l.label+' <span class="n">'+n[k]+'</span></button>'}).join('');
  var b=$('bellN');var un=c.alerts+unreadNotes();b.textContent=un;b.hidden=!un
 }
@@ -3123,7 +3172,10 @@ function vInvoices(){
  var ready=S.orders.filter(function(o){return o.status==='delivered'&&!S.invoices.some(function(i){return i.order===o.id})});
  var h='<p class="sub">Delivered job, then invoice, then Seal it. Sealing computes a SHA-256 fingerprint and an NFT record that is not minted on-chain. Payments and financing are approval-gated: the app prepares and queues — nothing charges, sends or executes without your explicit approval.</p>'+leadDatalist()+'<div class="h2">Ready to invoice ('+ready.length+')</div>'+(ready.length?ready.map(function(o){return '<div class="card"><div class="row sb"><b>'+o.id+'</b><span class="pill good">Delivered</span></div><div class="t2">'+gNameStr(o.client)+'</div><label class="fld"><span>Bill-to company (pick a lead or type)</span><input class="inv-co" data-order="'+o.id+'" list="fg-leads" data-leadpick="1" autocomplete="off" value="'+esc(o.client)+'"></label>'+(o.rate>0?'<div class="t1">'+money(o.rate)+'</div><div class="acts"><button class="btn p" data-act="invoice" data-id="'+o.id+'">Create invoice</button></div>':'<div class="note">No rate was set on this order, so there is no amount to invoice.</div>')+'</div>'}).join(''):'<div class="t2">Deliver a run with a signed POD to see it here.</div>');
  h+='<div class="h2">Proof of Invoice · Invoices ('+S.invoices.length+')</div>'+S.invoices.slice().reverse().map(function(i){return '<div class="card"><div class="row sb"><b>'+i.id+'</b><span class="pill '+(i.sealed?'good':'')+'">'+(i.sealed?'Sealed':'Draft')+'</span></div><div class="t2">'+esc(i.client)+' · '+esc(i.order)+' · '+money(i.amount)+'</div>'+(i.sealed?'<div class="hash">SHA-256 '+i.sealed.hash+'</div><div class="pill warn" style="margin-top:6px">'+i.sealed.nft+' · NOT MINTED ON-CHAIN · NOT LISTED</div>':'<div class="acts"><button class="btn p" data-act="seal" data-id="'+i.id+'">Seal it</button></div>')+'</div>'}).join('');
- return h
+ return h+booksCardHtml()
+}
+function booksCardHtml(){
+ return '<div class="h2">Books</div><div class="card"><div class="row sb"><b>Books — Slashbooks (Mac lane)</b><span class="pill warn">NOT CONNECTED</span></div><div class="t2">Bookkeeping runs on the Mac with Slashbooks, an agent-run books engine kept in local files you own — it is not wired into this app, and no bank credentials ever enter the app. The bridge: this app\u2019s sealed invoice and receipt records, and the Proof Vault CSV / JSON exports, are the source documents the books reconcile against.</div></div>'
 }
 var VR=null;
 var TOOLS=[['VIEW:site','Website pages','Home, platform, capital, blog, journal'],['VIEW:verify','Carrier Verify','FMCSA lookup'],['VIEW:leads','Daily Leads','Leads Bank'],['VIEW:invoices','Invoices','Invoice tool'],['VIEW:calculator','AI Invisibility Calculator','AI visibility quiz'],['VIEW:registry','Trust Registry','Cryptographic profiles registry'],['VIEW:doclib','Document Library','Specs, notes, research'],['VIEW:capital','Capital','Factoring and capital'],['VIEW:blog','Futuristic Logistics','Articles from the road and the record'],['VIEW:journal','Journal','The Intelligence Journal'],['VIEW:sith','Cloud9','The workbench surface: Deep Dive, Cloud9 (role-play preparation + AI ISR), Proof Vault (Quantum · TEHRI · OEIP combined), app-sealed records']];
@@ -3158,7 +3210,7 @@ var A={
    var c=S.drivers.filter(function(x){return x.st==='available'&&S.orders.filter(function(y){return y.driver===x.id&&y.status!=='delivered'}).length<x.cap}).sort(function(a,b){return hav(a.ll,o.from.ll)-hav(b.ll,o.from.ll)})[0];
    if(!c){skip++;return}o.driver=c.id;o.status='assigned';n++});
   save();syncMarkers();toast('Assigned '+n+'. Skipped '+skip+' (needs a rate, coverage, or a free driver).');render()},
- goto:function(d){var k=d.kind,m=mk[(k==='d'?'d:':k==='r'?'r:':k==='l'?'l:':'o:')+d.id];if(k==='r')COLD=d.id;if(m){offsetFly(m.getLatLng(),k==='l'?9:10);setTimeout(function(){m.openPopup()},750)}},
+ goto:function(d){var k=d.kind,m=mk[(k==='d'?'d:':k==='r'?'r:':k==='l'?'l:':k==='c'?'c:':'o:')+d.id];if(k==='r')COLD=d.id;if(m){offsetFly(m.getLatLng(),k==='l'?9:10);setTimeout(function(){m.openPopup()},750)}},
  openCold:function(d){COLD=d.id;CUR='cold';$('panel').classList.remove('closed');map.closePopup();render()},
  ack:function(d){rf(d.id).ack=true;save();syncMarkers();render()},
  vopen:function(d){$('vq')&&($('vq').value=d.id);doVerify('dot',d.id)},
@@ -3346,11 +3398,18 @@ function syncMarket(){
  });
  if(SELLOAD&&loadById(SELLOAD)){var s=loadById(SELLOAD);L.polyline([s.from.ll,s.to.ll],{color:'#7C5CFC',weight:3,dashArray:'6 8',interactive:false}).addTo(gFreight);L.circleMarker(s.to.ll,{radius:7,color:'#fff',weight:2,fillColor:'#7C5CFC',fillOpacity:1}).bindTooltip('Delivery '+s.to.n).addTo(gFreight)}
  S.carriers.forEach(function(c){mk['c:'+c.id]=L.marker(c.ll,{icon:pin('','truck',c.avail?'#1c9c0a':'#5d6b82'),title:c.name}).bindPopup(function(){return carrPop(c)},popOpts()).addTo(gCarr)});
+ syncCarrierLeadPins();
  HUBS.forEach(function(h){L.marker(h.ll,{icon:pin('sq','hub','#7C5CFC'),title:h.n}).bindPopup('<div class="pp"><b>'+esc(h.n)+'</b><div class="t2">'+h.k+'. Approximate position.</div></div>',popOpts()).addTo(gHub)});
  Object.keys(by).forEach(function(k){var o=by[k];L.circle(o.ll,{radius:14000+o.n*9000,stroke:false,fillColor:'#7C5CFC',fillOpacity:.22,interactive:false}).addTo(gDens);L.marker(o.ll,{icon:L.divIcon({className:'fg-ic',html:'<span class="lbl big">'+o.n+' loads</span>',iconSize:[70,16],iconAnchor:[35,-6]}),interactive:false}).addTo(gDens)});
 }
 function loadPop(l){return '<div class="pp"><div class="row sb"><b>'+l.id+'</b><span class="pill acc">'+esc(l.equip)+'</span></div><div class="t1">'+esc(l.from.n)+' to '+esc(l.to.n)+'</div><div class="t2">'+etaTxt(l)+' · '+money(l.rate)+'</div><div class="t2">Pickup '+esc(l.pick)+(l.sample?' · Sample load':'')+'</div><div class="acts"><button class="btn p" data-act="openLoad" data-id="'+l.id+'">Open load</button></div></div>'}
-function carrPop(c){return '<div class="pp"><b>'+esc(c.name)+'</b><div class="t2">'+esc(c.equip.join(', '))+' · '+c.fleet+' units</div><div class="t2">'+(c.verified?'FMCSA check recorded '+esc(c.verified.at||''):'Authority not verified')+(c.sample?' · Sample carrier':'')+'</div><div class="acts"><button class="btn" data-act="openCarrier" data-id="'+c.id+'">Open</button></div></div>'}
+function carrPop(c){
+ var x=null;try{lbCarriers().forEach(function(y){if(y.cid===c.id)x=y})}catch(e){}
+ var h='<div class="pp"><b>'+esc(c.name)+'</b><div class="t2">'+esc(c.equip.join(', '))+' · '+c.fleet+' units</div><div class="t2">'+(c.verified?'FMCSA check recorded '+esc(c.verified.at||''):'Authority not verified')+(c.sample?' · Sample carrier':'')+'</div>';
+ if(x){var a=lbCarrierAssess(x);h+='<div class="t2">'+(a.ready?'<span class="pill good">READY</span>':'<span class="pill warn">'+(a.checked?'INCOMPLETE — NOT READY':'NOT CHECKED')+'</span>')+(a.ready?'':' <b>Missing before READY:</b> '+a.missing.map(esc).join(' · '))+'</div>'}
+ h+='<div class="t2">Availability is as recorded — not live-confirmed. READY means the record is complete and callable.</div><div class="acts"><button class="btn" data-act="openCarrier" data-id="'+c.id+'">Open</button></div></div>';
+ return h;
+}
 
 /* ----- matching engine ----- */
 function matchCarriers(l){
@@ -3377,9 +3436,190 @@ function loadCard(l){
  return '<div class="card '+(SELLOAD===l.id?'sel':'')+'"><div class="row sb"><span class="mono">'+l.id+'</span><span class="row"><span class="pill acc">'+esc(l.equip)+'</span><button class="btn sm" data-act="fav" data-id="'+l.id+'" aria-label="'+(l.fav?'Remove from saved':'Save load')+'" aria-pressed="'+l.fav+'">'+(l.fav?'Saved':'Save')+'</button></span></div><div class="t1" style="margin-top:4px">'+esc(l.from.n)+' to '+esc(l.to.n)+'</div><div class="row sb t2"><span>'+loadMiles(l)+' mi · '+esc(l.commodity)+(l.lb?' · '+l.lb.toLocaleString()+' lb':'')+'</span><span>Pickup '+esc(l.pick)+'</span></div><div class="row sb" style="margin-top:6px"><b style="font-family:var(--disp);font-size:18px">'+money(l.rate)+'</b><span class="t2">$'+loadRpm(l).toFixed(2)+'/mi · '+l.offers.length+' offer'+(l.offers.length===1?'':'s')+'</span></div><div class="acts"><button class="btn p sm" data-act="openLoad" data-id="'+l.id+'">Details</button><button class="btn sm" data-act="showLoad" data-id="'+l.id+'">On map</button></div></div>'
 }
 function equipChips(){return '<div class="chips-row" role="group" aria-label="Equipment">'+EQUIP.map(function(e){return '<button class="chip2" data-act="feq" data-id="'+e+'" aria-pressed="'+(FL.equip.indexOf(e)>=0)+'">'+e+'</button>'}).join('')+'</div>'+'<div class="chips-row" role="group" aria-label="Distance">'+[['all','Any distance'],['local','Local, under 150 mi'],['regional','Regional, 150 to 500'],['long','Long, 500+']].map(function(r){return '<button class="chip2" data-act="frange" data-id="'+r[0]+'" aria-pressed="'+(FL.range===r[0])+'">'+r[1]+'</button>'}).join('')+'</div>'}
+/* ----- Load board (2027-01-01, owner's direction): two rails -----
+   Rail 1 — HOT LOADS: a lead becomes a load card ONLY when its own record
+   carries a hiring / overflow / contractor-deliverer indication (the cited
+   need on the lead, its type, its note, or its Deep Dive research text).
+   Nothing is invented: lane/freight/rate lines print only what the record
+   holds; a missing rate reads "Rate: not recorded".
+   Rail 2 — READY CARRIERS: carrier records already in this app (board
+   carriers, carrier leads with FMCSA data, Deep Dive records, sealed
+   profiles). READY is earned field by field; anything missing is named.
+   The FMCSA carriers API lane is NOT CONNECTED in-app — no upload, sync
+   or carrier count is faked here.
+   Both rails read leadsList() — the same store Daily leads renders: the
+   live Leads Bank (L2.leads) once it is loaded. lbBankNote() kicks that
+   load from this tab and labels which data is on screen, so the board
+   never silently sits on sample leads. Rail 2 doubles as the map's side
+   list: located carriers are pinned on the Carriers layer by
+   syncCarrierLeadPins() (board carriers by syncMarket), with the same
+   badge in the pin popup (lbCarrPop). Availability is as recorded in
+   the bank — never live-confirmed. */
+var LB_HIRE_RE=/\b(hiring|recruit(?:ing|ment|s)?|overflow|contractor|contract drivers?|contract deliver\w*|looking for|seeking|now hiring|help wanted|driver needed|needs? (?:a |more )?(?:drivers?|carriers?|couriers?|deliverers?)|taking on (?:drivers?|carriers?|couriers?))\b/i;
+function lbHireHit(l){
+ var s=leadShown(l),dd=(typeof ddRec==='function')?ddRec(l):null;
+ var texts=[{t:String(s.reason||''),src:'cited need on the lead'},{t:String(l.type||''),src:'lead type'},{t:String(s.note||l.note||''),src:'lead note'}];
+ if(dd&&dd.research){if(dd.research.summary)texts.push({t:String(dd.research.summary),src:'Deep Dive research'});if(dd.research.volumeEvidence)texts.push({t:String(dd.research.volumeEvidence),src:'Deep Dive — board/profile postings'})}
+ for(var i=0;i<texts.length;i++){var m=texts[i].t.match(LB_HIRE_RE);if(m){var ix=texts[i].t.toLowerCase().indexOf(m[0].toLowerCase());return{phrase:m[0],snippet:texts[i].t.slice(Math.max(0,ix-50),ix+m[0].length+50).trim(),src:texts[i].src}}}
+ return null;
+}
+function lbHotLoads(){
+ var out=[];
+ leadsList().forEach(function(l){
+  var hit=lbHireHit(l);if(!hit)return;
+  out.push({l:l,s:leadShown(l),hit:hit,g:gateFacts(l),t:gateTemp(l)});
+ });
+ var rank=function(x){return x.t.label.indexOf('HOT')===0?0:x.t.label.indexOf('WARM')===0?1:2};
+ out.sort(function(a,b){return rank(a)-rank(b)||String(a.s.name||'').localeCompare(String(b.s.name||''))});
+ return out;
+}
+function lbFitLine(o){
+ var l=o.l,s=o.s;
+ var hay=(String(l.type||'')+' '+String(s.reason||'')+' '+String(l.movingFreight||'')).toLowerCase();
+ var big=hay.match(/\b(18[ -]?wheeler|semi|tractor[ -]?trailer|reefer|trailer|power[ -]?only|flatbed)\b/);
+ if(big)return '<span class="pill warn">DISPATCH ONLY</span> <span class="t2">— the record names '+esc(big[0])+' work; a bench driver or carrier partner runs it, never the Sequoia.</span>';
+ if(inVegasArea(l))return '<span class="pill good">Sequoia-fit area</span> <span class="t2">— Vegas &amp; surrounding, inside his own-run area (loads that fit inside the Sequoia).</span>';
+ return '<span class="pill warn">DISPATCH ONLY</span> <span class="t2">— nationwide, outside his own-run area; bench drivers and carrier partners run these.</span>';
+}
+function lbLoadCard(o){
+ var l=o.l,s=o.s,k=leadKey(l),g=o.g;
+ var rate=(l.rate||l.pay)?esc(String(l.rate||l.pay)):(l.payingGood?('Pay evidence on record: '+esc(l.payingGood)):(g.pay.state==='found'?esc(g.pay.text):'Rate: not recorded — confirm on the call.'));
+ var h='<div class="card"><div class="row sb"><b>'+gNameHtml(l)+'</b><span><span class="pill '+o.t.cls+'">'+o.t.label+'</span> <span class="pill">'+esc(leadStageOf(l).toUpperCase())+'</span>'+(l.sample?' <span class="pill warn">Sample</span>':'')+'</span></div>';
+ h+='<div class="t2">'+esc(leadLoc(s))+(l.dot?' · DOT '+esc(l.dot):'')+'</div>';
+ h+='<div class="t2"><b>Recorded indication:</b> \u201c\u2026'+esc(o.hit.snippet)+'\u2026\u201d — '+esc(o.hit.src)+'</div>';
+ if(s.reason)h+='<div class="t2"><b>Why this is a lead:</b> '+esc(s.reason)+'</div>';
+ if(l.movingFreight)h+='<div class="t2"><b>Moving freight (on record):</b> '+esc(l.movingFreight)+'</div>';
+ if(l.whereFrom)h+='<div class="t2"><b>Where from:</b> '+esc(l.whereFrom)+'</div>';
+ if(l.power||l.drivers)h+='<div class="t2">'+esc(l.power||'0')+' power units · '+esc(l.drivers||'0')+' drivers (on record)</div>';
+ h+='<div class="t2"><b>Rate:</b> '+rate+'</div>';
+ h+='<div class="t2">'+lbFitLine(o)+'</div>';
+ h+='<div class="t2">'+leadMeta(s)+'</div>';
+ h+=gateHtml(l,false);
+ h+='<div class="acts"><button class="btn p sm" data-act="openLead" data-id="'+esc(k)+'">Open lead</button><button class="btn sm" data-act="goto" data-kind="l" data-id="'+esc(l.dot||l.name)+'">On map</button></div></div>';
+ return h;
+}
+function lbCarrierAssess(x){
+ var miss=[];
+ if(!x.verified)miss.push('FMCSA check NOT CHECKED — no verification recorded');
+ if(!x.dot)miss.push('DOT not recorded');
+ if(!x.contact&&!x.phone)miss.push('no working contact on record');
+ if(x.avail===false)miss.push('marked unavailable');
+ if(x.insurance==='notfound')miss.push('insurance NOT IN FMCSA RECORD — status TO CONFIRM');
+ else if(x.insurance!=='found')miss.push('insurance NOT CHECKED');
+ if(x.equipCheck&&!x.equipOk)miss.push('equipment/service areas not recorded');
+ return{ready:miss.length===0,missing:miss,checked:!!x.verified||x.insurance==='found'||x.insurance==='notfound'};
+}
+function lbCarrierCard(x){
+ var a=lbCarrierAssess(x);
+ var badge=a.ready?'<span class="pill good">READY</span>':'<span class="pill warn">'+(a.checked?'INCOMPLETE — NOT READY':'NOT CHECKED')+'</span>';
+ var h='<div class="card"><div class="row sb"><b>'+gNameStr(x.name)+'</b><span>'+badge+(x.sample?' <span class="pill warn">Sample</span>':'')+'</span></div>';
+ if(x.metaLine)h+='<div class="t2">'+x.metaLine+'</div>';
+ if(x.ll)h+='<div class="t2"><b>Map:</b> pinned on the map\u2019s Carriers layer'+(x.cid?' (position on the carrier\u2019s own record)':' (placed by city or state, not by street)')+'.</div>';
+ else h+='<div class="t2"><b>Map:</b> location not recorded \u2014 list only, no map pin. Nothing is guessed.</div>';
+ h+='<div class="t2">DOT '+(x.dot?esc(x.dot):'not recorded')+(x.mc?' · MC '+esc(x.mc):'')+'</div>';
+ h+='<div class="t2"><b>FMCSA:</b> '+(x.verified?('check recorded'+(x.verified.allow?' · allowed to operate: '+esc(x.verified.allow):'')+(x.verified.at?' · '+esc(x.verified.at):'')):'NOT CHECKED — no verification recorded')+'</div>';
+ h+='<div class="t2"><b>Contact:</b> '+((x.contact||x.phone)?esc([x.contact,x.phone].filter(Boolean).join(' · ')):'not recorded')+'</div>';
+ h+='<div class="t2"><b>Insurance:</b> '+(x.insurance==='found'?esc(x.insuranceText||'on file — VERIFIED, FMCSA record'):x.insurance==='notfound'?'NOT IN FMCSA RECORD — status TO CONFIRM before this carrier hauls':'NOT CHECKED')+'</div>';
+ if(x.sealed)h+='<div class="t2"><b>Profile:</b> sealed in Proof Vault · PROSPECT · NOT ANCHORED</div>';
+ if(a.ready)h+='<div class="t2">Every readiness field is on record: verified profile, working contact, fit and insurance as recorded.</div>';
+ else h+='<div class="t2"><b>Missing before READY:</b> '+a.missing.map(esc).join(' · ')+'</div>';
+ if(x.acts)h+=x.acts;
+ return h+'</div>';
+}
+function lbCarriers(){
+ var out=[],seen={};
+ var leads=leadsList();
+ var ddFor=function(name,dot){
+  var f=null;
+  leads.forEach(function(l){if(f)return;var s=leadShown(l);if((dot&&s.dot&&String(s.dot)===String(dot))||String(s.name||'').trim().toLowerCase()===String(name||'').trim().toLowerCase()){var dd=(typeof ddRec==='function')?ddRec(l):null;if(dd&&dd.fmcsa&&dd.fmcsa.ok)f=dd.fmcsa}});
+  return f;
+ };
+ S.carriers.forEach(function(c){
+  seen['n:'+String(c.name||'').toLowerCase()]=1;if(c.dot)seen['d:'+String(c.dot)]=1;
+  var fm=ddFor(c.name,c.dot),ins=fm?fm.insurance:null;
+  out.push({name:c.name,cid:c.id,ll:c.ll||null,city:'',state:'',sample:!!c.sample,dot:c.dot||'',mc:c.mc||'',contact:c.contact||'',phone:c.phone||'',verified:c.verified||(fm?{allow:fm.carrier.allowedToOperate||'',at:fm.fetchedAt||''}:null),avail:c.avail,equipOk:!!((c.equip&&c.equip.length)&&(c.areas&&c.areas.length)),equipCheck:true,insurance:ins?(ins.found?'found':'notfound'):'unchecked',insuranceText:ins&&ins.found?ins.items.join(' · '):'',sealed:false,
+   metaLine:esc((c.equip||[]).join(', '))+' · '+esc(c.fleet||'')+' units · '+(c.avail?'available':'unavailable')+'<br>Service areas '+esc((c.areas||[]).join(', '))+' · Lanes: '+esc(c.lanes||''),
+   acts:'<div class="acts"><button class="btn sm" data-act="openCarrier" data-id="'+esc(c.id)+'">Open carrier</button><button class="btn sm" data-act="goto" data-kind="c" data-id="'+esc(c.id)+'">On map</button></div>'});
+ });
+ leads.forEach(function(l){
+  var s=leadShown(l),dd=(typeof ddRec==='function')?ddRec(l):null,fm=(dd&&dd.fmcsa&&dd.fmcsa.ok)?dd.fmcsa:null,prof=(typeof profileOf==='function')?profileOf(l):null;
+  var isCarrier=!!(l.dot||/carrier|census|trucking/i.test(String(l.type||''))||fm||prof);
+  if(!isCarrier)return;
+  var key='n:'+String(s.name||'').toLowerCase();if(seen[key]||(s.dot&&seen['d:'+String(s.dot)]))return;seen[key]=1;if(s.dot)seen['d:'+String(s.dot)]=1;
+  var c=fm?fm.carrier:null,ins=fm?fm.insurance:null;
+  var cll=locate(s.city,s.state,s.dot||s.name);
+  out.push({name:s.name,cid:'',ll:cll,city:s.city||'',state:s.state||'',sample:!!l.sample,dot:s.dot||(c?c.dot:'')||'',mc:c?c.mc:'',contact:s.contact||'',phone:s.phone||(c?c.phone:'')||'',verified:fm?{allow:c.allowedToOperate||'',at:fm.fetchedAt||dd.at||''}:null,avail:null,equipOk:true,equipCheck:false,insurance:ins?(ins.found?'found':'notfound'):'unchecked',insuranceText:ins&&ins.found?ins.items.join(' · '):'',sealed:!!prof,
+   metaLine:esc(leadLoc(s))+(l.type?' · '+esc(l.type):''),
+   acts:'<div class="acts"><button class="btn p sm" data-act="openLead" data-id="'+esc(leadKey(l))+'">Open lead</button>'+(cll?'<button class="btn sm" data-act="goto" data-kind="c" data-id="'+esc(s.dot||s.name)+'">On map</button>':'')+'</div>'});
+ });
+ out.sort(function(a,b){var d=(lbCarrierAssess(b).ready?1:0)-(lbCarrierAssess(a).ready?1:0);return d||String(a.name).localeCompare(String(b.name))});
+ return out;
+}
+/* Popup for a carrier-lead pin on the map's Carriers layer. Same honest
+   badge as the board (lbCarrierAssess); availability is as recorded in
+   the bank, never live-confirmed. */
+function lbCarrPop(x){
+ var a=lbCarrierAssess(x);
+ var badge=a.ready?'<span class="pill good">READY</span>':'<span class="pill warn">'+(a.checked?'INCOMPLETE — NOT READY':'NOT CHECKED')+'</span>';
+ var h='<div class="pp"><div class="row sb"><b>'+esc(x.name)+'</b>'+badge+'</div>';
+ var place=[x.city,x.state].filter(Boolean).join(', ');
+ if(place)h+='<div class="t2">'+esc(place)+'</div>';
+ h+='<div class="t2">DOT '+(x.dot?esc(x.dot):'not recorded')+(x.mc?' · MC '+esc(x.mc):'')+'</div>';
+ h+='<div class="t2"><b>Contact:</b> '+((x.contact||x.phone)?esc([x.contact,x.phone].filter(Boolean).join(' · ')):'not recorded')+'</div>';
+ if(a.ready)h+='<div class="t2">Every readiness field is on record: verified profile, working contact, fit and insurance as recorded.</div>';
+ else h+='<div class="t2"><b>Missing before READY:</b> '+a.missing.map(esc).join(' · ')+'</div>';
+ h+='<div class="t2">Availability is as recorded in the bank — not live-confirmed. READY means the record is complete and callable. Placed by city or state, not by street.</div>';
+ var dg=String(x.phone||x.contact||'').replace(/\D/g,'');
+ var acts='';
+ if(dg.length>=7)acts+='<a class="btn p" href="tel:'+dg+'">Call</a>';
+ acts+='<button class="btn" data-act="openLead" data-id="'+esc(x.dot||x.name)+'">Open lead</button>';
+ h+='<div class="acts">'+acts+'</div>';
+ if(dg.length>=7)h+='<div class="t2">Call opens your own phone app — nothing sends from inside this app.</div>';
+ return h+'</div>';
+}
+/* Carrier-lead pins for the map's Carriers layer (board carriers are
+   pinned by syncMarket from their own recorded positions). Rebuilt from
+   the current records on every marker sync — no static list. A carrier
+   with no usable location on record gets no pin; it stays list-only. */
+function syncCarrierLeadPins(){
+ if(typeof gCarr==='undefined'||!gCarr)return;
+ lbCarriers().forEach(function(x){
+  if(x.cid||!x.ll)return;
+  mk['c:'+(x.dot||x.name)]=L.marker(x.ll,{icon:pin('','truck','#6a1b9a'),title:x.name,zIndexOffset:180}).bindPopup(function(){return lbCarrPop(x)},popOpts()).addTo(gCarr);
+ });
+}
+/* The board reads the SAME store as Daily leads (leadsList → the live
+   Leads Bank when it is loaded). On a fresh screen that bank may not be
+   loaded yet and the rails would fall back to sample leads — so, like
+   the lead picker, the board kicks the bank load itself when it can and
+   says plainly which data the rails are showing. */
+function lbBankNote(){
+ if(L2.live)return '<div class="note info">Live Leads Bank \u2014 '+((L2.leads||[]).length)+' leads loaded from your account. Both rails below are built fresh from those records on every render \u2014 the same bank Daily leads shows.</div>';
+ if(L2.busy)return '<div class="note">Loading your Leads Bank\u2026 the rails below refresh when it lands.</div>';
+ var gate=(typeof fgSbOn==='function'&&fgSbOn())?SYNC.signedIn:bankCode();
+ if(gate&&(!S.auto||S.auto.bankAuto!==false)&&!lbBankNote._k){lbBankNote._k=1;setTimeout(function(){connectLeads(bankCode())},0);return '<div class="note">Loading your Leads Bank \u2014 this board reads the same bank as Daily leads. Until it lands, the rails below show sample leads.</div>'}
+ return '<div class="note warn">The Leads Bank is not loaded on this screen yet, so the rails below show '+(S.auto&&S.auto.sampleLeads===false?'no leads \u2014 sample leads are off on this device':'sample leads')+', not your bank.</div>'+(gate?'<div class="acts"><button class="btn p" data-act="bankLoad">Load my Leads Bank</button></div>':'<div class="t2">Sign in at the front gate, then load the bank from Daily leads \u2014 this board reads the same bank.</div>');
+}
+function lbFmcsaLaneHtml(){
+ return '<div class="note warn"><b>Carriers API (FMCSA) — NOT CONNECTED.</b> Carrier uploads from the FMCSA carriers API land on this board when the server lane deploys — the old /api/fmcsa path is dead and the Supabase-lane rewire is queued, not deployed. No upload or sync has run: the carriers below are records already in this app (board carriers, carrier leads, Deep Dive FMCSA records, sealed profiles), with readiness read from those records only.</div>';
+}
+function lbBoardHtml(){
+ var loads=lbHotLoads(),carrs=lbCarriers();
+ var ready=carrs.filter(function(x){return lbCarrierAssess(x).ready}).length;
+ var h='<p class="sub">The working load board, built from this app\u2019s own records. Rail 1: hot loads — pulled only from lead records whose own words say they are hiring, overflowing, or taking on contract deliverers. Rail 2: carriers for deliveries, badged READY only where the record earns it. Nothing here is fetched, filled in, or counted from anywhere else.</p>';
+ h+=lbBankNote();
+ h+='<div class="h2">Rail 1 — Hot loads: hiring / overflow / contract deliverers ('+loads.length+')</div>';
+ h+=loads.length?loads.map(lbLoadCard).join(''):'<div class="t2">No lead in the bank is recorded as hiring, overflowing, or taking on contract deliverers right now. A lead becomes a load here only when its own record says so — nothing is backfilled.</div>';
+ h+='<div class="h2">Rail 2 — Ready carriers for deliveries ('+ready+' ready of '+carrs.length+' on record)</div>';
+ h+='<div class="t2">This list is the map\u2019s side list: every carrier here with a location on record is pinned on the map\u2019s Carriers layer, rebuilt fresh from these records on every render. Availability is as recorded in the bank \u2014 not live-confirmed: READY means the record is complete and callable, not re-checked today.</div>';
+ h+=lbFmcsaLaneHtml();
+ h+=carrs.length?carrs.map(lbCarrierCard).join(''):'<div class="t2">No carrier records in the app yet.</div>';
+ return h;
+}
 function vLoads(){
- var tabs='<div class="tabs" role="tablist">'+[['leads','My leads'],['board','Load board'],['saved','Saved'],['post','Post a load']].map(function(t){return '<button role="tab" data-act="ltab" data-id="'+t[0]+'" aria-selected="'+(LT===t[0])+'">'+t[1]+'</button>'}).join('')+'</div>';
+ var tabs='<div class="tabs" role="tablist">'+[['leads','My leads'],['hot','Hot loads & carriers'],['board','Load board'],['saved','Saved'],['post','Post a load']].map(function(t){return '<button role="tab" data-act="ltab" data-id="'+t[0]+'" aria-selected="'+(LT===t[0])+'">'+t[1]+'</button>'}).join('')+'</div>';
  if(LT==='leads')return tabs+'<p class="sub">Your Freight Greatz CRM leads — Las Vegas and surrounding areas, same-day / emergency / on-demand. The load board (sample freight) is on its own tab.</p>'+leadsPanel();
+ if(LT==='hot')return tabs+lbBoardHtml();
  if(SELLOAD&&loadById(SELLOAD)&&LT!=='post'&&LT!=='tri')return tabs+loadDetail(loadById(SELLOAD));
  if(LT==='post')return tabs+postForm();if(LT==='tri')return tabs+vTri();
  if(LT==='saved'){var sv=S.loads.filter(function(l){return l.fav});return tabs+(sv.length?sv.map(loadCard).join(''):'<div class="t2">No saved loads yet. Use Save on a load card.</div>')}
@@ -3786,6 +4026,31 @@ function vComms(){
 /* ----- Cloud Nine (SITH 9) + Proof Vault combined workspace ----- */
 var AILEAD='',SVLEAD='',SVHL='',SVMSG='';
 var DD={busy:{},stage:{}};var DDPICK='';
+/* ----- Built-in reference record: FBI threat advisory (Proof Vault) -----
+   A reference record, not a user-chained entry: it does not sit in S.vault,
+   it is not part of the device chain, and Verify-the-chain does not cover it.
+   Its stamp is SHA-256 over the same canonical join addRec uses,
+   [type,ref,summary,at,prev].join('|'), computed when the record was built
+   in, so it can be recomputed and checked against this exact text. */
+var VAULT_REF_ADVISORY={id:'REF-0001',type:'Threat advisory',ref:'FBI FLASH-20261113-001',at:'2027-01-01T12:00:00.000Z',prev:'REFERENCE',hash:'ac1f648a235d8ed977f3b1f1df4f850e9b687f2b64d368483a94172f3ecaf31d',summary:'FBI FLASH-20261113-001 (Nov 13, 2026, TLP:CLEAR) warns about ARTEX, an autonomous AI penetration-testing framework that threat actors are abusing. The FBI says the public repo was removed on Oct 8, 2026 after abuse reports, and malicious use has hit financial, government, tech, defense, semiconductor, energy, healthcare, manufacturing, telecom and legal targets. In a South Korean banking campaign about 67,000 individuals were affected. A ConnectWise Cloud Backup supply-chain compromise reached more than 2,250 downstream Microsoft 365 tenants. Microsoft reporting cited by the FBI says some intrusions reached privileged access in under three hours. Researchers found more than 1,600 exposed ARTEX consoles. The surfaces it names that map to this stack: exposed admin and tool consoles, hardcoded passwords and keys in JavaScript bundles, unsigned SAML assertions, and unrotated cloud keys and secrets. ARTEX is NOT adopted, NOT installed, and must not be downloaded: circulating copies are untrusted, and backdoored Docker images have been reported.'};
+function vaultRefHtml(){
+ var r=VAULT_REF_ADVISORY;
+ var h='<div class="h2" style="margin-top:14px">Reference records — built into the app</div><div class="t2" style="margin-bottom:8px">Reference records are recorded by the builder, not sealed on this device: they are not part of the SHA-256 chain above, and the chain check does not cover them.</div>';
+ h+='<div class="card"><div class="row sb"><b>'+r.id+'</b><span class="pill acc">'+esc(r.type)+'</span></div>'
+ +'<div class="t2"><b>Threat advisory — FBI FLASH-20261113-001 · ARTEX (autonomous AI pentest framework)</b></div>'
+ +'<div class="t2">'+esc(r.ref)+' · FBI FLASH, Nov 13, 2026 · TLP:CLEAR · recorded 2027-01-01</div>'
+ +'<div class="t2">'+esc(r.summary)+'</div>'
+ +'<div class="t2">Surfaces it names that map to this stack: exposed admin and tool consoles · hardcoded passwords and keys in JavaScript bundles · unsigned SAML assertions · unrotated cloud keys and secrets.</div>'
+ +'<div class="t2">Source: <a href="https://www.ic3.gov/CSA/2026/261113.pdf" target="_blank" rel="noopener">FBI FLASH-20261113-001 (ic3.gov)</a></div>'
+ +'<div class="hash">HASH '+r.hash+'</div><div class="hash">PREV '+r.prev+'</div>'
+ +'<div class="axis"><span>Record type</span><span class="pill">Reference record · recorded by Jai\u2019Kenzie at Kobe Ko\u2019s direction</span></div>'
+ +'<div class="axis"><span>Who sealed it</span><span class="pill">Not proven</span></div>'
+ +'<div class="axis"><span>Proof of integrity</span><span class="pill">SHA-256 reference seal</span></div>'
+ +'<div class="axis"><span>Claim true</span><span class="pill">Not determined</span></div>'
+ +'<div class="t2" style="margin-top:6px">This seal proves the advisory was recorded unchanged. It does NOT prove any Freight Greatz system is compromised, and it does NOT prove any system is clean. No security check has been run. NOT ANCHORED.</div>'
+ +'<div class="t2">Status: advisory recorded · own-systems check NOT RUN (Shannon lane, his go)</div></div>';
+ return h
+}
 function vaultPanel(){
  var h='<div class="h2">Proof of Sealed Records · App-sealed proof profiles — records ('+S.vault.length+')</div><div class="t2" style="margin-bottom:8px">These are the profiles THIS app seals as you work — lead profiles, PODs, invoice seals, carrier checks — in one SHA-256 chain on this device (NOT ANCHORED). The full Proof Vault original is its own section above, with its own ledger.</div><div class="acts" style="margin:0 0 12px"><button class="btn p sm" data-act="vv">Verify the chain</button><button class="btn sm" data-act="vcopy">Copy JSON</button></div>';
  var sl=SVLEAD?leadByName(SVLEAD):null;
@@ -3793,13 +4058,14 @@ function vaultPanel(){
  if(SVMSG)h+='<div class="note info">'+esc(SVMSG)+'</div>';
  if(VR){var bad=VR.filter(function(x){return !x.digest||!x.chain}).length;h+='<div class="note '+(bad?'bad':'info')+'">Evidence assessment: '+(bad?bad+' record(s) failed. Nothing on a failed record counts as proven.':'all '+VR.length+' records pass the digest and chain checks.')+'</div>'}
  h+=S.vault.length?S.vault.slice().reverse().map(function(r){return '<div class="card" id="vr-'+r.id+'"'+(SVHL===r.id?' style="outline:2px solid var(--accent)"':'')+'><div class="row sb"><b>'+r.id+'</b><span class="pill acc">'+esc(r.type)+'</span></div><div class="t2">'+esc(r.ref)+' · '+esc(new Date(r.at).toLocaleString())+'</div><div class="t2">'+esc(r.summary)+'</div><div class="hash">HASH '+r.hash+'</div><div class="hash">PREV '+r.prev+'</div>'+(VR?(function(v){return v?'<div class="axis"><span>Altered?</span><span class="pill '+(v.digest?'good':'bad')+'">'+(v.digest?'Unchanged':'Digest mismatch')+'</span></div><div class="axis"><span>Chain intact?</span><span class="pill '+(v.chain?'good':'bad')+'">'+(v.chain?'Yes':'Break')+'</span></div>':''})(VR.filter(function(x){return x.id===r.id})[0]):'')+'<div class="axis"><span>Who sealed it</span><span class="pill">Not proven</span></div><div class="axis"><span>Proof of integrity</span><span class="pill">SHA-256 chain</span></div><div class="axis"><span>Claim true</span><span class="pill">Not determined</span></div><div class="acts"><button class="btn ai sm" data-act="svAsk" data-id="'+r.id+'">Ask SITH 9 about this</button></div></div>'}).join(''):'<div class="t2">No records yet. Seal an invoice, a carrier check or a lead profile and it appears here.</div>';
+ h+=vaultRefHtml();
  return h
 }
 function isrPanel(){
  return '<div class="card" style="margin-top:10px"><b>Proof of Research · AI ISR — the intelligence &amp; research workbench</b><div class="t2">Your own uploaded file (Nov 30), kept byte for byte — SHA-256 621d571750cc8e6e…. The research side of Cloud9 — the same brain, not a second app beside it.</div><div class="acts"><button class="btn p sm" data-act="studio" data-id="cloud9-isr.html" data-t="Cloud 9 · AI ISR">Open Cloud 9 · AI ISR</button></div></div>'+wlNote('The AI ISR section')+isrAssistantHtml()
 }
 function isrAssistantHtml(){
- return '<div class="h2">AI ISR — the assistant</div><div class="card"><div class="t2">The AI assistant lives in exactly one place: here, inside Cloud9\'s AI ISR workbench. Greatz AI is a different center — the learning and workflow center — and it is the only Greatz AI there is; its question chips open this same assistant, here in Cloud9. The free lanes in order (Gemini, then Groq, then OpenRouter). Roleplay (the Cloud 9 coach) runs your order — DeepSeek, then Grok, then Gemini — direct from this device on your own keys. Claude is in the picker too — an option with its own Anthropic key, answering only when you pick it. Keys once per device in Profile → AI setup, and every reply credited to the brain and model that answered.</div></div>'+vAI()
+ return '<div class="h2">AI ISR — the assistant</div><div class="card"><div class="t2">The AI assistant lives in exactly one place: here, inside Cloud9\'s AI ISR workbench. Greatz AI is a different center — the learning and workflow center — and it is the only Greatz AI there is; its question chips open this same assistant, here in Cloud9. The free lanes in order (Gemini, then Groq, then OpenRouter). Roleplay (the Cloud 9 coach) runs the speed order — Groq, then Gemini, then OpenRouter, with DeepSeek and Grok last under a 12-second fail-fast cap — direct from this device on your own keys. Claude is in the picker too — an option with its own Anthropic key, answering only when you pick it. Keys once per device in Profile → AI setup, and every reply credited to the brain and model that answered.</div></div>'+vAI()
 }
 function pvFrameHtml(){
  return '<div class="card"><div class="ct">One vault, powered by its features</div>'
@@ -4119,6 +4385,116 @@ function vBizDetail(){
  return h
 }
 
+/* ---------- Negotiation Playbook (Cloud9, beside the role-play prep) ----------
+   The honest subset of the negotiation discipline, mapped to Freight
+   Greatz's real work and generated ONLY from the working lead's record:
+   the standing OFFERS, the recorded audit, the Deep Dive findings and
+   angles, and the qualification gate. Where the record holds nothing, the
+   playbook says so — it never invents a claim, a number or an urgency.
+   The source skill pack (a markdown negotiation library; its repo name
+   lives in the runbook, never in this app) is QUEUED for the Mac —
+   NOT INSTALLED, and NOT CONNECTED to this app: there is no API, the
+   pack is text. This section is generated in-app from the record.
+   Anything it drafts goes to the Approval Board as a draft — nothing
+   sends. The same playbook text feeds the Cloud9 coach's context in the
+   AI ISR (cloud9-isr.html), so role play practices against these plays. */
+function npFacts(l){return {a:leadAuditOf(l),rec:ddRec(l),gt:gateTemp(l),off:offerOf(l)||OFFERS[0]}}
+function npAnchor(l,F){
+ var out=[];
+ out.push('Hold the standing offer: '+F.off.name+' — '+F.off.price+'. That is the published price, the same for every client. No other number is quoted on the call, and no discount is invented to save the conversation.');
+ var rec=F.rec,a=F.a;
+ if(rec&&rec.angles&&rec.angles.length)out.push('Anchor the price on the finding the Deep Dive recorded: '+rec.angles[0].gap+' — '+rec.angles[0].pitch+'. The finding is real, dated and on the lead\u2019s record; the price answers it.');
+ else if(auditState(a.website)==='NOT FOUND')out.push('Anchor on the recorded audit finding: no website was found for '+l.name+'. When buyers search, the work goes to whoever shows up — that is what the standing offer fixes first.');
+ else if(auditState(a.socials)==='NOT FOUND')out.push('Anchor on the recorded audit finding: no Google or social presence was found for '+l.name+' — buyers cannot find what is not there.');
+ else if(auditState(a.reviews)==='NOT FOUND')out.push('Anchor on the recorded audit finding: no reviews or AI visibility were found for '+l.name+' — the proof buyers look for is missing.');
+ else out.push('No audit finding is on record yet to anchor on — run the Deep Dive first. Until a finding lands, the anchor is the standing offer alone; do not invent a finding to lean on.');
+ return out;
+}
+function npObjections(l,F){
+ /* Each answer rests on ONE named fact from the record. Where no fact
+    supports an answer, the answer is empty and the playbook says so —
+    the rep logs the objection instead of improvising one. */
+ var rec=F.rec,a=F.a,g=F.gt.g,off=F.off,out=[];
+ out.push({q:'\u201CThat\u2019s too expensive \u2014 what does it actually cost?\u201D',a:'The standing offer is '+off.name+' at '+off.price+' \u2014 the published price, on record before this call, the same for every client. '+off.blurb,src:'Standing OFFERS \u2014 on record'});
+ if(rec&&rec.visibility&&rec.visibility.ok){
+  out.push({q:'\u201CEveryone already knows us \u2014 we get plenty of work.\u201D',a:rec.visibility.named?('When '+rec.visibility.lane+' was asked who to call, it NAMED '+l.name+' \u2014 that position is on the record, and the package is what keeps it current as rivals build theirs.'):('When '+rec.visibility.lane+' was asked who to call for this work, it did NOT name '+l.name+' \u2014 that is the recorded finding from the live check. The buyers asking AI today are being sent to whoever was named.'),src:'Deep Dive \u2014 live AI visibility check, on record'});
+ }else out.push({q:'\u201CEveryone already knows us \u2014 we get plenty of work.\u201D',a:'',src:''});
+ if(auditState(a.website)==='NOT FOUND')out.push({q:'\u201CWe don\u2019t need a website or any of that online stuff.\u201D',a:'The audit on record found no website for '+l.name+'. That is not an opinion \u2014 it is the finding. However the work arrives today, a buyer who checks first finds nothing, and nothing cannot be called.',src:'Recorded audit \u2014 website NOT FOUND'});
+ else if(auditState(a.website)==='FOUND')out.push({q:'\u201CWe don\u2019t need a website or any of that online stuff.\u201D',a:'Your website is on the record ('+a.website+') \u2014 the question is whether it is doing the finding and proving work. The audit findings on this lead say where it stands.',src:'Recorded audit \u2014 website on record'});
+ else out.push({q:'\u201CWe don\u2019t need a website or any of that online stuff.\u201D',a:'',src:''});
+ if(g.volume.state==='found')out.push({q:'\u201CWe\u2019re booked solid as it is.\u201D',a:'The record agrees \u2014 '+g.volume.text+'. Booked solid is exactly when overflow and same-day work needs a clean-fit partner instead of a turned-down customer.',src:'Gate \u2014 moving-freight evidence, on record'});
+ else out.push({q:'\u201CWe\u2019re booked solid as it is.\u201D',a:'',src:''});
+ out.push({q:'\u201CHow do I know you\u2019ll actually deliver?\u201D',a:'Every run closes with a signed POD \u2014 no POD, no completed run \u2014 and the work is sealed to the load\u2019s cryptographic profile in Proof Vault, so what was promised and what happened stay on one record you can check.',src:'Freight Greatz standing practice \u2014 the POD rule, on record in this app'});
+ out.push({q:'\u201CCan you do it cheaper \u2014 or just bill me by the hour?\u201D',a:'No \u2014 and that no is the offer working as designed. Freight Greatz works contract-only, never hourly, at the standing price. A price that folds on the first call was never a real price.',src:'Standing terms \u2014 contract only, never hourly'});
+ return out;
+}
+function npQuestions(l,F){
+ var gt=F.gt,a=F.a,rec=F.rec,g=gt.g,out=[];
+ (gt.missing||[]).forEach(function(m){
+  if(/why/i.test(m))out.push('Open on the reason: what is happening right now that makes this conversation worth their time? (the gate\u2019s WHY is not recorded yet \u2014 this call records it)');
+  else if(/who/i.test(m))out.push('Who actually signs off on work like this \u2014 and who else has to nod before it starts? (WHO is not recorded yet)');
+  else if(/where|came from/i.test(m))out.push('Confirm where this work comes from \u2014 who sends it, and how often does it arrive from there? (WHERE FROM is not recorded yet)');
+  else if(/moving-freight|volume/i.test(m))out.push('How often do loads actually move \u2014 daily, a few a week, on call? What does a normal week look like? (MOVING FREIGHT not searched yet)');
+  else if(/pay/i.test(m))out.push('How is work like this usually paid, and on what terms? (PAYING GOOD not searched yet)');
+  else out.push('Ask about the gate piece still missing: '+m+'.');
+ });
+ [['website',a.website],['socials',a.socials],['reviews',a.reviews]].forEach(function(x){if(auditState(x[1])==='NOT CHECKED')out.push('The audit has not checked their '+(x[0]==='socials'?'Google / social presence':x[0]==='reviews'?'reviews / AI visibility':'website')+' yet \u2014 ask what is standing there today, and note the answer for the record.')});
+ if(rec&&rec.angles&&rec.angles.length)rec.angles.forEach(function(an){out.push('Ask about the gap the Deep Dive recorded: '+an.gap+' \u2014 what does that cost them in a normal month?')});
+ if(!out.length){
+  if(g.why.state==='found')out.push('The gate is complete and the audit is on record \u2014 discovery goes deeper on the recorded facts. Open on the recorded reason for the call: '+g.why.text+' \u2014 then ask: what would have to change for that to stop being true?');
+  else out.push('No discovery questions can be drawn yet \u2014 the record is too thin. Run the Deep Dive and complete the gate first; questions invented without the record are guesses, and guesses are not prep.');
+ }
+ return out.slice(0,6);
+}
+var NP_DEFENSE=[
+ ['Artificial deadline','\u201CThis rate dies in an hour\u201D \u2014 urgency that appeared from nowhere, with no document behind it.','Slow down. A real rate survives a callback. Check it against the record before agreeing to anything.'],
+ ['Authority pressure','\u201CMy boss / the broker says take it now\u201D \u2014 a third party you cannot question is used to close you.','Ask for it in writing. Decisions get made on documents, not on voices.'],
+ ['Too-good rate','Money used as bait \u2014 a rate far above what the lane pays, with the details kept vague.','Verify the load, the payer and the terms on the record first. The desk checks in Proof Vault exist for exactly this.'],
+ ['Payment diversion','A routine-looking message changes where money goes \u2014 new bank details by email or text.','Never act on it from the message alone. Confirm through the channel already on record.'],
+ ['Dispute-call pressure','Anger plus urgency on a dispute call, pushing for an admission or a payment on the spot.','Do not agree, admit or pay on the call. Take the details, end it clean, and open the case at the Disputes & Payment Security Desk in Proof Vault.'],
+ ['Flattery + rush','Big praise and a hard deadline arriving in the same breath.','Separate them: thank them, then judge the ask on its own, at your pace.']
+];
+function npText(l){
+ var F=npFacts(l),out=[];
+ out.push('NEGOTIATION PLAYBOOK \u2014 '+l.name);
+ out.push('Built only from this lead\u2019s record: the standing offers, the recorded audit, the Deep Dive and the qualification gate. Every answer below names the fact it rests on. Where the record holds nothing, the playbook says so \u2014 nothing here was invented.');
+ out.push('\nPRICE ANCHOR');
+ npAnchor(l,F).forEach(function(x){out.push('- '+x)});
+ out.push('\nOBJECTION ANSWERS \u2014 record facts only');
+ npObjections(l,F).forEach(function(o){out.push(o.q+'\n'+(o.a?('  Answer: '+o.a+'\n  Rests on: '+o.src):'  No recorded answer yet \u2014 do not improvise one. Note the objection and take it to the debrief.'))});
+ out.push('\nDISCOVERY QUESTIONS \u2014 from the record and its gaps');
+ npQuestions(l,F).forEach(function(q){out.push('- '+q)});
+ out.push('\nWALK-AWAY RULE');
+ out.push('- Contract only \u2014 never hourly. If the ask is hourly, the answer is no.');
+ out.push('- The standing price is the price. Pressure to cut it on the call is a walk-away signal, not a negotiation.');
+ out.push('- Clean-fit gate: the client covers their possessions; Freight Greatz brings license, registration, clean record and the vehicle. If the fit is not accepted, we walk \u2014 the gate is the rule, not a bargaining chip.');
+ out.push('- No signed agreement and no POD discipline, no run.');
+ if(/^NOT A FIT/.test(F.gt.label))out.push('- ON THIS LEAD: the gate already reads NOT A FIT \u2014 clean-fit not accepted. The playbook answer is to walk away clean and log it.');
+ out.push('\nDEFENSE CHECKLIST \u2014 spotting pressure aimed at you (defense only)');
+ NP_DEFENSE.forEach(function(d){out.push('- '+d[0]+': '+d[1]+' Counter: '+d[2])});
+ out.push('\nDraft only \u2014 filed to the Approval Board; nothing sends. The source skill pack is a markdown reference library queued for the Mac (NOT INSTALLED) and is NOT CONNECTED to this app \u2014 there is no API; this playbook is generated in-app from the record.');
+ return out.join('\n');
+}
+function npHtml(l){
+ if(!l)return '';
+ var F=npFacts(l);
+ var h='<div class="t1" style="margin-top:10px">Negotiation Playbook</div>'
+ +'<div class="t2">Built only from this lead\u2019s record \u2014 the standing offers, the recorded audit, the Deep Dive and the gate. Where the record holds nothing, the playbook says so instead of inventing an answer. The skill pack this discipline comes from is a markdown reference library queued for the Mac \u2014 <b>NOT INSTALLED \u00b7 NOT CONNECTED</b> to this app; there is no API, and this section is generated in-app from the record.</div>'
+ +'<div class="t1" style="margin-top:8px">Price anchor</div>'
+ +npAnchor(l,F).map(function(x){return '<div class="t2">'+esc(x)+'</div>'}).join('')
+ +'<div class="t1" style="margin-top:8px">Objection answers \u2014 record facts only</div>'
+ +npObjections(l,F).map(function(o){return '<div class="t2" style="margin-top:4px"><b>'+esc(o.q)+'</b><br>'+(o.a?(esc(o.a)+'<br><span class="t2">Rests on: '+esc(o.src)+'</span>'):'<span class="pill warn">NO RECORDED ANSWER</span> Do not improvise one \u2014 note the objection and take it to the debrief.')+'</div>'}).join('')
+ +'<div class="t1" style="margin-top:8px">Discovery questions \u2014 from the record and its gaps</div>'
+ +npQuestions(l,F).map(function(q){return '<div class="t2">\u2022 '+esc(q)+'</div>'}).join('')
+ +'<div class="t1" style="margin-top:8px">Walk-away rule</div>'
+ +'<div class="t2">Contract only \u2014 never hourly. If the ask is hourly, the answer is no.<br>The standing price is the price. Pressure to cut it on the call is a walk-away signal, not a negotiation.<br>Clean-fit gate: the client covers their possessions; Freight Greatz brings license, registration, clean record and the vehicle. If the fit is not accepted, we walk \u2014 the gate is the rule, not a bargaining chip.<br>No signed agreement and no POD discipline, no run.</div>'
+ +(/^NOT A FIT/.test(F.gt.label)?'<div class="t2" style="margin-top:4px"><b>On this lead:</b> the gate already reads NOT A FIT \u2014 clean-fit not accepted. The playbook answer is to walk away clean and log it.</div>':'')
+ +'<div class="t1" style="margin-top:8px">Defense checklist \u2014 spotting pressure aimed at you</div>'
+ +NP_DEFENSE.map(function(d){return '<div class="t2" style="margin-top:4px"><b>'+esc(d[0])+'</b> \u2014 '+esc(d[1])+'<br><b>Counter:</b> '+esc(d[2])+'</div>'}).join('')
+ +'<div class="acts"><button class="btn sm" data-act="npDraft" data-id="'+esc(leadKey(l))+'">File this playbook to the Approval Board (draft)</button></div>';
+ return h;
+}
+
 function rpPanel(){
  var l=workLeadObj();
  var h='<div class="h2">Role play preparation on a real lead</div><div class="card"><div class="t2">Cloud Nine is the practice bench: take a real lead, prepare on its <b>proof</b> — the cryptographic profile, the website information and the company information on its record — then role-play the call, and transition the lead to a live lead. The prep below is pulled from the working lead\'s real record; if a piece is not on the record, it says so. Nothing is invented for practice.</div>';
@@ -4132,6 +4508,7 @@ function rpPanel(){
  +(rec?ddHeadlineHtml(l):'<div class="t2">No deep dive on this lead yet — the prep is thin until one runs. The Deep Dive above builds the proof this bench practices on.</div>')
  +((rec&&rec.angles&&rec.angles.length)?'<div class="t2"><b>What you can sell this client:</b> '+esc(rec.angles[0].pitch)+' — '+esc(rec.angles[0].gap)+'</div>':'')
  +(rec?custPacketCard(l):'')
+ +npHtml(l)
  +'<div class="t1" style="margin-top:8px">Live role play</div>'
  +'<div class="t2">The Cloud 9 sales coach plays the buyer at '+esc(l.name)+' — skeptical, in character — using only the prep above. It runs in the assistant inside AI ISR — step 2 of this Call System, SITH 9, opens that chat. Say "stop" any time and it debriefs: what landed, what to fix, one line to try next time.</div>'
  +'<div class="acts"><button class="btn ai" data-act="rpStart" data-id="'+esc(leadKey(l))+'">Start role play on this lead</button>'+(rec?'':'<button class="btn sm" data-act="ddRun" data-id="'+esc(leadKey(l))+'">Run the deep dive first</button>')+'<button class="btn sm" data-act="openLead" data-id="'+esc(leadKey(l))+'">Transition — open the live lead</button></div>'
@@ -4182,6 +4559,62 @@ function c9FrameHtml(){
  +'<div class="kv"><span>KPIs — counted from real records</span><b>Leads '+total+' · HOT '+hot+' · WARM '+warm+' · COLD '+cold+' · Incomplete / unrated '+inc+' · With a phone to call '+callable+' · Clients '+clients+(stageTxt?' · Pipeline: '+stageTxt:'')+'</b></div>'
  +'<div class="t2">No invented metrics — every number above is counted from the lead records in this app right now. The revenue streams worked here: same-day delivery and dispatch, dispatch-only lanes, and the opportunities riding on each lead (financing preparation, NFT factoring readiness, fleet management, route intelligence, TMS and telematics options), gathered in the Opportunities place.</div></div>';
 }
+/* ---------- Win-back pass (Cloud9): The Closer's win-back discipline run on
+   this app's own records. A lead that was WORKED — moved to PITCHED, sealed
+   into the pipeline, or deep-dived — and then went quiet for
+   WINBACK_QUIET_DAYS+ days gets ONE drafted win-back note on the Approval
+   Board. Draft only: the pass never sends, never re-drafts a lead already
+   holding a waiting win-back draft, and skips clients, opt-outs and sample
+   leads. Warmth and quiet are read only from records that already exist —
+   pipeline stage (S.leadStage), sealed pipeline proofs (S.pipeProofs), the
+   Deep Dive record (S.leadDeep), the recorded heat and the found date. */
+var WINBACK_QUIET_DAYS=14;
+function wbLastActivity(l){
+ var k=leadKey(l),best=0,t;
+ var pp=pipeProofsOf(l);if(pp.length){t=Date.parse(pp[pp.length-1].at);if(!isNaN(t)&&t>best)best=t}
+ var dd=(S.leadDeep&&S.leadDeep[k])||null;if(dd&&dd.at){t=Date.parse(dd.at);if(!isNaN(t)&&t>best)best=t}
+ var f=l.date||l.filedAt;if(f){t=Date.parse(f);if(!isNaN(t)&&t>best)best=t}
+ return best
+}
+function wbWarm(l){
+ var k=leadKey(l);
+ if(leadStageOf(l)==='pitched')return true;
+ if(pipeProofsOf(l).length)return true;
+ if(S.leadDeep&&S.leadDeep[k])return true;
+ if(/hot|warm/i.test(String(l.heat||'')))return true;
+ return false
+}
+function wbDraftWaiting(l){return S.drafts.some(function(d){return d.camp==='winback'&&d.lead===l.name&&d.state==='waiting'})}
+function winbackLeads(){
+ var out=[],nowMs=Date.now();
+ leadsList().forEach(function(l){
+  if(!l||!l.name||l.sample)return;
+  if(leadStageOf(l)==='client')return;
+  if(!wbWarm(l))return;
+  var em=leadEmail(l);
+  if((em&&S.optout.indexOf(em)>=0)||S.optout.indexOf(l.name)>=0)return;
+  if(wbDraftWaiting(l))return;
+  var last=wbLastActivity(l);if(!last)return;
+  var days=Math.floor((nowMs-last)/86400000);
+  if(days<WINBACK_QUIET_DAYS)return;
+  out.push({l:l,days:days});
+ });
+ out.sort(function(a,b){return b.days-a.days});
+ return out
+}
+function wbNote(l,days){
+ var a=leadAuditOf(l),off=offerOf(l)||OFFERS[0],st=leadStageOf(l);
+ function line(label,v){return label+': '+auditState(v)+(v&&v!=='none'?' ('+v+')':'')}
+ return 'Hi — this is Freight Greatz in Las Vegas, checking back in.\n\nWe last worked your record '+days+' days ago'+(st==='pitched'?' — it reached the pitched stage and then things went quiet on both sides':'')+'. What we found then is still on record:\n'+line('Website',a.website)+'\n'+line('Google / social presence',a.socials)+'\n'+line('Reviews / AI visibility',a.reviews)+(a.notes?'\nNotes: '+a.notes:'')+'\n\nThe offer still standing: '+off.name+' — '+off.price+'. '+off.blurb+'\n\nIf the timing is better now, the next step is the short Freight Greatz Quote form, so everything after is built on your answers. No price here was invented for this note — only the standing offers above.\n\n(Internal: win-back draft — the Cloud9 win-back pass filed this because the lead went quiet for '+days+' days. Draft only; nothing was sent.)'
+}
+function winbackHtml(){
+ var list=winbackLeads();
+ var h='<div class="card" style="margin-top:14px"><div class="ct">Win-back pass — quiet leads</div>'
+ +'<p class="sub" style="margin-top:2px">The Closer discipline, run on your own records: a lead that was worked — pitched, deep-dived or sealed into the pipeline — and then went quiet for '+WINBACK_QUIET_DAYS+'+ days gets one drafted win-back note on the Approval Board. <b>Draft only — nothing sends.</b> A lead already holding a waiting win-back draft is never drafted twice, and sample leads are excluded: this pass runs on your real bank only.</p>';
+ if(!list.length)h+='<div class="t2">No quiet warm leads right now — nothing to win back.</div>';
+ else h+='<div class="t2">'+list.length+' lead'+(list.length===1?'':'s')+' went quiet:</div>'+list.map(function(x){var l=x.l;return '<div class="kv"><span>'+esc(l.name)+(leadLoc(l)?' · '+esc(leadLoc(l)):'')+'</span><b>quiet '+x.days+' days · stage '+esc(leadStageOf(l).toUpperCase())+'</b></div>'}).join('')+'<div class="acts"><button class="btn p sm" data-act="wbRun">Draft win-back notes to the Approval Board ('+list.length+')</button></div>';
+ return h+'</div>'
+}
 var C9SUB='';
 var C9SECS=['dd','calls','isr','trust','mkt','aiviz','aeo','growth'];
 var C9_ANCHORS={'au-dd':'dd','au-roleplay':'calls','au-sith9':'calls','au-rpperf':'calls','au-isr':'isr','au-sln':'isr','au-sln-data':'isr','au-trust':'trust','au-aiviz':'aiviz','au-aeo':'aeo','au-buyer':'growth','au-client':'growth','au-packages':'growth','au-mapsimp':'growth'};
@@ -4206,6 +4639,7 @@ function vSith(){
  if(C9SECS.indexOf(C9SUB)>=0)return c9Section(C9SUB);
  var h=c9Head()+'<div class="acts" style="margin:6px 0 2px"><button class="btn sm" data-act="nav" data-id="gai">Greatz AI center</button><button class="btn sm" data-act="nav" data-id="more">All workspaces</button><button class="btn sm" data-act="nav" data-id="explore">Home</button></div>'+workBannerHtml();
  h+=c9FrameHtml();
+ h+=winbackHtml();
  h+='<div class="c9rows">'
  +c9Row('dd','Deep Dive','The full company audit on a lead \u2014 FMCSA, website crawl, footprint and AI visibility, sealed to its profile.')
  +c9Row('calls','Call System','One door for calls: prep on the lead\u2019s proof, practice against the SITH 9 coach, performance measured from the sessions you log.')
@@ -4227,6 +4661,7 @@ function vVault(){
  h+=pvLeadBridgeHtml();
  h+=podVaultHtml()+formsVaultHtml();
  h+=pvComplianceHtml();
+ h+=pvHygieneHtml();
  h+='<div class="h2" style="margin-top:14px">Proof Vault \u2014 the workbenches, combined here</div>';
  h+='<div class="card"><b>One engine, four workbenches.</b><div class="t2">Each workbench opens right here, in the app\'s frame \u2014 nothing opens as a separate app. The sealed records at the bottom of this page are the app\'s shared record layer.</div><div class="acts"><button class="btn p sm" data-act="studio" data-id="proof-vault.html" data-t="Proof Vault" data-wb="vault">Proof Vault</button><button class="btn sm" data-act="studio" data-id="oeip-workbench.html" data-t="OEIP Workbench" data-wb="vault">OEIP</button><button class="btn sm" data-act="studio" data-id="modules/tehri.html" data-t="TEHRI Workbench" data-wb="vault">TEHRI</button><button class="btn sm" data-act="studio" data-id="modules/proof-vault-local.html" data-t="Quantum Workbench \u2014 Quantum Sovereign Matrix" data-wb="vault">Quantum Workbench</button></div></div>';
  h+='<div id="au-pv">'+pvPanel()+'</div>';
@@ -4629,11 +5064,13 @@ async function loadModels(){
 function renderIf(v){if(CUR===v||(v==='ai'&&CUR==='sith'))render()}
 function stripMd(t){return String(t).replace(/```[\s\S]*?```/g,' code omitted ').replace(/[*_#>`]/g,'').replace(/\[(.*?)\]\(.*?\)/g,'$1')}
 function stopSpeak(){try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}if(AI.audio){try{AI.audio.pause()}catch(e){}AI.audio=null}}
-function browserSpeak(t){return new Promise(function(res){if(!window.speechSynthesis){res();return}speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t),vs=speechSynthesis.getVoices();var pick=S.ai.bvoice&&vs.filter(function(x){return x.name===S.ai.bvoice})[0];if(pick)u.voice=pick;u.onend=u.onerror=function(){res()};speechSynthesis.speak(u)})}
+function browserSpeak(t){return new Promise(function(res){if(!window.speechSynthesis){res();return}speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t),vs=speechSynthesis.getVoices();var pick=S.ai.bvoice&&vs.filter(function(x){return x.name===S.ai.bvoice})[0];if(pick)u.voice=pick;var done=false,fin=function(){if(done)return;done=true;res()};u.onend=u.onerror=fin;speechSynthesis.speak(u);setTimeout(function(){if(!done){try{speechSynthesis.cancel()}catch(e){}fin()}},Math.max(6000,Math.min(90000,Math.round(t.length*110))))})}
 function playB64(b,mime){return new Promise(function(res){var a=new Audio('data:'+mime+';base64,'+b);AI.audio=a;a.onended=a.onerror=function(){res()};a.play().catch(function(){res()})})}
 async function speak(t){
  if(!S.ai.speak)return;t=stripMd(t).slice(0,3500);
- if(S.ai.tts==='openai'){var res=await apiAI('/api/ai-voice',{method:'POST',body:{action:'tts',text:t,voice:S.ai.voice}});if(res.r.ok&&res.j&&res.j.audio){await playB64(res.j.audio,res.j.mime);return}toast('Server voice unavailable: '+aiErrText(res)+' Using browser voice.')}
+ if(S.ai.tts==='openai'){var res=null;try{res=await Promise.race([apiAI('/api/ai-voice',{method:'POST',body:{action:'tts',text:t,voice:S.ai.voice}}),new Promise(function(rs){setTimeout(function(){rs(null)},12000)})])}catch(e){}
+  if(res&&res.r.ok&&res.j&&res.j.audio){await playB64(res.j.audio,res.j.mime);return}
+  toast('Server voice unavailable'+(res?': '+aiErrText(res):' (timed out)')+'. Using browser voice.')}
  await browserSpeak(t)
 }
 function buildReq(){
@@ -4642,13 +5079,14 @@ function buildReq(){
 }
 async function sendMsg(text){
  text=(text||'').trim();if(!text&&!AI.img)return '';
+ if(AI.busy)return ''; /* one send in flight at a time — a second tap never stacks a duplicate send */
  var it={role:'user',content:text||'Describe this photo and what it means for freight.',at:Date.now()};if(AI.img){it.img=AI.img;AI.img=null}
  S.chat.push(it);AI.draft='';AI.busy=true;renderIf('ai');scrollChat();
  var rq=buildReq();
  if(SYNC.signedIn&&text){try{var fc=await filesApi('context',{q:text});if(fc.r.ok&&fc.j&&fc.j.context)rq.system=(rq.system||'')+'\n\n'+fc.j.context}catch(e){}}
  var out;try{out=await FGAI.chat(rq)}catch(e){out={fail:'Could not reach the AI service. Host this app with the site /api folder.'}}
  AI.busy=false;if(it.img)it.imgSent=true;
- if(out&&out.res){var res=out.res;S.chat.push({role:'assistant',content:res.j.text,at:Date.now(),provider:res.j.provider,model:res.j.model});save();renderIf('ai');scrollChat();await speak(res.j.text);return res.j.text}
+ if(out&&out.res){var res=out.res;S.chat.push({role:'assistant',content:res.j.text,at:Date.now(),provider:res.j.provider,model:res.j.model});save();renderIf('ai');scrollChat();try{await speak(res.j.text)}catch(e){}return res.j.text}
  S.chat.push({role:'error',content:(out&&out.fail)||'The AI did not answer.',at:Date.now()});save();renderIf('ai');scrollChat();return ''
 }
 function scrollChat(){setTimeout(function(){var b=$('pbody');if(b&&(CUR==='ai'||CUR==='sith')){var c=$('chatEnd');if(c)c.scrollIntoView({block:'end'})}},30)}
@@ -4756,7 +5194,7 @@ function aiSetup(inProfile){
  var srow=function(r){return '<div class="axis"><span style="display:flex;gap:8px;align-items:center"><span style="width:11px;height:11px;border-radius:50%;background:'+dot[r.s]+';flex:none" aria-hidden="true"></span>'+esc(r.n)+'</span><span class="t2" style="text-align:right;max-width:62%">'+esc(r.t)+'</span></div>'};
  var h='<p class="sub">One place to see what works and turn things on. A green dot means a real check passed — never a guess.</p>';
  h+='<div class="h2">Is everything green?</div><div class="card">'+setupRows().map(srow).join('')+'<div class="acts" style="margin-top:8px"><button class="btn p sm" data-act="testAll">Test everything</button></div><div class="t2">Test everything runs the real checks: it loads the Leads Bank with your saved code, runs a real FMCSA lookup, asks HubSpot, and asks each keyed AI brain for its model list. It also reads the microphone permission state (without ever turning the mic on), checks speech recognition, counts browser voices, probes on-device storage, and opens the four embedded originals to prove they answer. Green only appears when a check actually passes.</div></div>';
- h+='<div class="h2">Usage — counted on this device</div><div class="card">'+FREE_ORDER.concat(['deepseek','xai']).map(function(p){var rl=restLeft(p);return '<div class="axis"><span>'+PNAME[p]+'</span><span class="t2">today '+(S.usage.d[p]||0)+' · this month '+(S.usage.m[p]||0)+(rl?' · RESTING ~'+rl+' min (free limit)':'')+'</span></div>'}).join('')+'<div class="t2" style="margin-top:6px">Counted on this device — the app can\u2019t see the providers\u2019 billing dashboards. Model-list tests are not counted as chats ('+S.usage.tests+' test'+(S.usage.tests===1?'':'s')+' run from the Test buttons). Credit guard: if a brain hits its free limit (429), the app says so in plain words, switches to the next keyed free brain, and does not call the limited one again for at least 15 minutes. AI calls happen only when you send or tap — never in the background, and the daily lead jobs make no AI calls. ChatGPT is never used automatically or as a fallback — only when you pick it yourself, and on this hosting its server gate does not exist. DeepSeek and Grok run on your own device keys: in the Cloud 9 roleplay they answer in your set order (DeepSeek → Grok → Gemini); anywhere else, only when you pick them.</div></div>';
+ h+='<div class="h2">Usage — counted on this device</div><div class="card">'+FREE_ORDER.concat(['deepseek','xai']).map(function(p){var rl=restLeft(p);return '<div class="axis"><span>'+PNAME[p]+'</span><span class="t2">today '+(S.usage.d[p]||0)+' · this month '+(S.usage.m[p]||0)+(rl?' · RESTING ~'+rl+' min (free limit)':'')+'</span></div>'}).join('')+'<div class="t2" style="margin-top:6px">Counted on this device — the app can\u2019t see the providers\u2019 billing dashboards. Model-list tests are not counted as chats ('+S.usage.tests+' test'+(S.usage.tests===1?'':'s')+' run from the Test buttons). Credit guard: if a brain hits its free limit (429), the app says so in plain words, switches to the next keyed free brain, and does not call the limited one again for at least 15 minutes. AI calls happen only when you send or tap — never in the background, and the daily lead jobs make no AI calls. ChatGPT is never used automatically or as a fallback — only when you pick it yourself, and on this hosting its server gate does not exist. DeepSeek and Grok run on your own device keys: in the Cloud 9 roleplay the lanes run Groq → Gemini → OpenRouter first, with DeepSeek and Grok last under a 12-second fail-fast cap (their chat endpoints refuse browser calls, so they can never wedge a send); anywhere else, only when you pick them.</div></div>';
  h+='<div class="h2">AI brains &amp; keys</div><div class="card"><div class="t2">Free first, in this order: Gemini, then Groq, then OpenRouter (free models). If the one you picked has no key or hits its free limit, the chat moves to the next keyed free brain before giving up. Claude (Anthropic) is an extra brain in the picker: it runs only when you pick it, on your own Anthropic key below — Anthropic bills that key per use, and it is never swapped in automatically. DeepSeek and Grok (xAI) also run direct from this device, on your own keys below — they power the Cloud 9 roleplay in your order (DeepSeek → Grok → Gemini) and answer anywhere else only when you pick them. Keys you already saved in the Cloud 9 · AI ISR panel are picked up automatically. On this hosting there is no server AI gate: ChatGPT has no lane here.</div>'+Object.keys(DEVP).map(function(p){return '<label class="fld"><span>'+PNAME[p]+' key</span><input id="key-'+p+'" type="password" autocomplete="off" value="'+esc(devKey(p))+'"></label><div class="acts"><button class="btn sm" data-act="keyTest" data-id="'+p+'">Test '+PNAME[p]+'</button></div>'}).join('')+'<div class="t2">Typed by you. Stored in this browser and — when you are signed in — encrypted in your account vault, so it follows you to your other device. Sent only to that provider. Never put a key in chat.</div></div>';
  if(!inProfile)h+='<form id="codeForm" class="row" style="gap:8px;align-items:flex-end;margin-top:10px"><label class="fld grow" style="margin:0"><span>Site access code (unlocks AI, voice and the Leads Bank)</span><input id="pcode" type="password" autocomplete="off" value="'+esc(bankCode())+'"></label><button class="btn p" type="submit">Use</button></form><div class="t2">The same code field also lives in Profile — both write the same place.</div>';
  h+='<div class="h2">Voice</div><div class="card"><label class="fld"><span>Voice source</span><select id="ttsSrc"><option value="browser"'+(S.ai.tts==='browser'?' selected':'')+'>This browser (free, no key)</option><option value="openai"'+(S.ai.tts==='openai'?' selected':'')+'>Server voice (OpenAI, needs key)</option></select></label>'+(S.ai.tts==='openai'?'<label class="fld"><span>Server voice</span><select id="ttsVoice">'+['alloy','echo','fable','onyx','nova','shimmer'].map(function(v){return '<option'+(S.ai.voice===v?' selected':'')+'>'+v+'</option>'}).join('')+'</select></label>':'<label class="fld"><span>Browser voice</span><select id="bvoice"><option value="">Default</option>'+voices.map(function(v){return '<option'+(S.ai.bvoice===v.name?' selected':'')+'>'+esc(v.name)+'</option>'}).join('')+'</select></label>')+'</div>';
@@ -5278,35 +5716,37 @@ function devKey(p){
 }
 async function devModels(p){
  var k=devKey(p);if(!k)return [];
+ var ctrl=('AbortController' in window)?new AbortController():null,tm=ctrl?setTimeout(function(){ctrl.abort()},12000):null,sg=ctrl?ctrl.signal:undefined;
  try{
-  if(p==='gemini'){var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':k}});var j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||'HTTP '+r.status);return (j.models||[]).filter(function(m){return (m.supportedGenerationMethods||[]).indexOf('generateContent')>=0}).map(function(m){return m.name.replace('models/','')})}
-  if(p==='anthropic'){var r3=await fetch('https://api.anthropic.com/v1/models?limit=100',{headers:{'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}});var j3=await r3.json();if(!r3.ok)throw new Error((j3.error&&j3.error.message)||'HTTP '+r3.status);return (j3.data||[]).map(function(m){return m.id})}
-  var base=p==='groq'?'https://api.groq.com/openai/v1':p==='deepseek'?'https://api.deepseek.com':p==='xai'?'https://api.x.ai/v1':'https://openrouter.ai/api/v1';var r2=await fetch(base+'/models',{headers:{Authorization:'Bearer '+k}});var j2=await r2.json();if(!r2.ok)throw new Error((j2.error&&j2.error.message)||'HTTP '+r2.status);return (j2.data||[]).map(function(m){return m.id})
- }catch(e){AI.err=PNAME[p]+': '+e.message;return []}
+  if(p==='gemini'){var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':k},signal:sg});var j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||'HTTP '+r.status);return (j.models||[]).filter(function(m){return (m.supportedGenerationMethods||[]).indexOf('generateContent')>=0}).map(function(m){return m.name.replace('models/','')})}
+  if(p==='anthropic'){var r3=await fetch('https://api.anthropic.com/v1/models?limit=100',{headers:{'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},signal:sg});var j3=await r3.json();if(!r3.ok)throw new Error((j3.error&&j3.error.message)||'HTTP '+r3.status);return (j3.data||[]).map(function(m){return m.id})}
+  var base=p==='groq'?'https://api.groq.com/openai/v1':p==='deepseek'?'https://api.deepseek.com':p==='xai'?'https://api.x.ai/v1':'https://openrouter.ai/api/v1';var r2=await fetch(base+'/models',{headers:{Authorization:'Bearer '+k},signal:sg});var j2=await r2.json();if(!r2.ok)throw new Error((j2.error&&j2.error.message)||'HTTP '+r2.status);return (j2.data||[]).map(function(m){return m.id})
+ }catch(e){AI.err=PNAME[p]+': '+e.message;return []}finally{if(tm)clearTimeout(tm)}
 }
 async function devChat(req){
  var p=req.provider,k=devKey(p);if(!k)return {r:{ok:false,status:401},j:{message:PNAME[p]+' key not set. Enter it in Profile → AI setup. It stays on this device.'}};
+ var tmo=req.timeoutMs||45000,ctrl=('AbortController' in window)?new AbortController():null,tm=ctrl?setTimeout(function(){ctrl.abort()},tmo):null,sg=ctrl?ctrl.signal:undefined;
  try{
   if(p==='gemini'){
    var contents=req.messages.map(function(m){var parts=[];if(typeof m.content==='string')parts.push({text:m.content});else m.content.forEach(function(c){if(c.type==='text')parts.push({text:c.text});else{var mm=/^data:(.+?);base64,(.*)$/.exec(c.image_url.url);if(mm)parts.push({inlineData:{mimeType:mm[1],data:mm[2]}})}});return {role:m.role==='assistant'?'model':'user',parts:parts}});
-   var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(req.model)+':generateContent',{method:'POST',headers:{'x-goog-api-key':k,'content-type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:req.system}]},contents:contents,generationConfig:{temperature:req.temperature}})});
+   var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(req.model)+':generateContent',{method:'POST',headers:{'x-goog-api-key':k,'content-type':'application/json'},signal:sg,body:JSON.stringify({systemInstruction:{parts:[{text:req.system}]},contents:contents,generationConfig:{temperature:req.temperature}})});
    var j=await r.json();if(!r.ok)return {r:{ok:false,status:r.status},j:{message:(j.error&&j.error.message)||'Gemini error'}};
    var t=(((j.candidates||[])[0]||{}).content||{}).parts;t=(t||[]).map(function(x){return x.text||''}).join('');if(!t)return {r:{ok:false,status:502},j:{message:'Gemini returned no text (it may have been blocked).'}};
    return {r:{ok:true,status:200},j:{provider:p,model:req.model,text:t}}}
   if(p==='anthropic'){
    var amsgs=req.messages.map(function(m){if(typeof m.content==='string')return {role:m.role,content:m.content};var parts=[];m.content.forEach(function(c){if(c.type==='text')parts.push({type:'text',text:c.text});else{var mm=/^data:(.+?);base64,(.*)$/.exec(c.image_url.url);if(mm)parts.push({type:'image',source:{type:'base64',media_type:mm[1],data:mm[2]}})}});return {role:m.role,content:parts}});
    var abody={model:req.model,max_tokens:2048,messages:amsgs};if(req.system)abody.system=req.system;if(req.temperature!=null)abody.temperature=req.temperature;
-   var r3=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','content-type':'application/json'},body:JSON.stringify(abody)});
+   var r3=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','content-type':'application/json'},signal:sg,body:JSON.stringify(abody)});
    var j3=await r3.json();if(!r3.ok)return {r:{ok:false,status:r3.status},j:{message:(j3.error&&j3.error.message)||'Claude error'}};
    var atx=(j3.content||[]).filter(function(c){return c.type==='text'}).map(function(c){return c.text||''}).join('');if(!atx)return {r:{ok:false,status:502},j:{message:'Claude returned no text.'}};
    return {r:{ok:true,status:200},j:{provider:p,model:req.model,text:atx}}}
   var base=p==='groq'?'https://api.groq.com/openai/v1':p==='deepseek'?'https://api.deepseek.com':p==='xai'?'https://api.x.ai/v1':'https://openrouter.ai/api/v1';
   var msgs=[{role:'system',content:req.system}].concat(req.messages);
-  var r2=await fetch(base+'/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+k,'content-type':'application/json'},body:JSON.stringify({model:req.model,messages:msgs,temperature:req.temperature})});
+  var r2=await fetch(base+'/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+k,'content-type':'application/json'},signal:sg,body:JSON.stringify({model:req.model,messages:msgs,temperature:req.temperature})});
   var j2=await r2.json();if(!r2.ok)return {r:{ok:false,status:r2.status},j:{message:(j2.error&&j2.error.message)||PNAME[p]+' error'}};
   var tx=(((j2.choices||[])[0]||{}).message||{}).content;if(!tx)return {r:{ok:false,status:502},j:{message:PNAME[p]+' returned no text.'}};
   return {r:{ok:true,status:200},j:{provider:p,model:req.model,text:tx}}
- }catch(e){return {r:{ok:false,status:0},j:{message:'Could not reach '+PNAME[p]+' from this page: '+e.message}}}
+ }catch(e){return {r:{ok:false,status:0},j:{message:(ctrl&&ctrl.signal.aborted)?(PNAME[p]+' timed out after '+Math.round(tmo/1000)+'s — lane skipped.'):('Could not reach '+PNAME[p]+' from this page: '+e.message)}}}finally{if(tm)clearTimeout(tm)}
 }
 /* ---------- usage counters + credit guard (on-device only) ---------- */
 var FREE_ORDER=['gemini','groq','openrouter'];
@@ -5350,9 +5790,11 @@ function retryMs(res){
    - Claude (Anthropic) is an optional device-key lane: it runs only when
      the user picks it in the chat, never as an automatic fallback.
    - DeepSeek and Grok run direct from the device on the user's own keys
-     (api.deepseek.com / api.x.ai). In the Cloud 9 roleplay they answer in
-     the owner's set order — DeepSeek, then Grok, then Gemini; anywhere
-     else they run only when picked. ChatGPT (through the legacy /api/ai
+     (api.deepseek.com / api.x.ai). In the Cloud 9 roleplay the lanes run
+     the AI ISR speed order — Groq, Gemini, OpenRouter, then DeepSeek and
+     Grok last under a 12-second fail-fast cap (their chat endpoints refuse
+     browser calls, so they can never wedge a send); anywhere else they run
+     only when picked. ChatGPT (through the legacy /api/ai
      server gate, absent on the GitHub + Supabase stack) runs ONLY when
      the user explicitly picks it — never as a fallback.
    Everything in this app that talks to an AI — the Greatz AI chat,
@@ -5381,7 +5823,7 @@ async function chatSend(rq){
    var ms=(AI.models[p]&&AI.models[p].length)?AI.models[p]:await devModels(p);AI.models[p]=ms;
    model=(p==='gemini'?ms.filter(function(m){return /flash/.test(m)&&!/lite|8b|think|exp|preview|image|tts|live/.test(m)})[0]:p==='groq'?ms.filter(function(m){return /llama-3\.3-70b/.test(m)})[0]:p==='deepseek'?ms.filter(function(m){return /deepseek-chat/.test(m)})[0]:p==='xai'?ms.filter(function(m){return /^grok-[34]/.test(m)}).sort().pop():null)||ms[0]||''
   }
-  var q={provider:p,model:model||'',system:rq.system,temperature:rq.temperature,messages:rq.messages};
+  var q={provider:p,model:model||'',system:rq.system,temperature:rq.temperature,messages:rq.messages,timeoutMs:rq.timeoutMs};
   var res;try{res=DEVP[p]?await devChat(q):await apiAI('/api/ai',{method:'POST',body:q})}catch(e){res={r:{ok:false,status:0},j:null}}
   if(res.r&&res.r.ok&&res.j&&typeof res.j.text==='string'){usageBump(p);return {res:res,p:p}}
   if(isLimited(res)){restSet(p,retryMs(res));tried.push(PNAME[p]+' hit its free limit — resting about '+restLeft(p)+' min');return null}
@@ -5394,16 +5836,20 @@ async function chatSend(rq){
   var one=await attempt(sel,rq.model);if(one)return one;
   return {fail:'That brain did not answer. '+tried.join(' · ')+' Paid brains are never swapped in automatically — pick Gemini, Groq or OpenRouter in the chat to use the free path.'}
  }
- /* Roleplay (Cloud 9 persona) runs the owner's lane order — DeepSeek, then
-    Grok, then Gemini — on his own device keys, the order set in the AI ISR
-    panel. Only keyed, non-resting lanes are tried; the free lanes follow.
-    Everywhere else the picked brain goes first, then the free order. */
+ /* Roleplay (Cloud 9 persona) runs the AI ISR's proven speed order on the
+    owner's own device keys: Groq first (fast, browser-allowed), then Gemini,
+    then OpenRouter. DeepSeek and Grok stay in the line last — the owner kept
+    them — behind a 12-second fail-fast cap, because their chat endpoints
+    refuse browser calls (CORS) and must never wedge a send. Only keyed,
+    non-resting lanes are tried. Everywhere else the picked brain goes
+    first, then the free order. */
  var rpMode=rq.persona==='cloud9'&&(sel==='gemini'||sel==='groq'||sel==='openrouter'||sel==='deepseek'||sel==='xai');
- var order=rpMode?['deepseek','xai','gemini','groq','openrouter']:[sel].concat(FREE_ORDER.filter(function(p){return p!==sel}));
+ if(rpMode)rq.timeoutMs=12000;
+ var order=rpMode?['groq','gemini','openrouter','deepseek','xai']:[sel].concat(FREE_ORDER.filter(function(p){return p!==sel}));
  for(var i=0;i<order.length;i++){
   var p=order[i];if(!devKey(p))continue;if(restLeft(p)>0){tried.push(PNAME[p]+' is resting (free limit) — about '+restLeft(p)+' min left');continue}
   var got=await attempt(p,order[i]===sel?rq.model:'');
-  if(got){if(got.p!==sel)toast(rpMode?('Answered by '+PNAME[got.p]+' — roleplay order: DeepSeek → Grok → Gemini.'):(PNAME[sel]+' could not answer — switched to '+PNAME[got.p]+'.'));return got}
+  if(got){if(got.p!==sel)toast(rpMode?('Answered by '+PNAME[got.p]+' — roleplay order: Groq → Gemini → OpenRouter → DeepSeek → Grok (12s fail-fast).'):(PNAME[sel]+' could not answer — switched to '+PNAME[got.p]+'.'));return got}
  }
  if(!order.some(function(p){return devKey(p)}))return {fail:'No AI brain has a key on this device yet. Add a Gemini, Groq or OpenRouter key in Profile → AI setup — all three have free tiers — or a DeepSeek / Grok key for the roleplay lanes, or a Claude (Anthropic) key and pick Claude. Nothing was sent.'};
  return {fail:'No AI brain could answer right now. '+tried.join(' · ')}
@@ -6610,7 +7056,7 @@ async function mbRunAuditLocal(inp){
   prof?['A sealed profile rides with this business: '+prof.name+' — SHA-256 '+String(prof.hash||'').slice(0,16)+'\u2026 — a prospect record, not anchored']:['No sealed cryptographic profile in this app matches this website or business name.'],
   prof?'':'Build and seal the cryptographic profile (Trust Registry) so the business carries checkable credentials.','this app\u2019s sealed profiles');
  add('osint','OSINT public-footprint checks','TO_VERIFY',
-  ['Username sweep (Maigret — 3,000+ sites): NOT RUN from this browser.','Email platform check (Holehe — where a business email is registered): NOT RUN from this browser.','Phone line check (PhoneInfoga — carrier, country, line type): NOT RUN from this browser.','Photo metadata check (ExifTool — camera, date, GPS where present): NOT RUN from this browser.','Public documents metadata (Metagoofil — employee names, software in use): NOT RUN from this browser.','These five tools run on the local stack beside Shannon and OpenSEO — never inside this page. When the local lane runs them on a business\u2019s public footprint, the results file into the lead labeled UNVERIFIED, with source and date.'],
+  ['Username sweep (Maigret — 3,000+ sites): NOT RUN from this browser.','Email platform check (Holehe — where a business email is registered): NOT RUN from this browser.','Phone line check (PhoneInfoga — carrier, country, line type): NOT RUN from this browser.','Photo metadata check (ExifTool — camera, date, GPS where present): NOT RUN from this browser.','Public documents metadata (Metagoofil — employee names, software in use): NOT RUN from this browser.','People-lookup check (IntelBase — accounts a business email or username is registered on, breach and stealer-log exposure, authenticity score): NOT CONNECTED — a paid web service (free tier 2 lookups/day, Pro $29/mo), no account on file, runs on IntelBase\u2019s site not the local stack, and no lookup runs without his go. NOT a screening tool: never for employment, credit, insurance or tenant decisions — it is not a consumer reporting agency and its own terms bar those uses.','These five tools run on the local stack beside Shannon and OpenSEO — never inside this page. When the local lane runs them on a business\u2019s public footprint, the results file into the lead labeled UNVERIFIED, with source and date.','Defensive note — your own exposure (Careless Whisper research): anyone holding a phone number can infer that device\u2019s active, idle, or away pattern from WhatsApp silent delivery-receipt timing — the target gets no notification. The business number +1 (702) 279-7682 is printed on all business materials, so it stands exposed to exactly this. Mitigation: WhatsApp \u2192 Settings \u2192 Privacy \u2192 Advanced \u2192 \u201CBlock unknown account messages.\u201D Awareness only — no tracker run, nothing probed. Defensive note, not a capability.'],
   'Run the OSINT lane on the local stack against the business\u2019s public footprint before the first call — what a business leaves exposed in public is part of the audit we sell. Public information only, and only on businesses we are evaluating.','local OSINT lane — NOT RUN from this browser');
  /* Judgment checks — a keyed AI lane, grounded in the fetched text only. */
  var judgeLanes=FGAI.configured().slice();['deepseek','xai'].forEach(function(p){if(devKey(p)&&judgeLanes.indexOf(p)<0)judgeLanes.push(p)});
@@ -6673,6 +7119,7 @@ async function mbLoadEngines(){
   {id:'Page-source scan (this device)',state:'READY',detail:'Runs in your browser: fetches the homepage, robots.txt, sitemap.xml and llms.txt and measures what actually comes back. Most sites block browser fetches (CORS) — then the page checks read NOT CONNECTED instead of guessing.'},
   {id:'AI judgment lane',state:lanes?('KEYED — '+lanes):'NOT CONNECTED',detail:lanes?'Intent and answer-readiness are judged by the keyed brain that answers, on the fetched page text only.':'No AI key on this device — the judgment checks read NOT CONNECTED. Add a key in Profile \u2192 AI setup.'},
   {id:'OpenSEO (keyword data)',state:'NOT CONNECTED',detail:'Runs on your Mac; until its endpoint is wired in, keyword data comes only from the typed-in fields on the audit form and the money math stays an ESTIMATE from those inputs.'},
+  {id:'Claude SEO (Mac lane)',state:'NOT INSTALLED · NOT CONNECTED',detail:'A queued second engine on your Mac (a Claude Code plugin) — NOT INSTALLED and NOT CONNECTED to this app. The AEO 9 audit is the standard and the record of truth for client-facing findings; if Claude SEO ever runs, its findings are reconciled against this audit before they are shown.'},
   {id:'GeoReady score',state:'NOT CONNECTED',detail:'Not wired to this app — the AI-readiness score is never invented; reports say NOT CONNECTED for it.'},
   {id:'Server audit engine (legacy /api/audit)',state:'NOT ON THIS HOSTING',detail:'The old server engine does not exist on the GitHub Pages + Supabase stack. The audit runs on this device, above.'}
  ];
@@ -7286,6 +7733,10 @@ Object.assign(A,{
  hpOffer:function(d){var l=leadByKey(d.id);if(!l)return;S.leadOffer[leadKey(l)]=d.v;save();render();toast('Offer picked. Next: the Freight Greatz Quote form — the one funnel.')},
  hpStage:async function(d){var l=leadByKey(d.id);if(!l)return;S.leadStage[leadKey(l)]=d.v;save();try{await pipeSealNow(l,'stage change')}catch(e){}var patch={};if(d.v==='pitched'){patch.crm=true;patch.stage='Quoted'}else if(d.v==='client'){patch.crm=true;patch.stage='Won'}else{patch.stage='New'}bankPush({action:'update',dot:l.dot||'',key:l.bankKey||'',patch:patch});if(d.v==='client')syncMarkers();render();toast(l.name+' moved to '+String(d.v).toUpperCase()+'.')},
  hpNeeds:function(d){var l=leadByKey(d.id);if(l)NQPRE=l.name;setView('company');setTimeout(function(){window.scrollTo(0,document.body.scrollHeight)},60);toast(l?('Freight Greatz Quote form opened for '+l.name+'.'):'Freight Greatz Quote form opened.')},
+ wbRun:function(){var list=winbackLeads();if(!list.length){toast('No quiet warm leads to draft for.');render();return}
+  list.forEach(function(x,i){var l=x.l;var id='DR'+Math.random().toString(36).slice(2,8).toUpperCase()+i;S.drafts.push({id:id,camp:'winback',lead:l.name,email:leadEmail(l),subject:'Checking back in — '+l.name,body:wbNote(l,x.days),state:'waiting',at:new Date().toISOString()})});
+  save();render();toast(list.length+' win-back draft'+(list.length===1?'':'s')+' filed to the Approval Board. Drafts only — nothing sent.')},
+ npDraft:function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}var id='DR'+Math.random().toString(36).slice(2,8).toUpperCase();S.drafts.push({id:id,camp:'playbook',lead:l.name,email:leadEmail(l),subject:'Negotiation playbook — '+l.name,body:npText(l),state:'waiting',at:new Date().toISOString()});save();render();toast('Negotiation playbook filed to the Approval Board for '+l.name+'. Draft only — nothing sent.')},
  hpPitch:async function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}var a=leadAuditOf(l);function line(label,v){return label+': '+auditState(v)+(v&&v!=='none'?' ('+v+')':'')}var gaps=[];if(auditState(a.website)==='NOT FOUND')gaps.push('no website found');if(auditState(a.socials)==='NOT FOUND')gaps.push('no Google/social presence found');if(auditState(a.reviews)==='NOT FOUND')gaps.push('no reviews or AI visibility found');var unchecked=[['website',a.website],['socials',a.socials],['reviews',a.reviews]].filter(function(x){return auditState(x[1])==='NOT CHECKED'}).map(function(x){return x[0]});var off=offerOf(l)||OFFERS[0];var body='Hi — this is Freight Greatz in Las Vegas. We audited the online presence of '+l.name+'.\n\nFindings on record:\n'+line('Website',a.website)+'\n'+line('Google / social presence',a.socials)+'\n'+line('Reviews / AI visibility',a.reviews)+(a.notes?'\nNotes: '+a.notes:'')+'\n\n'+(gaps.length?('What that means: '+gaps.join(', ')+'. When buyers ask AI or Google who to call, '+l.name+' is not in the answer — that work goes to whoever shows up.'):'Your footprint is on record — the opportunity now is more reach and more booked conversations.')+'\n\nThe fit we recommend first: '+off.name+' — '+off.price+'. '+off.blurb+'\n\nNext step: the short Freight Greatz Quote form, so everything after is built on your answers. Nothing here is a quote beyond the standing offers above, and no price was invented for this draft.'+(unchecked.length?'\n\n(Internal note: still NOT CHECKED — '+unchecked.join(', ')+'. Run the audit before this goes anywhere.)':'');var id='DR'+Math.random().toString(36).slice(2,8).toUpperCase();S.drafts.push({id:id,camp:null,lead:l.name,email:l.email||'',subject:'How Freight Greatz can help '+l.name+' — audit findings',body:body,state:'waiting',at:now()});save();render();toast('Pitch draft filed to the Approval Board for '+l.name+'. Draft only — nothing sent.')},
  bizFmcsa:async function(){var dot=((document.getElementById('bzDot')||{}).value||'').trim();if(!dot){toast('Type a DOT number first.');return}toast('Checking FMCSA for DOT '+dot+'…');try{var r=await fetch('/api/fmcsa?type=dot&q='+encodeURIComponent(dot));var j=await r.json();var f=find(j,'content');if(!f){toast('FMCSA returned no record for DOT '+dot+'.');return}var o=f.carrier||f;BPB.fm={name:String(find(o,'legalName')||find(o,'name')||''),dba:String(find(o,'dbaName')||''),dot:String(find(o,'dotNumber')||dot),mc:String(find(o,'docketNumber')||''),phone:String(find(o,'telephone')||find(o,'phone')||''),city:String(find(o,'phyCity')||''),st:String(find(o,'phyState')||'')};var nm=document.getElementById('bzName');if(nm&&!nm.value&&BPB.fm.name)nm.value=BPB.fm.name;var ph=document.getElementById('bzPhone');if(ph&&!ph.value&&BPB.fm.phone)ph.value=BPB.fm.phone;var ct=document.getElementById('bzCity');if(ct&&!ct.value&&BPB.fm.city)ct.value=BPB.fm.city;var st2=document.getElementById('bzState');if(st2&&!st2.value&&BPB.fm.st)st2.value=BPB.fm.st;render();toast('FMCSA record pulled: '+(BPB.fm.name||dot)+'.')}catch(e){toast('FMCSA lookup failed — you can still seal with the details you entered.')}},
  bizSeal:async function(){function gv(id){return ((document.getElementById(id)||{}).value||'').trim()}var name=gv('bzName');if(!name&&BPB.fm)name=BPB.fm.name;if(!name){toast('A business name is required.');return}var b={name:name,category:gv('bzCat'),city:gv('bzCity')||(BPB.fm?BPB.fm.city:''),state:gv('bzState')||(BPB.fm?BPB.fm.st:''),dot:gv('bzDot'),phone:gv('bzPhone')||(BPB.fm?BPB.fm.phone:''),email:gv('bzEmail'),website:gv('bzWeb'),createdBy:creatorLabel()};var rows=bizRows(b);var obj=profileObj(rows,b.name,b.createdBy);var hash=await sha(canon(obj));var id='BP-'+String(S.bizProfiles.length+1).padStart(4,'0');var recId='';try{var rec=await addRec('Business profile',b.dot?('DOT '+b.dot):b.name,'Cryptographic profile created in the app for '+b.name+' by '+b.createdBy+'. Hash '+hash+'. Status PROSPECT · NOT ANCHORED.');recId=rec.id}catch(e){}S.bizProfiles.push({id:id,name:b.name,category:b.category,city:b.city,state:b.state,dot:b.dot,category2:'',fields:rows,obj:obj,hash:hash,sealedAt:now(),createdBy:b.createdBy,recordId:recId});BPB={fm:null};BIZSEL=id;save();setView('bizprofile');toast('Profile sealed for '+b.name+' — PROSPECT · NOT ANCHORED.')},
@@ -7944,11 +8395,12 @@ async function deepRun(l){
   rec.stack=ddStack(rec,l);rec.angles=ddAngles(rec,l);
   rec.searched=['FMCSA carrier records','company website','load boards & job boards','freight/logistics apps & online profiles (LinkedIn, socials, business profiles)'];
   rec.opportunities=ddOpportunities(rec,l);
+  rec.bizModel=ddBizModel(rec,l);
   ddWriteBack(l,rec);
   save();toast('Deep dive done for '+l.name+' — findings are on the lead.');
  }catch(e){
   rec.error='The deep dive stopped early ('+((e&&e.message)||e)+'). What was gathered is still filed below — nothing was invented to fill the rest.';
-  try{rec.stack=ddStack(rec,l);rec.angles=ddAngles(rec,l);rec.searched=['FMCSA carrier records','company website','load boards & job boards','freight/logistics apps & online profiles (LinkedIn, socials, business profiles)'];rec.opportunities=ddOpportunities(rec,l);ddWriteBack(l,rec);save()}catch(e2){}
+  try{rec.stack=ddStack(rec,l);rec.angles=ddAngles(rec,l);rec.searched=['FMCSA carrier records','company website','load boards & job boards','freight/logistics apps & online profiles (LinkedIn, socials, business profiles)'];rec.opportunities=ddOpportunities(rec,l);rec.bizModel=ddBizModel(rec,l);ddWriteBack(l,rec);save()}catch(e2){}
   toast('Deep dive hit a problem — partial findings filed, gaps labeled.');
  }finally{DD.busy[k]=false;DD.stage[k]='';render();refreshLeadPop(l)}
 }
@@ -8121,7 +8573,10 @@ function ddReportHtml(l){
  h+=sec('Opportunities — what this company can buy',ob);
  /* 12 — SALES ANGLES */
  h+=sec('Sales angles — built only from the findings above (DRAFTS — nothing sends without your approval)',((rec.angles&&rec.angles.length)?rec.angles.map(function(a){return '<div class="card" style="margin-top:6px"><b>'+esc(a.pitch)+'</b><div class="t2"><b>Gap it answers:</b> '+esc(a.gap)+'</div><div class="t2">'+esc(a.why)+'</div></div>'}).join(''):'<div class="t2">No angles — the findings above did not surface a gap to pitch against.</div>')+'<div class="t2" style="margin-top:6px">Angles feed the lead\'s How I Can Help plan and the pitch draft there — drafts only, behind your approval, as always.</div>');
- /* 13 — WRITTEN BACK */
+ /* 13 — BUSINESS MODEL (ReverseBusiness six cells) */
+ var bm2=ddBizModelOf(l);
+ if(bm2)h+=sec('Business model — six cells, every claim tagged OBSERVED · INFERRED · UNKNOWN',ddBizModelHtml(l));
+ /* 14 — WRITTEN BACK */
  if(rec.filled&&rec.filled.length)h+=sec('Written back onto the lead',rec.filled.map(function(x){return '<div class="t2">· '+esc(x.field)+' ← '+esc(x.value)+' <i>('+esc(x.source)+')</i></div>'}).join(''));
  return h;
 }
@@ -8166,6 +8621,81 @@ A.commSave=function(){var v=(($('commUrl')||{}).value||'').trim();if(!v){toast('
 A.commClear=function(){S.commercial='';save();render()};
 A.laneTgl=function(d){S.auto=S.auto||{};S.auto[d.id]=laneMode(d.id)==='auto'?'approval':'auto';save();render();toast('Lane is now in '+laneMode(d.id).toUpperCase()+' mode.')};
 A.hsSyncTgl=function(){if(HS.state!=='connected'){toast('HubSpot: not connected yet \u2014 the switch does nothing until it is.');return}S.auto.hsSync=!S.auto.hsSync;save();render();toast('HubSpot sync '+(S.auto.hsSync?'ON \u2014 qualified leads sync after qualification.':'OFF.'))};
+function ddBizModel(rec,l){
+ /* The ReverseBusiness six-cell business model (Money · Flow · Map · Tech ·
+    Evidence/Unknowns · My Version), built ONLY from what this dive already
+    gathered on public pages — no new calls, no new keys. Every entry carries
+    a tag: OBSERVED (seen on a source the dive read), INFERRED (our read of
+    observed facts) or UNKNOWN (not established — stated, never filled in).
+    That maps onto this app's UNVERIFIED discipline. Computed in deepRun and
+    stored on the dive record (rec.bizModel), so it files onto the lead with
+    the record and rides the stored report text like every other finding. */
+ if(!rec)return null;
+ var s=leadShown(l);
+ function E(tag,text){return {tag:tag,text:text}}
+ var money=[],flow=[],map=[],tech=[],evid=[],mine=[];
+ var r=(rec.research&&rec.research.ok)?rec.research:null;
+ var f=(rec.fmcsa&&rec.fmcsa.ok)?rec.fmcsa.carrier:null;
+ var g=(rec.google&&rec.google.ok)?rec.google.place:null;
+ var soc=r?Object.keys(r.socials||{}).filter(function(x){return r.socials[x]}):[];
+ /* MONEY — who pays, and for what */
+ if(r&&r.payEvidence)money.push(E('OBSERVED','Published pay terms, from their own posting: '+r.payEvidence));
+ if(s.type||l.type)money.push(E('INFERRED','Customers pay for '+(s.type||l.type)+' work — read from the business type on record. Who exactly pays (shipper, broker, end customer) is not published.'));
+ if(f)money.push(E('INFERRED','A federally recorded carrier ('+(f.powerUnits||'?')+' power units) is paid per load by shippers or brokers — the standard carrier model, inferred from the FMCSA record, not from anything they publish.'));
+ if(!money.length)money.push(E('UNKNOWN','Who pays them, and for what, was not established by this dive.'));
+ else if(!(r&&r.payEvidence))money.push(E('UNKNOWN','No published price or rate — what they actually charge is not public.'));
+ /* FLOW — how customers arrive and convert */
+ if(r&&r.volumeEvidence)flow.push(E('OBSERVED','Volume evidence from their own postings: '+r.volumeEvidence));
+ if(g)flow.push(E('OBSERVED','Customers find them on Google — listing live'+((g.rating!==null&&g.rating!==undefined)?(', rated '+g.rating+' from '+(g.reviews||0)+' reviews'):'')+(g.website?'; the listing sends searchers to their website.':'; the listing carries NO website, so arrival stops at the listing.')));
+ if(soc.length)flow.push(E('OBSERVED','Public profiles customers can arrive through: '+soc.join(', ')+'.'));
+ else if(r)flow.push(E('OBSERVED','No social profiles found — LinkedIn included — so social arrival is closed.'));
+ if(rec.visibility&&rec.visibility.ok)flow.push(E('OBSERVED','AI search: asked '+rec.visibility.lane+' who to call — it '+(rec.visibility.named?'NAMED them.':'did NOT name them, so AI-referred customers go to whoever was named.')));
+ if(rec.crawl&&rec.crawl.ok)flow.push(E('INFERRED','Their website is a working front door ('+rec.crawl.url+') — arrival can convert there or by phone; no online booking was established.'));
+ else if(rec.crawl)flow.push(E('INFERRED','The website could not be read from this app, so online conversion is unverified either way.'));
+ if(!flow.length)flow.push(E('UNKNOWN','How customers arrive and convert was not established by this dive.'));
+ /* MAP — offer & channel structure */
+ if(s.type||l.type)map.push(E('OBSERVED','Offer on record: '+(s.type||l.type)+'.'));
+ if(f)map.push(E('OBSERVED','Operating footprint (FMCSA): '+(f.powerUnits||'?')+' power units · '+(f.drivers||'?')+' drivers'+(f.dot?' · US DOT '+f.dot:'')+'.'));
+ if(g&&(g.address||g.name))map.push(E('OBSERVED','Listed base: '+(g.name||l.name)+(g.address?' — '+g.address:'')+'.'));
+ var chans=[];if(rec.crawl&&rec.crawl.ok)chans.push('website');if(g)chans.push('Google listing');if(soc.length)chans.push('socials ('+soc.join(', ')+')');
+ if(chans.length)map.push(E('OBSERVED','Channels standing: '+chans.join(' · ')+'.'));
+ if(r&&r.decisionMakers&&r.decisionMakers.length)map.push(E('OBSERVED','Named on public sources: '+r.decisionMakers.map(function(d){return (d.name||'')+(d.role?' ('+d.role+')':'')}).join('; ')+'.'));
+ if(!map.length)map.push(E('UNKNOWN','Offer and channel structure was not established by this dive.'));
+ /* TECH — stack signals */
+ if(rec.crawl&&rec.crawl.ok){var by={};rec.crawl.checks.forEach(function(c){by[c.item]=c});var jl=by['JSON-LD / schema (structured data)'];
+  tech.push(E('OBSERVED','Website stack signals ('+rec.crawl.url+'): JSON-LD/schema '+(jl?jl.status:'not checked')+(((rec.crawl.jsonld||{}).types||[]).length?' (types: '+rec.crawl.jsonld.types.join(', ')+')':'')+' · meta description '+(by['Meta description']?by['Meta description'].status:'not checked')+' · Open Graph '+(by['Open Graph tags']?by['Open Graph tags'].status:'not checked')+' · mobile viewport '+(by['Mobile viewport']?by['Mobile viewport'].status:'not checked')+'.'));
+ }else tech.push(E('UNKNOWN','Website stack signals not established — the crawl '+(rec.crawl?'could not read the site.':'did not run (no website was found).')));
+ (rec.stack||[]).forEach(function(x){tech.push(E('OBSERVED',x.area+': '+x.finding+' ('+x.source+')'))});
+ if(r&&r.appPresence)tech.push(E('OBSERVED','App / online booking presence: '+r.appPresence));
+ /* EVIDENCE / UNKNOWNS — what could not be established */
+ var base=[];if(rec.fmcsa)base.push(rec.fmcsa.ok?'FMCSA record':'FMCSA check (no record)');if(rec.google)base.push('Google listing check');if(rec.crawl)base.push('website crawl');if(r)base.push('AI research pass (UNVERIFIED)');if(rec.visibility)base.push('live AI visibility check');
+ evid.push(E('OBSERVED','Evidence base for this model: '+(base.length?base.join(' · '):'no pass returned')+'. Anything the dive could not establish is stated below, not filled in.'));
+ if(!(r&&r.payEvidence))evid.push(E('UNKNOWN','Their prices/rates — not published anywhere the dive could read.'));
+ if(!(r&&r.decisionMakers&&r.decisionMakers.length))evid.push(E('UNKNOWN','Decision makers — none the research pass could name from public sources.'));
+ if(!(rec.crawl&&rec.crawl.ok))evid.push(E('UNKNOWN','Website internals — '+(rec.crawl?'the crawl could not read the site.':'no website was found to crawl.')));
+ if(!f)evid.push(E('UNKNOWN','Federal carrier record — '+(rec.fmcsa?'no FMCSA record found under this name (may run under another name, or not be a carrier).':'not checked.')));
+ if(!r)evid.push(E('UNKNOWN','Digital footprint — the AI research pass did not return.'));
+ /* MY VERSION — the Freight Greatz angle (the packet demo already covers it) */
+ (rec.angles||[]).forEach(function(a){mine.push(E('INFERRED',a.pitch+' — answers: '+a.gap))});
+ var noSiteBM=!(rec.crawl&&rec.crawl.ok)&&!(r&&r.website);
+ if(noSiteBM)mine.push(E('OBSERVED','On our side: the customer packet for this lead carries a generated demo website — that demo IS the My Version step, already built from this record. It is referenced here, not rebuilt.'));
+ else mine.push(E('OBSERVED','On our side: the customer packet for this lead presents this version in customer words, with the offers — the My Version step lives there.'));
+ return {at:rec.at,cells:[
+  {key:'money',label:'Money — who pays, and for what',entries:money},
+  {key:'flow',label:'Flow — how customers arrive and convert',entries:flow},
+  {key:'map',label:'Map — offer & channel structure',entries:map},
+  {key:'tech',label:'Tech — stack signals',entries:tech},
+  {key:'evidence',label:'Evidence / Unknowns — what could not be established',entries:evid},
+  {key:'version',label:'My Version — the Freight Greatz angle',entries:mine}]};
+}
+function ddBizModelOf(l){var rec=ddRec(l);if(!rec)return null;return rec.bizModel||ddBizModel(rec,l)}
+function ddBizModelHtml(l){
+ var bm=ddBizModelOf(l);if(!bm)return '';
+ var pill=function(t){return t==='OBSERVED'?'<span class="pill good">OBSERVED</span>':t==='INFERRED'?'<span class="pill warn">INFERRED</span>':'<span class="pill">UNKNOWN</span>'};
+ return bm.cells.map(function(c){
+  return '<div style="margin-top:8px"><b>'+esc(c.label)+'</b></div>'+c.entries.map(function(e){return '<div class="axis"><span style="max-width:76%">'+esc(e.text)+'</span><span>'+pill(e.tag)+'</span></div>'}).join('');
+ }).join('')+'<div class="t2" style="margin-top:6px">Six-cell business model in the ReverseBusiness shape (Money · Flow · Map · Tech · Evidence/Unknowns · My Version), built only from what this dive gathered on public pages. OBSERVED = seen on a source the dive read · INFERRED = our read of observed facts · UNKNOWN = not established, never filled in. Filed on the lead with the dive record and the stored report.</div>';
+}
 function ddReportText(l){
  /* The full Deep Dive report as plain text — the same sections the app
     shows, in words. Stored onto the lead (S.leadReport) when the report
@@ -8195,6 +8725,8 @@ function ddReportText(l){
   if(r.emails&&r.emails.length)out.push(' - public emails: '+r.emails.join(', '));
   if(r.decisionMakers&&r.decisionMakers.length)out.push(' - decision makers: '+r.decisionMakers.map(function(d){return (d.name||'')+(d.role?' ('+d.role+')':'')}).join('; '));
   if(r.notes)out.push(' - notes: '+r.notes);}
+ var bm=ddBizModelOf(l);
+ if(bm){out.push('\nBUSINESS MODEL (ReverseBusiness six cells — every claim tagged OBSERVED / INFERRED / UNKNOWN):');bm.cells.forEach(function(c){out.push(c.label.toUpperCase()+':');c.entries.forEach(function(e){out.push(' - ['+e.tag+'] '+e.text)})})}
  if(rec.filled&&rec.filled.length)out.push('FIELDS UPLOADED INTO THIS LEAD FROM THIS DIVE: '+rec.filled.map(function(x){return x.field+' ('+x.source+')'}).join(' · '));
  out.push('\nAI research is UNVERIFIED until checked against the source. A seal proves a record is unchanged, never that it is true.');
  return out.join('\n');
@@ -8275,16 +8807,19 @@ function custPacketText(l){
 }
 function custPacketCard(l){
  var rec=ddRec(l);if(!rec)return '';
- var k=leadKey(l),pk=(S.leadPacket||{})[k],rep=(S.leadReport||{})[k],v=siteVerdict(l),open=S.packetOpen===k;
+ var k=leadKey(l),pk=(S.leadPacket||{})[k],rep=(S.leadReport||{})[k],v=siteVerdict(l),open=S.packetOpen===k,dopen=S.deckOpen===k;
  var h='<div class="card" style="margin-top:10px"><div class="t1">Customer packet — the audit presentation</div>'
- +'<div class="t2">Built automatically from the Deep Dive: the audit in customer words, what they can buy and what it costs, and — when their website is missing or poor — a demo website already generated. '+(rep?('Full report stored on this lead '+esc(String(rep.at).replace('T',' ').slice(0,16))+' UTC.'):'The full report stores onto the lead when you copy it (Copy JSON, above) — it is also stored automatically at the end of every dive.')+'</div>'
+ +'<div class="t2">Built automatically from the Deep Dive: the audit in customer words, what they can buy and what it costs, and — when their website is missing or poor — a demo website already generated. The audit deck below presents the same record as a slide presentation — view it here or download it and print / save as PDF from the browser. '+(rep?('Full report stored on this lead '+esc(String(rep.at).replace('T',' ').slice(0,16))+' UTC.'):'The full report stores onto the lead when you copy it (Copy JSON, above) — it is also stored automatically at the end of every dive.')+'</div>'
  +'<div class="t2"><b>Website verdict:</b> '+esc(v.state.toUpperCase())+' — '+esc(v.why)+'</div>'
  +((pk&&pk.demo)||v.state==='none'||v.state==='poor'?'<div class="t2"><b>Demo website:</b> generated for this lead — download it or send it with the packet.</div>':'')
  +'<div class="acts"><button class="btn sm" data-act="packetToggle" data-id="'+esc(k)+'">'+(open?'Hide the packet':'View the packet')+'</button>'
  +'<button class="btn sm" data-act="custEmail" data-id="'+esc(k)+'">Email the packet</button>'
  +(((pk&&pk.demo)||v.state==='none'||v.state==='poor')?'<button class="btn sm" data-act="custDemoDl" data-id="'+esc(k)+'">Download their demo site</button>':'')
  +'<a class="btn sm" href="tel:+17022797682">Call to get them started</a></div>'
+ +'<div class="acts"><button class="btn sm" data-act="deckToggle" data-id="'+esc(k)+'">'+(dopen?'Hide the audit deck':'View the audit deck')+'</button>'
+ +'<button class="btn sm" data-act="custDeckDl" data-id="'+esc(k)+'">Download the audit deck</button></div>'
  +(open?custPacketHtml(l):'')
+ +(dopen?('<div style="margin-top:10px">'+custDeckSlides(l,true)+'</div>'):'')
  +'</div>';
  return h;
 }
@@ -8307,6 +8842,169 @@ function custPacketHtml(l){
  +(S.payLink?'':'<div class="note">Online pay link: NOT CONNECTED — the Stripe reconnect is pending, so getting started runs through the call until the link lands. Owner: paste the payment link once and it appears on every packet.</div><div class="row" style="gap:8px;align-items:flex-end;margin-top:6px"><label class="fld grow" style="margin:0"><span>Payment link (owner)</span><input id="payLinkIn" placeholder="https://buy.stripe.com/…"></label><button class="btn sm" data-act="payLinkSave">Save pay link</button></div>')
  +'</div>';
  return h;
+}
+function leadAeoAudit(l){
+ /* The lead's AEO 9 audit report, if one has run: S.audits is keyed by
+    host / business name (the audit runs from its own form), matched the
+    same way the Client Report matches it — by the shown website's host,
+    else by business name. Null when none has run for this business: the
+    deck then says NOT CHECKED instead of borrowing another business's
+    numbers. */
+ var s=leadShown(l);if(!s)return null;
+ var host=mbHostOf(s.website||'');
+ var byHost=(S.audits||[]).filter(function(a){return host&&a.host===host}).slice(-1)[0];
+ if(byHost)return byHost;
+ return (S.audits||[]).filter(function(a){return a.business&&a.business.businessName&&s.name&&String(a.business.businessName).toLowerCase()===String(s.name).toLowerCase()}).slice(-1)[0]||null;
+}
+function custDeckSlides(l,inline){
+ /* The Search Growth Audit deck: the lead's own audit record as slides.
+    Built ONLY from what the record holds — the Deep Dive (website
+    verdict, distilled findings, stack gaps) and, when one has run for
+    this business, the AEO 9 audit (page-source findings, PPC & ad-tag
+    states, money math). A check that did not run says NOT CHECKED;
+    money math is labeled ESTIMATE with its inputs shown; the pay line
+    follows the packet rule (S.payLink, else NOT CONNECTED in the open).
+    No finding, ranking or dollar figure is invented to fill a slide. */
+ var rec=ddRec(l),s=leadShown(l),v=siteVerdict(l),k=leadKey(l),pk=(S.leadPacket||{})[k]||{};
+ var aud=leadAeoAudit(l);
+ var at=rec?String(rec.at||'').slice(0,10):(aud?String(aud.fetchedAt||'').slice(0,10):'');
+ var loc=leadLoc(s),slides=[];
+ function slide(kick,title,body){slides.push({kick:kick,title:title,body:body})}
+ function ul(items){return '<ul style="margin:10px 0 0 20px;padding:0">'+items.map(function(x){return '<li style="margin:8px 0;line-height:1.55;font-size:17px">'+x+'</li>'}).join('')+'</ul>'}
+ function p(t){return '<p style="font-size:17px;line-height:1.6;margin:10px 0">'+t+'</p>'}
+ /* 1 — Cover */
+ slide('FREIGHT GREATZ · SEARCH GROWTH AUDIT',String(l.name||''),
+   p('<b>'+esc(loc||'')+'</b>'+((s.type||l.type)?(' · '+esc(s.type||l.type)):''))
+  +p('Prepared by Freight Greatz · Under Promising and Over Delivering')
+  +(at?p('From your audit of '+esc(at)+'.'):'')
+  +p('Every slide is built from your own audit record. Anything the audit could not check says so — nothing is padded in.'));
+ /* 2 — Situation: the website verdict in plain words */
+ var sit=p(esc(v.why));
+ if(rec&&rec.visibility&&rec.visibility.ok)sit+=p(rec.visibility.named?('AI visibility: when '+esc(rec.visibility.lane)+' was asked who to call in '+(loc||'your city')+', it NAMED '+esc(l.name)+'.'):('AI visibility: when '+esc(rec.visibility.lane)+' was asked who to call in '+(loc||'your city')+', it did NOT name '+esc(l.name)+' — a competitor got the recommendation.'));
+ if(aud)sit+=p('Page-source audit ('+esc(String(aud.fetchedAt||'').slice(0,10))+'): '+esc(aud.verdict||''));
+ slide('THE SITUATION','Where '+(l.name||'this business')+' stands online',sit);
+ /* 3..N — one slide per real finding: Deep Dive findings first (the
+    Website entry is the Situation slide, so it is not repeated), then
+    the AEO audit's GAP / PARTIAL findings with their evidence and fix,
+    and one grouped slide for what already passes. */
+ custFindings(l).forEach(function(f){
+  if(f.k==='Website')return;
+  slide('FINDING',f.k,p(esc(f.t)));
+ });
+ if(aud){
+  var af=aud.findings||[];
+  af.filter(function(f){return f.status==='GAP'||f.status==='PARTIAL'}).forEach(function(f){
+   var b='';
+   if(f.evidence&&f.evidence.length)b+=ul(f.evidence.slice(0,4).map(function(e){return esc(e)}));
+   if(f.fix)b+=p('<b>The fix:</b> '+esc(f.fix));
+   slide('AUDIT FINDING — '+f.status,f.title,b||p('Flagged '+esc(f.status)+' by the page-source audit.'));
+  });
+  var pass=af.filter(function(f){return f.status==='PASS'});
+  if(pass.length)slide('ALREADY WORKING','What the audit found in place',ul(pass.map(function(f){return '<b>'+esc(f.title)+'</b> — PASS'})));
+ }
+ /* PPC & ad targeting — tag presence from the page source when the
+    AEO audit ran; live ads are NOT CHECKED from this browser, in the
+    open, exactly as the audit itself states it. */
+ var ppc='';
+ if(aud&&aud.tracking){
+  var T=aud.tracking;
+  function trow(label,o){if(!o)return '';return '<div style="font-size:16px;margin:6px 0"><b>'+esc(label)+':</b> '+esc(o.state||'')+((o.ids&&o.ids.length)?(' ('+o.ids.map(esc).join(', ')+')'):'')+'</div>'}
+  ppc=trow('Google Ads tag',T.googleAds)+trow('Meta Pixel',T.metaPixel)+trow('TikTok Pixel',T.tiktokPixel)+trow('Microsoft Ads (UET)',T.microsoftAdsUet)+trow('LinkedIn Insight Tag',T.linkedinInsight)+trow('Google Analytics',T.googleAnalytics)+trow('Google Tag Manager',T.googleTagManager);
+  ppc+=p('Tag presence is read from the page source only — it is never upgraded to \u201Cconnected to the right account\u201D without platform-side verification.');
+  ppc+=p('<b>Live ads — whether ads are actually running today: NOT CHECKED from this browser.</b> The ad libraries block that check; it is verified on the server-side OpenSEO lane.');
+  var nc=(aud.findings||[]).filter(function(f){return f.status==='NOT CONNECTED'});
+  if(nc.length)ppc+=p('Also not checked in this audit: '+nc.map(function(f){return esc(f.title)}).join(' · ')+'.');
+ }else{
+  ppc=p('<b>PPC &amp; ad targeting: NOT CHECKED.</b> The page-source audit has not run on this business yet, so no tag presence and no ad activity is claimed. Both are assessed when the full audit runs.');
+ }
+ slide('PPC & AD TARGETING','Ads and tracking — what the audit could see',ppc);
+ /* Money on the table — only the audit record's own money math,
+    ESTIMATE with the inputs on the slide; otherwise the honest line. */
+ var mon='';
+ if(aud&&aud.moneyMath&&aud.moneyMath.available){
+  var mm=aud.moneyMath;
+  mon=p('<span style="font-size:40px;font-weight:800;color:#C69A51">'+money(mm.totalMonthlyValue)+'/mo</span> <b>ESTIMATE</b> — the ad-equivalent value of about '+Number(mm.totalLostClicks||0).toLocaleString()+' clicks a month this business is positioned to miss.')
+   +'<table style="width:100%;border-collapse:collapse;font-size:15px;margin-top:10px"><tr style="text-align:left;border-bottom:2px solid #3DB8F5"><th style="padding:6px">Search term</th><th style="padding:6px">Searches/mo</th><th style="padding:6px">CPC</th><th style="padding:6px">Position</th><th style="padding:6px">Lost clicks/mo</th><th style="padding:6px">Ad price of those clicks</th></tr>'
+   +(mm.rows||[]).map(function(x){return '<tr style="border-bottom:1px solid #22355A"><td style="padding:6px">'+esc(x.term)+'</td><td style="padding:6px">'+Number(x.volume||0).toLocaleString()+'</td><td style="padding:6px">$'+Number(x.cpc||0).toFixed(2)+'</td><td style="padding:6px">'+(x.position?('#'+x.position):'not found')+'</td><td style="padding:6px">'+Number(x.lostClicks||0).toLocaleString()+'</td><td style="padding:6px">$'+Number(x.monthlyValue||0).toFixed(2)+'</td></tr>'}).join('')+'</table>';
+  if(mm.method)mon+=p(esc(mm.method));
+  if(mm.curve)mon+=p(esc(mm.curve));
+  mon+=p('This is an ESTIMATE from the inputs shown — it is never presented as lost revenue, and fixing the site is never promised to recover it.');
+ }else{
+  mon=p('<b>No money figure yet.</b> '+esc((aud&&aud.moneyMath&&aud.moneyMath.reason)||'No keyword data on this lead\u2019s record.'))
+   +p('The estimate lands when the full OpenSEO audit runs on this business — until then, no rankings, backlink counts or dollar figures are invented to fill this slide.');
+ }
+ slide('MONEY ON THE TABLE','What invisibility costs — estimated, inputs shown',mon);
+ /* 30-day wins — drawn from the findings: audit fixes first, then
+    Deep Dive stack gaps, then the dive's own drafted angles. */
+ var wins=[];
+ if(aud)(aud.findings||[]).filter(function(f){return (f.status==='GAP'||f.status==='PARTIAL')&&f.fix}).forEach(function(f){wins.push('<b>'+esc(f.title)+'</b> — '+esc(f.fix))});
+ if(rec)(rec.stack||[]).filter(function(x){return x.state==='gap'}).forEach(function(x){wins.push('<b>'+esc(x.area)+'</b> — '+esc(x.finding))});
+ if(rec&&rec.angles)(rec.angles||[]).forEach(function(a){if(wins.length<6)wins.push('<b>'+esc(a.pitch)+'</b> — closes: '+esc(a.gap))});
+ wins=wins.slice(0,6);
+ slide('THE FIRST 30 DAYS','Quick wins — drawn from the findings',wins.length?ul(wins):p('No gaps are on file from the audit passes that ran — the first 30 days start with a full audit re-check, so the work is planned on fresh findings, not padded ones.'));
+ /* Google Ads plan — only when the audit's PPC section exists. */
+ var ads='';
+ if(aud&&aud.tracking){
+  var gtag=String((aud.tracking.googleAds&&aud.tracking.googleAds.state)||'');
+  var items=[];
+  if(/^present/.test(gtag))items.push('Your site already carries a Google Ads tag in its page source — an ads setup exists. First move: open the account, confirm the tag is tied to it, and check what the spend is pointed at.');
+  else items.push('No Google Ads tag was found in the page source — the setup starts clean: account, tag and conversion tracking installed before a dollar is spent.');
+  if(aud.moneyMath&&aud.moneyMath.available&&aud.moneyMath.rows&&aud.moneyMath.rows.length){
+   var terms=aud.moneyMath.rows.slice().sort(function(a,b){return (b.monthlyValue||0)-(a.monthlyValue||0)}).slice(0,3);
+   items.push('Point the first campaigns at the searches already priced on the money slide: '+terms.map(function(x){return '<b>'+esc(x.term)+'</b> ('+Number(x.volume||0).toLocaleString()+' searches/mo at $'+Number(x.cpc||0).toFixed(2)+' a click)'}).join(' · ')+'.');
+  }
+  items.push('Rent the clicks while the organic fixes land — the fix is priced once; the ad equivalent is priced per click, per month, forever. That contrast is the plan.');
+  ads=ul(items);
+ }else{
+  ads=p('<b>Not assessed yet.</b> The audit\u2019s PPC section has not run on this business, so no Google Ads plan is invented here. It is assessed when the full audit runs.');
+ }
+ slide('GOOGLE ADS PLAN','Paid search — only what the audit supports',ads);
+ /* 90-day roadmap — phases are the plan; each build item is included
+    only when the record shows the gap it answers. */
+ var build=['your cryptographic profile completed and sealed — the verified facts Google and AI can quote'];
+ if(v.state==='none'||v.state==='poor')build.unshift('your new website live — the demo in this deck is the starting point');
+ if(rec&&(rec.stack||[]).some(function(x){return x.area==='Social'&&x.state==='gap'}))build.push('social and listing profiles claimed, all pointing at your one verified profile');
+ if(rec&&(rec.stack||[]).some(function(x){return x.area==='Google Business Profile'&&x.state==='gap'}))build.push('Google Business Profile claimed and completed');
+ slide('90-DAY ROADMAP','The plan, in three moves',ul([
+  '<b>Days 1–30 — the quick wins:</b> the fixes on the previous slides, in order.',
+  '<b>Days 31–60 — the build:</b> '+build.join(' · ')+'.',
+  '<b>Days 61–90 — measure and grow:</b> the audit runs again as a dated scan and movement is reported against this deck — rankings and AI answers move, so every claim carries a date. Enquiries land in one system and get answered fast; the next fixes are chosen from the new findings.'
+ ]));
+ /* Demo slide — same rule as the packet: a demo exists when the
+    packet carries one, or the verdict is none / poor. */
+ if(pk.demo||v.state==='none'||v.state==='poor'){
+  slide('YOUR DEMO WEBSITE','A free demo — already built',
+   p('We built you a free demo of the website we would create for you'+(v.state==='poor'?' — because your current site is costing you customers':' — because you have no website today')+'. It comes with:')
+  +ul(demoFeatures().map(function(f){return esc(f)}))
+  +p('The demo file travels with your audit packet.')
+  +(inline?'<div style="margin-top:12px"><button class="btn p" data-act="custDemoDl" data-id="'+esc(k)+'">Download the demo site</button></div>':''));
+ }
+ /* Offers — verbatim from OFFERS, exactly as the packet renders them. */
+ slide('WHAT YOU CAN GET','Offers — priced in the open',
+  OFFERS.map(function(o){return '<div style="border:1px solid #22355A;border-radius:12px;padding:14px 16px;margin:10px 0"><b style="font-size:19px">'+esc(o.name)+'</b> · <b style="color:#C69A51">'+esc(o.price)+'</b><div style="margin-top:4px;line-height:1.55">'+esc(o.blurb)+'</div></div>'}).join(''));
+ /* Final — how it works + get started, same words as the packet; the
+    pay line follows the packet rule. */
+ slide('HOW IT WORKS · GET STARTED','How it works — and how to start',
+  '<div style="font-size:17px;line-height:1.7">1 · Your free cryptographic profile is created — your verified facts, sealed with proof.<br>2 · The profile and your site are built to be found — Google and AI read verified facts.<br>3 · Leads land in one system and get answered fast.<br>4 · Every load closes with a proof record anyone can check.</div>'
+ +p('<b>Get started:</b> call <a href="tel:+17022797682" style="color:#3DB8F5">(702) 279-7682</a> or email <a href="mailto:jc@freightgreatz.com" style="color:#3DB8F5">jc@freightgreatz.com</a>.'
+   +(S.payLink?(' Pay and start online: <a href="'+esc(S.payLink)+'" style="color:#3DB8F5">'+esc(S.payLink)+'</a>'):(' Online pay link: <b>NOT CONNECTED</b> — getting started runs through the call until the link lands.')))
+ +p('Findings are from your audit of '+esc(at||'—')+'. Research-pass findings are UNVERIFIED until checked against the source; anything the audit could not check says so — nothing is padded in.'));
+ var total=slides.length;
+ return slides.map(function(sl,i){
+  return '<section class="fgd-slide" style="background:#101E38;border:1px solid #22355A;border-radius:14px;padding:30px 26px;margin:14px 0">'
+  +'<div style="display:flex;justify-content:space-between;gap:10px;color:#C69A51;font-weight:700;letter-spacing:.08em;font-size:12px"><span>'+esc(sl.kick)+'</span><span>'+(i+1)+' / '+total+'</span></div>'
+  +'<h2 style="font-size:29px;line-height:1.2;margin:12px 0 6px;color:#EBF8FF">'+esc(sl.title)+'</h2>'
+  +'<div style="color:#EBF8FF">'+sl.body+'</div></section>';
+ }).join('');
+}
+function custDeckHtml(l){
+ /* The deck as a standalone file: the same slides as full-screen
+    sections with print rules so each slide lands on its own page —
+    open it in the browser and print or save as PDF. No external
+    assets; nothing is sent anywhere. */
+ return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>'+esc(l.name)+' — Search Growth Audit · Freight Greatz</title>\n<style>body{margin:0;font-family:system-ui,Arial,sans-serif;background:#0A1428;color:#EBF8FF}.fgd-slide{min-height:100vh;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;margin:0!important;border-radius:0!important;border-left:0!important;border-right:0!important;border-bottom:3px solid #3DB8F5}@media print{.fgd-slide{min-height:0;height:100vh;page-break-after:always;break-after:page}}</style>\n</head>\n<body>\n'
+ +custDeckSlides(l,false)
+ +'\n</body>\n</html>';
 }
 async function ddResearchGaps(l,blanks){
  /* Second pass for the Search Google button: a different lane is asked
@@ -8354,6 +9052,8 @@ function gWriteBack(l,r){
 }
 A.gSearch=async function(d){var l=leadByKey(d.id);if(!l)return;toast('Searching Google for '+l.name+' — full sweep: their site, LinkedIn, the listings…');var r=null;try{r=await ddResearch(l)}catch(e){}if(!r||!r.ok){toast('Google search did not return for '+l.name+(r&&r.why?(' — '+r.why):''));return}var n=gWriteBack(l,r);var s2=leadShown(l),blanks=[];['website','email','contact','linkedin'].forEach(function(f){if(!s2[f])blanks.push(f)});var n2=0;if(blanks.length){toast('First pass filed '+n+' field(s). Second pass — searching again for the blanks: '+blanks.join(', ')+'…');try{var r2=await ddResearchGaps(l,blanks);if(r2&&r2.ok)n2=gWriteBack(l,r2)}catch(e){}}render();var tot=n+n2;toast(tot?('Uploaded '+tot+' field(s) into '+l.name+' — everything found is on the file, blanks filled where the sources had them (UNVERIFIED, check before you quote it)'):('Both passes ran — nothing new for '+l.name+'; the file already holds what the sources show'))};
 A.packetToggle=function(d){S.packetOpen=(S.packetOpen===d.id?'':d.id);save();render()};
+A.deckToggle=function(d){S.deckOpen=(S.deckOpen===d.id?'':d.id);save();render()};
+A.custDeckDl=function(d){var l=leadByKey(d.id);if(!l)return;saveBlob(new Blob([custDeckHtml(l)],{type:'text/html'}),'search-growth-audit-'+String(l.name||'lead').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.html');toast('Audit deck downloaded for '+l.name+' — open it in the browser to print or save as PDF.')};
 A.custDemoDl=function(d){var l=leadByKey(d.id);if(!l)return;saveBlob(new Blob([demoSiteHtml(l)],{type:'text/html'}),'demo-website-'+String(l.name||'lead').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.html');toast('Demo website downloaded for '+l.name+' — a labeled preview, built from their record.')};
 A.payLinkSave=function(){var v=($('payLinkIn')?$('payLinkIn').value:'').trim();if(!/^https:\/\//i.test(v)){toast('That does not look like a payment link — it should start with https://');return}S.payLink=v;save();render();toast('Pay link saved — it now appears on every customer packet.')};
 A.custEmail=function(d){var l=leadByKey(d.id);if(!l)return;var s=leadShown(l);var to=s.email||'';var v=siteVerdict(l);var pk=(S.leadPacket||{})[leadKey(l)]||{};var body=custPacketText(l);var subj='Your Freight Greatz audit — '+l.name;if(pk.demo||v.state==='none'||v.state==='poor'){saveBlob(new Blob([demoSiteHtml(l)],{type:'text/html'}),'demo-website-'+String(l.name||'lead').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.html');toast('Demo downloaded — opening your mail; attach the demo file to the email. Nothing sends until you tap send in your mail app.');setTimeout(function(){location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body+'\n\n(Attach the downloaded demo website file.)')},700)}else{location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body)}};
@@ -8369,6 +9069,7 @@ function vMarketing(){
  
  h+='<div class="h2">Social Media Marketing</div><div class="card"><div class="row sb"><b>Social Media Marketing</b>'+st+'</div><div class="t2">What it is: posting and growing Freight Greatz on Facebook, Instagram, TikTok, YouTube, X, LinkedIn, WhatsApp and Telegram so local businesses see the service before they need it. Your handles are saved in Profile \u2192 Social media accounts. Posts, content planning and follower analytics live in your Studio \u2014 a separate Muse space \u2014 not in this app. Status in this app: NOT RUNNING HERE.</div></div>';
  h+='<div class="h2">Meta (Facebook &amp; Instagram ads)</div><div class="card"><div class="row sb"><b>Meta Ads</b>'+st+'</div><div class="t2">What it is: paid ads on Facebook and Instagram through Meta Ads Manager \u2014 for example, showing Freight Greatz to Las Vegas shops, plants and parts counters. Status: NOT STARTED \u2014 it needs a Meta ad account and a budget you set. No campaign is running and no money is being spent.</div><div class="acts"><a class="btn sm" target="_blank" rel="noopener" href="https://business.facebook.com">Start at Meta Ads Manager (business.facebook.com)</a></div></div>';
+ h+='<div class="h2">Design lane</div><div class="card"><div class="row sb"><b>Google Stitch — design lane</b><span class="pill">NOT CONNECTED</span></div><div class="t2">What it is: Google Stitch (Google Labs) — you describe a page and it designs the screens. It runs on your Google account, outside this app — NOT CONNECTED here, and nothing in this app sends it anything. Its job in this stack: mocking future public pages before they are built, so a design can be looked at first. A Stitch output is a DESIGN MOCK — never a live Freight Greatz page, and it is never described as one. A mock becomes a real page only when it is built into this app and verified here.</div><div class="t2">Design toolkit note: React Bits, Tremor and 21st.dev are React-surfaces-only — NOT ADOPTED for this main (vanilla) app. Their Freight home, if ever, is the Cloud9 ISR React layer (cloud9-isr.html), not this shell.</div></div>';
  h+='<div class="note info">No ad account is connected to this app, no campaign is running, and no money is being spent on ads. Any numbers anyone shows you about Freight Greatz ads today are not real.</div>';
  return h
 }
@@ -8509,7 +9210,33 @@ function deskAEdit(id){DESK_AEDIT=id;setView('desk');setTimeout(function(){var a
 function deskADel(id){if(!confirm('Delete this article?'))return;deskSave('fg_articles_v1',deskLoad('fg_articles_v1').filter(function(a){return a.id!==id}));setView('blog')}
 function deskAToggle(id){var all=deskLoad('fg_articles_v1');for(var i=0;i<all.length;i++)if(all[i].id===id)all[i].status=all[i].status==='published'?'draft':'published';deskSave('fg_articles_v1',all);deskOpenArticle(id)}
 function deskArticleJson(a){var cits=deskLoad('fg_citations_v1').filter(function(c){return (a.citationIds||[]).indexOf(c.id)>=0});return {'@context':'https://schema.org','@type':'Article',headline:a.title,articleSection:a.category,datePublished:new Date(a.ts).toISOString(),author:{'@type':'Organization',name:'Freight Greatz'},publisher:{'@type':'Organization',name:'Freight Greatz',slogan:'Under Promising and Over Delivering'},articleBody:a.body,citation:cits.map(function(c){return {'@type':'CreativeWork',name:c.source,url:c.url,description:c.supports}})}}
-function vArticle(){var all=deskLoad('fg_articles_v1'),a=null;for(var i=0;i<all.length;i++)if(all[i].id===DESK_CUR_ART)a=all[i];if(!a)return '<div class="card"><div class="t2">That article is not on this device.</div></div>';var cits=deskLoad('fg_citations_v1').filter(function(c){return (a.citationIds||[]).indexOf(c.id)>=0});var citH=cits.length?'<div class="h2">Citations</div><div class="card">'+cits.map(function(c){return '<div class="t2" style="margin-bottom:6px"><b>'+esc(c.source)+'</b> — '+esc(c.supports)+(c.url?' · <a href="'+esc(c.url)+'" target="_blank" rel="noopener">source</a>':'')+'</div>'}).join('')+'</div>':'';return '<div class="acts" style="margin-bottom:10px"><button class="btn sm" data-act="nav" data-id="blog">&larr; Futuristic Logistics</button><button class="btn sm" data-act="nav" data-id="desk">Writing Desk</button></div><div class="card"><div class="t2"><span class="pill '+(a.status==='published'?'good':'warn')+'">'+(a.status==='published'?'PUBLISHED — live in Futuristic Logistics in this app':'DRAFT — not published')+'</span></div><div class="t2" style="margin-top:6px">'+esc(a.category)+' · '+deskDate(a.ts)+(a.updated?' · edited '+deskDate(a.updated):'')+'</div><div class="t1" style="margin:4px 0 10px;font-size:22px;line-height:1.25">'+esc(a.title)+'</div>'+deskParas(a.body)+'<div class="acts" style="margin-top:10px"><button class="btn sm" onclick="deskAEdit(\''+a.id+'\')">Edit</button><button class="btn sm" onclick="deskAToggle(\''+a.id+'\')">'+(a.status==='published'?'Move back to draft':'Publish in this app')+'</button><button class="btn sm" onclick="deskADel(\''+a.id+'\')">Delete</button></div><details style="margin-top:10px"><summary class="t2">AI-readable record (JSON-LD) — the structured form AI systems read</summary><pre class="t2" style="white-space:pre-wrap;word-break:break-word;margin-top:6px">'+esc(JSON.stringify(deskArticleJson(a),null,2))+'</pre></details></div>'+citH}
+/* AltoRank discipline, in-app (2027-01-01): every figure in a draft either
+   cites its source or is flagged UNSOURCED, and nothing publishes without
+   Kobe Ko's named approval. No CMS auto-publish is wired — the AltoRank
+   self-host itself stays QUEUED / NOT CONNECTED in the runbook (Part F2). */
+var DESK_RULE='Standing rule, in the open: nothing from this desk publishes without Kobe Ko\'s named approval. No CMS auto-publish is wired — publishing here is in-app only, by hand, after that approval.';
+function deskFactFlags(a){
+ var body=String((a&&a.body)||'');
+ var figs=[],seen={};
+ function addFig(f){var key=f.toLowerCase();if(!seen[key]){seen[key]=1;figs.push(f)}}
+ var m,re;
+ re=/\$\s?\d[\d,]*(\.\d+)?/g;while((m=re.exec(body)))addFig(m[0].replace(/\s+/g,' '));
+ re=/\d+(\.\d+)?\s?%/g;while((m=re.exec(body)))addFig(m[0].replace(/\s+/g,' '));
+ re=/\b\d[\d,]*\s?(loads|trucks|drivers|days|hours|miles|years|customers|shipments|deliveries|stops|units)\b/gi;while((m=re.exec(body)))addFig(m[0].replace(/\s+/g,' '));
+ var cits=deskLoad('fg_citations_v1').filter(function(c){return (a.citationIds||[]).indexOf(c.id)>=0});
+ return figs.map(function(f){
+  var num=f.replace(/,/g,'');
+  var hit=null;cits.forEach(function(c){if(!hit&&num&&String(c.supports||'').replace(/,/g,'').indexOf(num)>=0)hit=c});
+  return {figure:f,status:hit?'CITED':'UNSOURCED',source:hit?hit.source:''};
+ });
+}
+function deskFactFlagHtml(a){
+ var fl=deskFactFlags(a);
+ if(!fl.length)return '<div class="t2" style="margin-top:6px"><b>Fact-check flags:</b> no figures in this draft — nothing to flag.</div>';
+ return '<div class="t2" style="margin-top:6px"><b>Fact-check flags</b> — every figure in the draft either cites its source or is flagged, AltoRank discipline: '+fl.map(function(x){return esc(x.figure)+' — '+(x.status==='CITED'?('cites '+esc(x.source)):'<span class="pill warn">UNSOURCED</span>')}).join(' · ')+'</div>';
+}
+function deskFlagSummary(a){var fl=deskFactFlags(a);if(!fl.length)return '';var un=fl.filter(function(x){return x.status==='UNSOURCED'}).length;return ' · '+fl.length+' figure(s) flagged'+(un?(' · '+un+' UNSOURCED'):' · all cited')}
+function vArticle(){var all=deskLoad('fg_articles_v1'),a=null;for(var i=0;i<all.length;i++)if(all[i].id===DESK_CUR_ART)a=all[i];if(!a)return '<div class="card"><div class="t2">That article is not on this device.</div></div>';var cits=deskLoad('fg_citations_v1').filter(function(c){return (a.citationIds||[]).indexOf(c.id)>=0});var citH=cits.length?'<div class="h2">Citations</div><div class="card">'+cits.map(function(c){return '<div class="t2" style="margin-bottom:6px"><b>'+esc(c.source)+'</b> — '+esc(c.supports)+(c.url?' · <a href="'+esc(c.url)+'" target="_blank" rel="noopener">source</a>':'')+'</div>'}).join('')+'</div>':'';return '<div class="acts" style="margin-bottom:10px"><button class="btn sm" data-act="nav" data-id="blog">&larr; Futuristic Logistics</button><button class="btn sm" data-act="nav" data-id="desk">Writing Desk</button></div><div class="card"><div class="t2"><span class="pill '+(a.status==='published'?'good':'warn')+'">'+(a.status==='published'?'PUBLISHED — live in Futuristic Logistics in this app':'DRAFT — not published')+'</span></div><div class="t2" style="margin-top:6px">'+esc(a.category)+' · '+deskDate(a.ts)+(a.updated?' · edited '+deskDate(a.updated):'')+'</div><div class="t1" style="margin:4px 0 10px;font-size:22px;line-height:1.25">'+esc(a.title)+'</div>'+deskParas(a.body)+deskFactFlagHtml(a)+'<div class="t2" style="margin-top:6px">'+DESK_RULE+'</div><div class="acts" style="margin-top:10px"><button class="btn sm" onclick="deskAEdit(\''+a.id+'\')">Edit</button><button class="btn sm" onclick="deskAToggle(\''+a.id+'\')">'+(a.status==='published'?'Move back to draft':'Publish in this app')+'</button><button class="btn sm" onclick="deskADel(\''+a.id+'\')">Delete</button></div><details style="margin-top:10px"><summary class="t2">AI-readable record (JSON-LD) — the structured form AI systems read</summary><pre class="t2" style="white-space:pre-wrap;word-break:break-word;margin-top:6px">'+esc(JSON.stringify(deskArticleJson(a),null,2))+'</pre></details></div>'+citH}
 /* ---- citations ---- */
 function deskCSave(){var src=document.getElementById('dkCSource').value.trim(),url=document.getElementById('dkCUrl').value.trim(),sup=document.getElementById('dkCSupports').value.trim(),at=document.getElementById('dkCAttach').value,nm=document.getElementById('dkCName').value.trim();if(!src||!sup){alert('Name the source and say what it supports.');return}var all=deskLoad('fg_citations_v1');all.unshift({id:deskId('C'),ts:Date.now(),source:src,url:url,supports:sup,attach:at,name:nm});deskSave('fg_citations_v1',all);setView('desk')}
 function deskCDel(id){if(!confirm('Delete this citation?'))return;deskSave('fg_citations_v1',deskLoad('fg_citations_v1').filter(function(c){return c.id!==id}));setView('desk')}
@@ -8527,13 +9254,14 @@ function vDesk(){
  var citChecks=allC.length?allC.map(function(c){return '<label class="t2" style="display:block;margin:2px 0"><input type="checkbox" class="dkACit" value="'+c.id+'"> '+esc(c.source)+' — '+esc(c.supports)+'</label>'}).join(''):'<div class="t2">No citations yet — add citations below, then attach them to the article.</div>';
  var js=deskLoad('fg_journal_v1'),as=deskLoad('fg_articles_v1');
  var h='<div class="h2">Writing Desk — journals, articles, citations</div><p class="sub">Real records you write and save here. Journals attach to company profiles; articles publish into <b>Futuristic Logistics</b>; citations carry the source for what an article or profile claims. Everything written here lines up with the company — same-day &amp; emergency delivery, nationwide dispatch, cryptographic profiles, AI visibility — <i>Under Promising and Over Delivering.</i> Topics are drawn from Freight Greatz\'s services, the industries it serves, and its technology — including showcase pieces on how sophisticated the technology is, that it is all in one place, and the efficiency and productivity that gives a logistics account. Records save on this device with the app\'s data.</p>';
+ h+='<div class="note info">'+DESK_RULE+' Every article below carries a fact-check flag line on its page — each figure cites its attached source or is flagged UNSOURCED (AltoRank discipline, Part F2 of the runbook).</div>';
  h+='<div class="card aic"><div class="t1">Need a hand drafting?</div><div class="t2">The teacher in Greatz AI works from the company\'s own material — open it, draft together, then paste the finished text here and save it as the record.</div><div class="acts"><button class="btn ai" data-act="gaiOpen">Open the teacher — in Cloud9 (AI ISR)</button></div></div>';
  /* journal form */
  h+='<div class="h2">Journal — write an entry</div><div class="card"><label class="t2" for="dkJCompany">Attach to company profile (name)</label><input id="dkJCompany" list="dkCos" placeholder="Company name — the entry lands on that profile"><datalist id="dkCos">'+dl+'</datalist><label class="t2" for="dkJTitle">Title</label><input id="dkJTitle" placeholder="Entry title"><label class="t2" for="dkJBody">Entry</label><textarea id="dkJBody" rows="6" placeholder="Write the entry — what happened, what the record shows, what it proves."></textarea><div class="acts"><button class="btn p" onclick="deskJSave()">'+(DESK_JEDIT?'Save changes':'Save journal entry')+'</button></div></div>';
  h+='<div class="h2">Your journal entries ('+js.length+')</div>'+(js.length?js.map(function(j){return '<button class="card" style="width:100%;text-align:left" onclick="deskOpenJ(\''+j.id+'\')"><b>'+esc(j.title)+'</b><div class="t2">'+(j.company?esc(j.company)+' · ':'')+deskDate(j.ts)+' — tap to open, edit, save</div></button>'}).join(''):'<div class="card"><div class="t2">None yet.</div></div>');
  /* article form */
  h+='<div class="h2">Futuristic Logistics — write an article</div><div class="card"><label class="t2" for="dkATitle">Title</label><input id="dkATitle" placeholder="Article title"><label class="t2" for="dkACat">Topic — aligned with our services, industries and technology</label><select id="dkACat">'+catOpts+'</select><label class="t2" for="dkABody">Article — write the full article, not a stub</label><textarea id="dkABody" rows="10" placeholder="Full article text. Blank line between paragraphs."></textarea><label class="t2">Attach citations</label>'+citChecks+'<label class="t2" for="dkAStatus">State</label><select id="dkAStatus"><option value="draft">Draft — saved, not published</option><option value="published">Published — live in Futuristic Logistics in this app</option></select><div class="acts"><button class="btn p" onclick="deskASave()">'+(DESK_AEDIT?'Save changes':'Save article')+'</button></div><div class="t2">Published means live inside this app. Posting to the public web is a separate step — nothing here claims an article is online until it is.</div></div>';
- h+='<div class="h2">Your articles ('+as.length+')</div>'+(as.length?as.map(function(a){return '<button class="card" style="width:100%;text-align:left" onclick="deskOpenArticle(\''+a.id+'\')"><b>'+esc(a.title)+'</b><div class="t2">'+esc(a.category)+' · '+(a.status==='published'?'PUBLISHED':'DRAFT')+' · '+deskDate(a.ts)+' — tap to read the full article</div></button>'}).join(''):'<div class="card"><div class="t2">None yet.</div></div>');
+ h+='<div class="h2">Your articles ('+as.length+')</div>'+(as.length?as.map(function(a){return '<button class="card" style="width:100%;text-align:left" onclick="deskOpenArticle(\''+a.id+'\')"><b>'+esc(a.title)+'</b><div class="t2">'+esc(a.category)+' · '+(a.status==='published'?'PUBLISHED':'DRAFT')+' · '+deskDate(a.ts)+deskFlagSummary(a)+' — tap to read the full article</div></button>'}).join(''):'<div class="card"><div class="t2">None yet.</div></div>');
  /* citation form */
  h+='<div class="h2">Citations — add a source</div><div class="card"><div class="t2" style="margin-bottom:6px">Prefer high-traffic websites aligned with the freight and logistics industry and with our services. Start from a source below, open the exact article there, and paste its real URL — never type a link from memory.</div><div class="acts">'+DESK_SOURCES.map(function(x){return '<button class="btn sm" onclick="deskCSource(\''+esc(x[0]).replace(/'/g,"\\'")+'\',\''+x[1]+'\')">'+esc(x[0].split(' — ')[0])+'</button>'}).join('')+'</div><label class="t2" for="dkCSource">Source name</label><input id="dkCSource" placeholder="e.g. FMCSA — Federal Motor Carrier Safety Administration"><label class="t2" for="dkCUrl">Source URL (the exact page)</label><input id="dkCUrl" placeholder="https://…"><label class="t2" for="dkCSupports">What it supports</label><input id="dkCSupports" placeholder="The claim or finding this source backs"><label class="t2" for="dkCAttach">Attach to</label><select id="dkCAttach"><option value="profile">A company profile</option><option value="article">An article (attach it from the article form)</option><option value="general">The general record</option></select><label class="t2" for="dkCName">Company / article name (for profile attachment)</label><input id="dkCName" list="dkCos" placeholder="Name it attaches to"><div class="acts"><button class="btn p" onclick="deskCSave()">Save citation</button></div></div>';
  h+='<div class="h2">Your citations ('+allC.length+')</div>'+(allC.length?allC.map(function(c){return '<div class="card"><b>'+esc(c.source)+'</b><div class="t2">'+esc(c.supports)+'</div><div class="t2">'+(c.url?'<a href="'+esc(c.url)+'" target="_blank" rel="noopener">'+esc(c.url)+'</a>':'')+' · attached: '+esc(c.attach)+(c.name?' — '+esc(c.name):'')+'</div><div class="acts"><button class="btn sm" onclick="deskCDel(\''+c.id+'\')">Delete</button></div></div>'}).join(''):'<div class="card"><div class="t2">None yet.</div></div>');
