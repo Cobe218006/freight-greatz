@@ -222,9 +222,11 @@ function App() {
   const [geminiKey, setGeminiKey] = useState(() => store.getStr('c9_gemini'));
   const [grokKey, setGrokKey] = useState(() => store.getStr('c9_grok'));
   const [deepseekKey, setDeepseekKey] = useState(() => store.getStr('c9_deepseek'));
+  const [groqKey, setGroqKey] = useState(() => store.getStr('c9_groq'));
   const [useGemini, setUseGemini] = useState(true);
   const [useGrok, setUseGrok] = useState(true);
   const [useDeepseek, setUseDeepseek] = useState(true);
+  const [useGroq, setUseGroq] = useState(true);
   const [sc, setSc] = useState(() => store.getStr('c9_sc') === '1');
 
   const [domain, setDomain] = useState('');
@@ -274,6 +276,7 @@ function App() {
   useEffect(() => { store.setStr('c9_gemini', geminiKey); }, [geminiKey]);
   useEffect(() => { store.setStr('c9_grok', grokKey); }, [grokKey]);
   useEffect(() => { store.setStr('c9_deepseek', deepseekKey); }, [deepseekKey]);
+  useEffect(() => { store.setStr('c9_groq', groqKey); }, [groqKey]);
   useEffect(() => { store.setStr('c9_sc', sc ? '1' : '0'); }, [sc]);
   useEffect(() => { store.setStr('c9_company', company); }, [company]);
   useEffect(() => { store.setStr('c9_bg', background); }, [background]);
@@ -303,18 +306,19 @@ function App() {
   const isGeminiOk = () => { const k = (geminiKey||'').trim(); return k.startsWith('AIza') || k.startsWith('AQ.'); };
   const isGrokOk = () => (grokKey||'').trim().startsWith('xai-');
   const isDeepseekOk = () => { const k = (deepseekKey||'').trim(); return k.length > 20 && (k.startsWith('sk-') || k.startsWith('ds-')); };
-  const aiReady = (useGemini && isGeminiOk()) || (useGrok && isGrokOk()) || (useDeepseek && isDeepseekOk());
+  const isGroqOk = () => (groqKey||'').trim().startsWith('gsk_');
+  const aiReady = (useGroq && isGroqOk()) || (useGemini && isGeminiOk()) || (useGrok && isGrokOk()) || (useDeepseek && isDeepseekOk());
   const qualPct = Math.round((qual.filter(q => q.done).length / qual.length) * 100);
 
   // ---- AI ----
-  const callGemini = async (prompt, temperature=0.7, maxTokens=1200, system='') => {
+  const callGemini = async (prompt, temperature=0.7, maxTokens=1200, system='', fast=false) => {
     if (!isGeminiOk()) throw new Error('Valid Gemini key required (AIza…)');
     const full = system ? `System instructions:\n${system}\n\nUser request:\n${prompt}` : prompt;
-    const models = ['gemini-2.5-flash', 'gemini-3.5-flash-lite'];
+    const models = fast ? ['gemini-3.5-flash-lite', 'gemini-2.5-flash'] : ['gemini-2.5-flash', 'gemini-3.5-flash-lite'];
     let lastErr = null;
     for (const model of models) {
       const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 30000);
+      const t = setTimeout(() => ctrl.abort(), fast ? 20000 : 30000);
       try {
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey.trim()}`, {
           method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
@@ -412,17 +416,54 @@ function App() {
     throw lastErr || new Error('DeepSeek failed');
   };
 
+  const callGroq = async (prompt, system='', temperature=0.85, maxTokens=750) => {
+    if (!isGroqOk()) throw new Error('Valid Groq key required (gsk_…)');
+    const messages = [];
+    if (system) messages.push({ role:'system', content:system });
+    messages.push({ role:'user', content:prompt });
+    const models = ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b'];
+    let lastErr = null;
+    for (const model of models) {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 15000);
+      try {
+        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method:'POST',
+          headers:{ 'Content-Type':'application/json', Authorization:`Bearer ${groqKey.trim()}` },
+          signal:ctrl.signal,
+          body: JSON.stringify({ model, messages, temperature, max_tokens:maxTokens, stream:false })
+        });
+        const data = await res.json();
+        if (!res.ok) { lastErr = new Error(data?.error?.message || `Groq HTTP ${res.status}`); continue; }
+        const text = data?.choices?.[0]?.message?.content?.trim();
+        if (!text) { lastErr = new Error('Groq empty response'); continue; }
+        lastProvider.current = 'Groq';
+        return text;
+      } catch (e) {
+        lastErr = e.name === 'AbortError' ? new Error('Groq timed out') : e;
+      } finally { clearTimeout(t); }
+    }
+    throw lastErr || new Error('Groq failed');
+  };
+
   const callAI = async (prompt, system='', temperature=0.7, maxTokens=800, prefer='auto') => {
+    const tryQ = useGroq && isGroqOk();
     const tryG = useGemini && isGeminiOk();
     const tryX = useGrok && isGrokOk();
     const tryD = useDeepseek && isDeepseekOk();
-    if (!tryG && !tryX && !tryD) throw new Error('Add a Gemini, Grok, or DeepSeek API key in Audit');
-    // Roleplay prefers natural chat models; research prefers Gemini
-    const order = [...(tryG?['gemini']:[]), ...(tryX?['grok']:[]), ...(tryD?['deepseek']:[])];
+    if (!tryQ && !tryG && !tryX && !tryD) throw new Error('Add a Groq, Gemini, Grok, or DeepSeek API key in Audit');
+    // Speed order (Kobe Ko, 2026-12-31): chat & roleplay run the fast lanes first —
+    // Groq (fastest, browser-allowed), then Gemini fast-lite. Audit-size calls
+    // (long reports) keep Gemini's full model first for depth.
+    const auditMode = maxTokens >= 1500;
+    const order = auditMode
+      ? [...(tryG?['gemini']:[]), ...(tryQ?['groq']:[]), ...(tryX?['grok']:[]), ...(tryD?['deepseek']:[])]
+      : [...(tryQ?['groq']:[]), ...(tryG?['gemini']:[]), ...(tryX?['grok']:[]), ...(tryD?['deepseek']:[])];
     const errors = [];
     for (const p of order) {
       try {
-        if (p === 'gemini') return await callGemini(prompt, temperature, maxTokens, system);
+        if (p === 'groq') return await callGroq(prompt, system, temperature, maxTokens);
+        if (p === 'gemini') return await callGemini(prompt, temperature, maxTokens, system, !auditMode);
         if (p === 'deepseek') return await callDeepseek(prompt, system, temperature, maxTokens);
         return await callGrok(prompt, system, temperature, maxTokens);
       } catch (e) {
@@ -1257,6 +1298,11 @@ Spoken buyer words only.`;
                   {geminiKey && !isGeminiOk() && <div style={{color:'var(--bad)',fontSize:12,marginTop:4}}>Starts with AIza or AQ.</div>}
                 </div>
                 <div>
+                  <label>Groq (fast chat &amp; roleplay)</label>
+                  <input type="password" value={groqKey} onChange={e=>setGroqKey(e.target.value)} placeholder="gsk_…"/>
+                  {groqKey && !isGroqOk() && <div style={{color:'var(--bad)',fontSize:12,marginTop:4}}>Starts with gsk_ (console.groq.com)</div>}
+                </div>
+                <div>
                   <label>Grok / xAI (roleplay)</label>
                   <input type="password" value={grokKey} onChange={e=>setGrokKey(e.target.value)} placeholder="xai-…"/>
                   {grokKey && !isGrokOk() && <div style={{color:'var(--bad)',fontSize:12,marginTop:4}}>Starts with xai-</div>}
@@ -1268,6 +1314,7 @@ Spoken buyer words only.`;
                 </div>
               </div>
               <div className="row" style={{marginTop:12}}>
+                <label className="toggle"><input type="checkbox" checked={useGroq} onChange={e=>setUseGroq(e.target.checked)}/> Groq</label>
                 <label className="toggle"><input type="checkbox" checked={useGemini} onChange={e=>setUseGemini(e.target.checked)}/> Gemini</label>
                 <label className="toggle"><input type="checkbox" checked={useGrok} onChange={e=>setUseGrok(e.target.checked)}/> Grok</label>
                 <label className="toggle"><input type="checkbox" checked={useDeepseek} onChange={e=>setUseDeepseek(e.target.checked)}/> DeepSeek</label>
@@ -1275,12 +1322,14 @@ Spoken buyer words only.`;
                 {aiReady ? <span className="badge ok">Connected</span> : <span className="badge warn">Add at least one key</span>}
               </div>
               <div style={{marginTop:10,fontSize:12,color:'var(--muted)'}}>
+                <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer" style={{color:'var(--accent)'}}>Groq</a>
+                {' · '}
                 <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" style={{color:'var(--accent)'}}>Gemini</a>
                 {' · '}
                 <a href="https://console.x.ai" target="_blank" rel="noreferrer" style={{color:'var(--accent)'}}>Grok</a>
                 {' · '}
                 <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noreferrer" style={{color:'var(--accent)'}}>DeepSeek</a>
-                {' — keys stay in your browser only. Roleplay uses DeepSeek → Grok → Gemini.'}
+                {' — keys stay in your browser only. Chat & roleplay run fast-first: Groq → Gemini (lite) → Grok → DeepSeek. Audits stay on Gemini full.'}
               </div>
             </div>
 

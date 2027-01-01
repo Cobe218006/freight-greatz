@@ -6467,6 +6467,12 @@ function mbTags(html){
   gtm:(html.match(/GTM-[A-Z0-9]+/g)||[]),
   metaPixel:/fbq\(|connect\.facebook\.net[^"']*\/fbevents/.test(html),
   tiktokPixel:/analytics\.tiktok\.com|ttq\.(load|track)/.test(html),
+  gAds:(html.match(/AW-\d{6,}/g)||[]),
+  gAdsCall:/googleads|doubleclick\.net|googlesyndication/.test(html),
+  msUet:/bat\.bing\.com|uetq/.test(html),
+  liInsight:/snap\.licdn\.com|_linkedin_partner_id/.test(html),
+  pinTag:/pintrk\(|s\.pinimg\.com/.test(html),
+  snapPixel:/snaptr\(|tr\.snapchat\.com/.test(html),
   imgs:(html.match(/<img\b/gi)||[]).length,
   imgsNoAlt:(html.match(/<img\b(?![^>]*\balt=["'][^"']+["'])[^>]*>/gi)||[]).length,
   intLinks:(html.match(/<a\b[^>]+href=["']\/[^"']*["']/gi)||[]).length,
@@ -6506,6 +6512,10 @@ async function mbRunAuditLocal(inp){
   add('measurement','Measurement',meas?'PASS':'GAP',
    ['Google Analytics ids: '+(T.ga.length?T.ga.join(', '):'none found'),'Google Tag Manager: '+(T.gtm.length?T.gtm.join(', '):'none found'),'Meta Pixel: '+(T.metaPixel?'present in page source':'not found'),'TikTok Pixel: '+(T.tiktokPixel?'present in page source':'not found')],
    'Install analytics and the ad pixels before spending on traffic — unmeasured traffic cannot be improved. Presence in page source is reported as presence only, never as \u201Cworking correctly\u201D.','page source scan');
+  var adsFound=[];if(T.gAds.length)adsFound.push('Google Ads tag ('+T.gAds.join(', ')+')');if(T.gAdsCall)adsFound.push('Google Ads / DoubleClick call');if(T.metaPixel)adsFound.push('Meta Pixel (ads + remarketing)');if(T.tiktokPixel)adsFound.push('TikTok Pixel (ads + remarketing)');if(T.msUet)adsFound.push('Microsoft Ads UET (Bing)');if(T.liInsight)adsFound.push('LinkedIn Insight Tag');if(T.pinTag)adsFound.push('Pinterest Tag');if(T.snapPixel)adsFound.push('Snapchat Pixel');
+  add('ppc','PPC & ad targeting',adsFound.length?'PARTIAL':'GAP',
+   ['Ad / remarketing tags found in page source: '+(adsFound.length?adsFound.join(' \u00b7 '):'none'),'Google Ads conversion tag: '+(T.gAds.length?T.gAds.join(', '):'not found'),'Live ads check (Google Ads Transparency Center \u00b7 Meta Ad Library \u00b7 TikTok Ad Library): NOT CHECKED from this browser \u2014 those libraries block page fetches; the server-side scan (OpenSEO stack) verifies what ads are actually live before we tell the client.'],
+   'The paid-traffic picture we sell into: advertising without conversion tags means spend nobody can measure \u2014 we set up the tags, the targeting and the campaigns. Tags with no live ads means budget sitting idle. Presence in page source is reported as presence only, never as proof ads are running.','page source scan');
   add('vision','Vision / media',T.imgs===0?'NOT_APPLICABLE':T.imgsNoAlt===0?'PASS':(T.imgsNoAlt/T.imgs>0.5?'GAP':'PARTIAL'),
    ['Images on the homepage: '+T.imgs,'Images with no usable alt text: '+T.imgsNoAlt],
    'Write alt text that says what the image shows — vision models read it.','page source scan');
@@ -6521,7 +6531,7 @@ async function mbRunAuditLocal(inp){
   add('amazonListing','Amazon listing',amz==='no'?'NOT_APPLICABLE':'TO_VERIFY',
    ['Listing quality cannot be read from this browser — it needs the listing page or the seller account. Not graded here.'],'','not measurable from here');
  }else{
-  [['clarity','Message clarity'],['architecture','Site architecture'],['measurement','Measurement'],['vision','Vision / media'],['schema','Structured data (schema)'],['llmviz','LLM visibility'],['amazon','Amazon presence'],['amazonListing','Amazon listing']].forEach(function(x){add(x[0],x[1],NC,[fetchWhy],'','not measured — page not fetched')});
+  [['clarity','Message clarity'],['architecture','Site architecture'],['measurement','Measurement'],['ppc','PPC & ad targeting'],['vision','Vision / media'],['schema','Structured data (schema)'],['llmviz','LLM visibility'],['amazon','Amazon presence'],['amazonListing','Amazon listing']].forEach(function(x){add(x[0],x[1],NC,[fetchWhy],'','not measured — page not fetched')});
  }
  add('aeoScore','AI-readiness score (GeoReady)',NC,['The GeoReady engine is not wired to this app, so no score is shown. An unmeasured score would be invented.'],'','GeoReady — NOT CONNECTED');
  var prof=inp.profile||null;
@@ -6554,6 +6564,9 @@ async function mbRunAuditLocal(inp){
   tiktokPixel:{state:T?(T.tiktokPixel?'present in page source':'not found in page source'):trkStates,id:'',connection:''},
   googleAnalytics:{state:T?(T.ga.length?'present in page source':'not found in page source'):trkStates,ids:T?T.ga:[],connection:''},
   googleTagManager:{state:T?(T.gtm.length?'present in page source':'not found in page source'):trkStates,ids:T?T.gtm:[]},
+  googleAds:{state:T?(T.gAds.length?'present in page source':'not found in page source'):trkStates,ids:T?T.gAds:[],note:'tag presence only \u2014 live ads NOT CHECKED from this browser'},
+  microsoftAdsUet:{state:T?(T.msUet?'present in page source':'not found in page source'):trkStates},
+  linkedinInsight:{state:T?(T.liInsight?'present in page source':'not found in page source'):trkStates},
   facebook:{state:T?(T.social.facebook?'linked from page source':'not found in page source'):trkStates,href:T?T.social.facebook:'',resolves:''},
   instagram:{state:T?(T.social.instagram?'linked from page source':'not found in page source'):trkStates,href:T?T.social.instagram:'',resolves:''},
   tiktok:{state:T?(T.social.tiktok?'linked from page source':'not found in page source'):trkStates,href:T?T.social.tiktok:'',resolves:''},
