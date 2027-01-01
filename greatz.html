@@ -2419,7 +2419,7 @@ function fgMergeFiled(){try{
  });
 }catch(e){}}
 function load(){try{var j=JSON.parse(localStorage.getItem(LS)||'null');if(j&&j.v===1)return j}catch(e){}return null}
-function save(){fgMergeFiled();try{localStorage.setItem(LS,JSON.stringify(S,function(k,v){return (k==='_r'||k==='_ll'||k==='img')?undefined:v}));if(SYNC.localErr){SYNC.localErr='';syncStatRender()}}catch(e){if(!SYNC.localErr){SYNC.localErr='This device could not save - its storage may be full.';syncStatRender();toast(SYNC.localErr)}}try{syncSchedule()}catch(e){}}
+function save(){fgMergeFiled();try{if(S.workLead&&typeof workLeadObj==='function'&&typeof fgLeadPublish==='function'){var _wl=workLeadObj();if(_wl)fgLeadPublish(_wl)}}catch(e){}try{localStorage.setItem(LS,JSON.stringify(S,function(k,v){return (k==='_r'||k==='_ll'||k==='img')?undefined:v}));if(SYNC.localErr){SYNC.localErr='';syncStatRender()}}catch(e){if(!SYNC.localErr){SYNC.localErr='This device could not save - its storage may be full.';syncStatRender();toast(SYNC.localErr)}}try{syncSchedule()}catch(e){}}
 S=load()||seed();fgMergeFiled();ensure();
 function drv(id){return S.drivers.filter(function(d){return d.id===id})[0]}
 function ord(id){return S.orders.filter(function(o){return o.id===id})[0]}
@@ -2691,7 +2691,52 @@ function setWorkLead(l){if(!l)return;S.workLead=leadKey(l);S.workLeadName=l.name
    OEIP, TEHRI, Quantum — reads this one record, so a lead opened anywhere
    in the app is already loaded in all four. Publish only; the app itself
    keeps working from S.workLead exactly as before. */
-function fgLeadPublish(l){try{if(!window.FGLead)return;if(!l){FGLead.clear();return}var s=leadShown(l);var p=profileOf(l);var vst='';try{if(window.FGV&&FGV.profileFor&&FGV.stateOf){var vp=FGV.profileFor(leadKey(l));if(vp)vst=FGV.stateOf(vp)}}catch(e){}FGLead.set({key:leadKey(l),name:s.name,dba:s.dba||'',dot:s.dot||'',city:s.city||'',state:s.state||'',phone:s.phone||'',email:s.email||'',contact:s.contact||'',website:s.website||'',type:leadCat(s),power:s.pu||s.power||'',drivers:s.drivers||'',status:s.status||'',sample:!!s.sample,profileHash:p?p.hash:'',vstate:vst})}catch(e){}}
+/* The investigation record on this lead, condensed to labeled lines for
+   the shared current-lead channel (modules/fg-lead.js): the Deep Dive
+   record (S.leadDeep), the audit record (S.leadAudit), the filled-field
+   provenance the dive recorded, and the report/packet the dive built.
+   Every line keeps the source label the dive itself used — AI research
+   stays UNVERIFIED, an FMCSA hit stays a census fact, an absence stays
+   an absence. Nothing is summarized into a claim the record does not
+   make. Returns null when no investigation has run on this lead. */
+function ddFindingsSummary(l){
+ try{
+  var k=leadKey(l);if(!k)return null;
+  var rec=ddRec(l),a=leadAuditOf(l),lines=[];
+  function push(s){s=String(s||'').trim();if(s&&lines.length<12)lines.push(s.slice(0,300))}
+  if(rec){
+   if(rec.fmcsa){
+    if(rec.fmcsa.ok&&rec.fmcsa.carrier){var c=rec.fmcsa.carrier;push('FMCSA: DOT '+c.dot+' on the federal carrier record'+(c.powerUnits?(' · '+c.powerUnits+' power units'):'')+(c.drivers?(' · '+c.drivers+' drivers'):'')+' (FMCSA census — verified '+(rec.at||'').slice(0,10)+')')}
+    else if(rec.fmcsa.why)push('FMCSA: '+rec.fmcsa.why);
+   }
+   if(rec.google&&rec.google.ok&&rec.google.place){var gp=rec.google.place;push('Google listing: '+(gp.name||l.name)+(gp.address?(' · '+gp.address):'')+((gp.rating!==null&&gp.rating!==undefined)?(' · rated '+gp.rating+' from '+(gp.reviews||0)+' reviews'):'')+' (Google Places)')}
+   else if(rec.google&&rec.google.why)push('Google: '+rec.google.why);
+   if(rec.crawl)push(rec.crawl.ok?('Website crawled: '+rec.crawl.url+' ('+(rec.at||'').slice(0,10)+')'):('Website: '+rec.crawl.url+' could not be crawled from the app'));
+   if(rec.visibility&&rec.visibility.ok)push('AI visibility ('+rec.visibility.lane+'): '+(rec.visibility.named?'NAMED':'NOT named')+' in a live check '+(rec.at||'').slice(0,10)+' — lane result, UNVERIFIED');
+   if(rec.research&&rec.research.ok){
+    var rl='AI research ('+rec.research.lane+') — UNVERIFIED '+(rec.at||'').slice(0,10)+': footprint pass completed';
+    var dm=(rec.research.decisionMakers||[]).filter(function(d){return d&&(d.name||d.role)})[0];
+    if(dm)rl+=' · decision maker on file: '+(dm.name||'')+(dm.role?(' — '+dm.role):'');
+    push(rl);
+   }
+   (rec.filled||[]).forEach(function(f){push('Filled into this lead: '+f.field+' = '+f.value+' — source: '+f.source)});
+   if(rec.angles&&rec.angles.length)push('Sales angle drafted: '+rec.angles[0].pitch);
+  }
+  if(a){
+   if(a.website==='none')push('Website: none found (Deep Dive audit)');
+   else if(a.website&&!lines.some(function(x){return x.indexOf('Website')===0||x.indexOf('Website crawled')===0}))push('Website on record: '+a.website);
+   if(a.socials==='none')push('Social profiles: none found (Deep Dive audit)');
+   else if(a.socials)push('Social profiles found: '+a.socials);
+   if(!rec&&a.reviews)push('AI visibility: '+a.reviews);
+   if(!rec&&a.notes){var nl=a.notes.split('\n').filter(function(x){return x.trim()}).pop();if(nl)push(nl)}
+  }
+  var rp=(S.leadReport&&S.leadReport[k])||null;if(rp)push('Full Deep Dive report stored on this lead ('+(rp.at||'').slice(0,10)+').');
+  var pk=(S.leadPacket&&S.leadPacket[k])||null;if(pk)push('Customer packet built automatically ('+(pk.at||'').slice(0,10)+') — website verdict: '+pk.verdict+(pk.demo?' · demo website generated (DEMO — NOT A LIVE SITE)':''));
+  if(!lines.length)return null;
+  return {at:(rec&&rec.at)||(rp?rp.at:'')||(pk?pk.at:''),lines:lines};
+ }catch(e){return null}
+}
+function fgLeadPublish(l){try{if(!window.FGLead)return;if(!l){FGLead.clear();return}var s=leadShown(l);var p=profileOf(l);var vst='';try{if(window.FGV&&FGV.profileFor&&FGV.stateOf){var vp=FGV.profileFor(leadKey(l));if(vp)vst=FGV.stateOf(vp)}}catch(e){}FGLead.set({key:leadKey(l),name:s.name,dba:s.dba||'',dot:s.dot||'',city:s.city||'',state:s.state||'',phone:s.phone||'',email:s.email||'',contact:s.contact||'',website:s.website||'',type:leadCat(s),power:s.pu||s.power||'',drivers:s.drivers||'',status:s.status||'',sample:!!s.sample,profileHash:p?p.hash:'',vstate:vst,findings:ddFindingsSummary(l)})}catch(e){}}
 function leadAuditOf(l){var a=(S.leadAudit&&S.leadAudit[leadKey(l)])||null;if(!a)a={website:'',socials:'',reviews:'',notes:''};return a}
 function auditState(v){if(v===undefined||v===null||v==='')return 'NOT CHECKED';if(v==='none')return 'NOT FOUND';return 'FOUND'}
 function profileOf(l){return (S.profiles&&S.profiles[leadKey(l)])||null}
@@ -8564,6 +8609,7 @@ async function ddFmcsa(l){
   if(!dot&&l.name){
    var rn=await fetch('/api/fmcsa?type=name&q='+encodeURIComponent(l.name));
    var jn=null;try{jn=await rn.json()}catch(e){}
+   if(!rn.ok||!jn){out.why='FMCSA lookup could not run — the FMCSA server lane (/api/fmcsa) did not answer on this hosting (HTTP '+rn.status+'). That lane is not deployed yet, so NO FMCSA check was performed — this is not a finding that the company has no FMCSA record.';return out}
    var cont=jn&&jn.results&&jn.results.content;var arr=Array.isArray(cont)?cont:(cont?[cont]:[]);
    var first=arr.filter(function(x){return find(x,'dotNumber')})[0];
    if(first){dot=String(find(first,'dotNumber'));out.matches=arr.length;out.matchedName=find(first,'legalName')||''}
@@ -8572,7 +8618,8 @@ async function ddFmcsa(l){
   if(!dot){out.why='No DOT number on the lead and no name to look up.';return out}
   var r=await fetch('/api/fmcsa?type=dot&q='+encodeURIComponent(dot));
   var j=null;try{j=await r.json()}catch(e){}
-  if(!r.ok||!j||!j.carrier){out.why='FMCSA has no carrier record for DOT '+dot+'.';return out}
+  if(!r.ok||!j){out.why='FMCSA lookup could not run — the FMCSA server lane (/api/fmcsa) did not answer on this hosting (HTTP '+r.status+'). That lane is not deployed yet, so NO FMCSA check was performed — this is not a finding that DOT '+dot+' has no record.';return out}
+  if(!j.carrier){out.why='FMCSA has no carrier record for DOT '+dot+'.';return out}
   out.ok=true;
   out.carrier={name:find(j.carrier,'legalName')||'',dba:find(j.carrier,'dbaName')||'',dot:find(j.carrier,'dotNumber')||dot,mc:find(j,'mcNumber')||'',phone:find(j.carrier,'telephone')||'',city:find(j.carrier,'phyCity')||'',st:find(j.carrier,'phyState')||'',street:find(j.carrier,'phyStreet')||'',zip:find(j.carrier,'phyZipcode')||'',website:find(j.carrier,'website')||'',allowedToOperate:find(j.carrier,'allowedToOperate')||'',outOfService:find(j.carrier,'outOfService')||'',safetyRating:find(j.carrier,'safetyRating')||'',drivers:find(j.carrier,'totalDrivers')||'',powerUnits:find(j.carrier,'totalPowerUnits')||'',authority:j.authority?('on file via /api/fmcsa'):''};
   /* Insurance filings, safety detail and accident/crash history: pulled ONLY
@@ -8778,7 +8825,13 @@ function ddWriteBack(l,rec){
     the customer packet is built automatically at the end of every dive
     — website verdict verified, demo generated when the site is missing
     or poor. */
- try{var vk=leadKey(l);S.leadReport[vk]={at:rec.at,text:ddReportText(l)};var vv=siteVerdict(l);S.leadPacket[vk]={at:rec.at,verdict:vv.state,demo:(vv.state==='none'||vv.state==='poor')}}catch(e){}}
+ try{var vk=leadKey(l);S.leadReport[vk]={at:rec.at,text:ddReportText(l)};var vv=siteVerdict(l);S.leadPacket[vk]={at:rec.at,verdict:vv.state,demo:(vv.state==='none'||vv.state==='poor')}}catch(e){}
+ /* The findings just filed are part of the one lead record the
+    workbenches read: re-publish the shared current lead now, so Proof
+    Vault, OEIP, TEHRI and the Quantum Workbench open with this dive's
+    findings already on the lead — no re-entry, no second copy. */
+ try{if(S.workLead&&leadKey(l)===S.workLead)fgLeadPublish(l)}catch(e){}
+}
 function ddOpportunities(rec,l){
  var s=leadShown(l);
  var gaps=(rec.stack||[]).filter(function(x){return x.state==='gap'});

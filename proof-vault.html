@@ -290,6 +290,7 @@
 </head>
 <body class="fg-wb-pv">
 <div data-fg-lead-banner></div>
+<div id="fgFindings" hidden style="margin:10px auto;max-width:1100px;padding:10px 14px;border:1px solid rgba(61,184,245,.35);border-radius:10px;font-size:13px;line-height:1.55"></div>
 
 <nav class="top">
   <div class="nav-in">
@@ -1385,6 +1386,15 @@ renderRecords();
   if (!window.FGLead) return;
   var l = FGLead.get();
   if (l) FGLead.prefillPV(document, l);
+  /* Deep Dive findings on this lead, shown where the seal work happens:
+     the investigation the app ran is part of this lead's record, so it
+     stands on the page — labeled, UNVERIFIED where the dive marked it. */
+  var fd = document.getElementById('fgFindings');
+  if (fd && l && l.findings && l.findings.lines && l.findings.lines.length) {
+    var escF = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+    fd.hidden = false;
+    fd.innerHTML = '<b>Deep Dive findings on this lead</b>' + (l.findings.at ? ' · ' + escF(l.findings.at.slice(0, 10)) : '') + ' — filed automatically by Cloud9; each line keeps its source label:<br>' + l.findings.lines.map(function (x) { return '· ' + escF(x); }).join('<br>');
+  }
   var f = document.getElementById('sealForm');
   if (f) f.addEventListener('submit', function () {
     var pa = document.getElementById('fPartyA');

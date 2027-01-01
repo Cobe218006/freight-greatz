@@ -512,6 +512,15 @@ textarea#fallback{margin:0 14px 14px;width:calc(100% - 28px);font-family:var(--f
       S.opts=Object.assign(b.opts,o.opts||{});
       if(!Array.isArray(S.supporting))S.supporting=[];
       if(!Array.isArray(S.contrary))S.contrary=[];
+      /* A case opened before a Deep Dive ran still populates: the dive's
+         findings are APPENDED to the case context, once, labeled. The
+         user's own context text is never replaced or reordered. */
+      try{
+        var fl=(lead.findings&&lead.findings.lines)||[];
+        if(fl.length&&String(S.context||'').indexOf('Deep Dive findings')<0){
+          S.context=(S.context?S.context+'\n\n':'')+'Deep Dive findings'+(lead.findings.at?(' ('+String(lead.findings.at).slice(0,10)+')'):'')+' — filed into this lead automatically by Cloud9; each line keeps its source label:\n'+fl.map(function(x){return '· '+x;}).join('\n');
+        }
+      }catch(e){}
     }else{
       S=blank();
       var seed=(window.FGLead&&FGLead.tehriSeed)?FGLead.tehriSeed(lead):null;

@@ -27,6 +27,23 @@
     return STATES[s] ? s : '';
   }
 
+  /* Deep Dive findings carried on the lead: pre-labeled lines the app
+     builds from its own investigation record (FMCSA result, crawl,
+     AI-visibility check, AI research, filled-field provenance, audit
+     notes). The channel only carries them — it verifies nothing, and
+     every line keeps the source label the app put on it. Capped so the
+     shared snapshot stays a snapshot, not a second copy of the record. */
+  function cleanFindings(f) {
+    if (!f || typeof f !== 'object' || !Array.isArray(f.lines)) return null;
+    var lines = [];
+    for (var i = 0; i < f.lines.length && lines.length < 12; i++) {
+      var s = str(f.lines[i]).trim().slice(0, 300);
+      if (s) lines.push(s);
+    }
+    if (!lines.length) return null;
+    return { at: str(f.at || ''), lines: lines };
+  }
+
   function normalize(raw) {
     if (!raw) return null;
     var name = str(raw.name || raw.company).trim();
@@ -45,6 +62,7 @@
       status: str(raw.status || ''), sample: !!raw.sample,
       vstate: vstateOf(raw),
       profileHash: str(raw.profileHash || ''), reference: str(raw.reference || ''),
+      findings: cleanFindings(raw.findings),
       at: str(raw.at || '')
     };
   }
@@ -73,6 +91,10 @@
     if (l.power) f.push('Power units: ' + l.power + ' (FMCSA census)');
     if (l.drivers) f.push('Drivers: ' + l.drivers + ' (FMCSA census)');
     if (l.profileHash) f.push('Cryptographic profile SHA-256: ' + l.profileHash + ' — PROSPECT · NOT ANCHORED');
+    if (l.findings && l.findings.lines && l.findings.lines.length) {
+      f.push('Deep Dive findings' + (l.findings.at ? ' (' + l.findings.at.slice(0, 10) + ')' : '') + ' — filed into this lead automatically by Cloud9; each line keeps its source label:');
+      l.findings.lines.forEach(function (x) { f.push('· ' + x); });
+    }
     return f;
   }
   function claimText(l) {
@@ -126,7 +148,11 @@
      arrives as a log line + the profile digest in the verifier, in-session. */
   function qsmNote(l) {
     if (!l) return '';
-    return 'Working lead carried in from Freight Greatz: ' + l.name + (l.loc ? ' · ' + l.loc : '') + (l.dot ? ' · US DOT ' + l.dot : '') + '. Evidence fingerprinted in this workbench is for this lead. This workbench stores nothing — the lead record stays in the app, not here.';
+    var s = 'Working lead carried in from Freight Greatz: ' + l.name + (l.loc ? ' · ' + l.loc : '') + (l.dot ? ' · US DOT ' + l.dot : '') + '. Evidence fingerprinted in this workbench is for this lead. This workbench stores nothing — the lead record stays in the app, not here.';
+    if (l.findings && l.findings.lines && l.findings.lines.length) {
+      s += ' Deep Dive findings on this lead' + (l.findings.at ? ' (' + l.findings.at.slice(0, 10) + ')' : '') + ': ' + l.findings.lines.slice(0, 3).join(' · ');
+    }
+    return s;
   }
 
   /* ---------- the one cryptographic status pill ----------
