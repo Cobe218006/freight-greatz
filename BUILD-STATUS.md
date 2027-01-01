@@ -946,3 +946,9 @@ Owner hit two dead ends live on freightgreatz.com: (1) Leads Bank Connect return
 - App public email: personal Gmail replaced with jc@freightgreatz.com everywhere (11 spots in greatz.html). Favicon link added to every page. HTTPS already live with Enforce HTTPS on.
 - Voice: role play replies now speak with a real Gemini neural voice (gemini-2.5-flash-preview-tts; Kore/Charon by the voice setting) using the panel's Gemini key; the device speechSynthesis voice remains only as fallback. Awaiting the owner's by-ear verdict.
 - Known open item: Cloud9 KPI strip counts local records (shows 0), not the Supabase bank (528) — wire or relabel.
+
+## 2027-01-01 ~06:02 UTC — Speed fix + Deep Dive completion (his go: "Go ahead and run it all")
+- Commit `556c7737` (live-verified: greatz.html md5 byte-identical; ISR markers live).
+- **Cloud9 speed:** cloud9-isr.html gains a **Groq lane** (key field `c9_groq`, toggle, console.groq.com link). Chat & roleplay order is now fast-first: **Groq (llama-3.3-70b → gpt-oss-120b, 15s cap) → Gemini fast-lite → Grok → DeepSeek**. Gemini chat calls run lite-first at 20s; audit-size calls (≥1500 tokens) keep Gemini full-model first. Groq lane is dark until he pastes his `gsk_` key into the panel once (never in chat).
+- **Deep Dive completion:** the on-device audit gains a **PPC & ad targeting** subject — detects Google Ads (AW- tags + DoubleClick calls), Meta Pixel, TikTok Pixel, Microsoft UET, LinkedIn Insight, Pinterest, Snapchat tags; live-ads check against the ad libraries is honestly marked NOT CHECKED from the browser (they block fetches; server-side OpenSEO scan verifies). Ad tags also land in the tracking record. Main JS block passes node --check.
+- Still gated on his screen: video files upload via GitHub web UI (push lane can't carry binaries; live assets 404, canvas surface stands in), and the GitHub-apps install session on his Mac (Terminal, one command at a time; runbook 2026-12-28).
