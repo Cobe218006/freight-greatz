@@ -69,7 +69,8 @@
       temperature: r.temperature || 'INCOMPLETE',
       status: r.stage || 'new', stage: r.stage || 'new',
       date: r.lead_date || '', filedAt: r.created_at || '',
-      profileId: r.profile_id || ''
+      profileId: r.profile_id || '',
+      dot: r.dot || ''
     };
     if (r.clean_fit === 'confirmed') lead.cleanFit = 'confirmed';
     else if (r.clean_fit === 'not-accepted' || r.clean_fit === 'not_accepted') lead.cleanFit = 'not-accepted';
@@ -108,6 +109,7 @@
       clean_fit: l.cleanFit === 'confirmed' ? 'confirmed'
         : (l.cleanFit === 'not-accepted' ? 'not-accepted' : txt(l.clean_fit, 200)),
       phone: txt(l.phone, 120), website: txt(l.website, 500),
+      dot: txt(l.dot, 60),
       contact: contact ? contact.slice(0, 300) : null,
       heat: heat, temperature: stamp,
       stage: String(l.stage || l.status || 'new').slice(0, 60),
@@ -149,7 +151,20 @@
         ? client.from('leads').update(row).eq('id', row.id)
         : client.from('leads').insert(row);
       return Promise.resolve(op).then(function (w) {
-        if (w && w.error) return isMissingTable(w.error) ? notConnected('Leads Bank write') : dbErr('Leads Bank write', w.error);
+        if (w && w.error) {
+          /* Migration 0004 adds leads.dot. Until it runs, a write carrying
+             dot fails on the unknown column — retry once without it so the
+             rest of the record still lands. */
+          if (row.dot && /dot/i.test(String(w.error.message || w.error.details || ''))) {
+            var row2 = {}; for (var kk in row) if (kk !== 'dot') row2[kk] = row[kk];
+            var op2 = exists ? client.from('leads').update(row2).eq('id', row.id) : client.from('leads').insert(row2);
+            return Promise.resolve(op2).then(function (w2) {
+              if (w2 && w2.error) return isMissingTable(w2.error) ? notConnected('Leads Bank write') : dbErr('Leads Bank write', w2.error);
+              return { ok: true, id: row.id, created: !exists, dotPending: true };
+            });
+          }
+          return isMissingTable(w.error) ? notConnected('Leads Bank write') : dbErr('Leads Bank write', w.error);
+        }
         return { ok: true, id: row.id, created: !exists };
       });
     }).catch(function (e) { return isMissingTable(e) ? notConnected('Leads Bank write') : dbErr('Leads Bank write', e); });

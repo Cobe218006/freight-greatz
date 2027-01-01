@@ -2543,7 +2543,7 @@ var SAMPLE_LEADS=[['Silver State Courier LLC','Las Vegas','NV'],['Mojave Mile Lo
 function leadsList(){var base=(L2.live&&L2.leads)?L2.leads:(S.auto&&S.auto.sampleLeads===false)?[]:SAMPLE_LEADS;var fl=(S.formLeads||[]);return fl.length?fl.concat(base):base}
 /* Lead display helpers: on-device edits (S.leadInfo) overlay the bank record wherever
    the lead is shown; leadMeta is the source / heat / found line every lead surface shows. */
-function leadShown(l){if(!l)return l;var o=(S.leadInfo&&S.leadInfo[leadKey(l)])||null;if(!o)return l;var m={};for(var k in l)m[k]=l[k];['phone','email','contact','note','website','dot'].forEach(function(f){if(o[f])m[f]=o[f]});return m}
+function leadShown(l){if(!l)return l;var o=(S.leadInfo&&S.leadInfo[leadKey(l)])||null;if(!o)return l;var m={};for(var k in l)m[k]=l[k];['phone','email','contact','note','website','dot','linkedin'].forEach(function(f){if(o[f])m[f]=o[f]});return m}
 function leadMeta(l){var src=l.source?esc(l.source):(l.dot?'FMCSA carrier census':'not recorded');var heat=(typeof gateTemp==='function')?gateTemp(l).label:(l.heat?esc(l.heat):'not recorded');var found=l.date?esc(l.date):(l.filedAt?esc(String(l.filedAt).slice(0,10)):'not recorded');var place=leadLoc(l)||'not recorded';return 'Source: '+src+' · Heat: '+heat+' · Found: '+found+' · '+place}
 /* Company name = Google search link everywhere (name + city, new tab, no key
    needed). The rest of the card/marker still opens the lead's working file. */
@@ -2580,7 +2580,7 @@ async function bankPush(body){
    var m={};for(var k in l)m[k]=l[k];
    var p=body.patch||{};
    if(p.stage){m.stage=p.stage;m.status=p.stage}
-   if(p.fields){['phone','website','contact','email'].forEach(function(f){var v=String(p.fields[f]||'').trim();if(v&&!String(l[f]||'').trim()){l[f]=v;m[f]=v}})}
+   if(p.fields){['phone','website','contact','email','dot'].forEach(function(f){var v=String(p.fields[f]||'').trim();if(v&&!String(l[f]||'').trim()){l[f]=v;m[f]=v}})}
    await FG_LEADS.push(m);
   }catch(e){}
   return;
@@ -3095,7 +3095,7 @@ function leadsPanel(){
  if(L2.live)h+='<div class="acts"><button class="btn" data-act="file" '+(L2.busy?'disabled':'')+'>'+(fgSbOn()?'Refresh the bank':'File today\u2019s leads now')+'</button></div>';
  var list=all.filter(function(l){var s=leadShown(l);if(LTYPE==='mine'){if(!isMineLead(l))return false}else if(leadBucket(s)!==LTYPE)return false;if(LQ){var q=LQ.toLowerCase();var hay=(s.name+' '+leadLoc(s)+' '+(s.type||'')+' '+(s.phone||'')).toLowerCase();if(hay.indexOf(q)<0)return false}return true});
  h+='<div class="row" style="gap:8px;align-items:flex-end;margin-top:10px"><label class="fld grow" style="margin:0"><span>Search leads (name, city, phone, type)</span><input id="leadq" type="search" autocomplete="off" value="'+esc(LQ)+'" placeholder="Try Viragrow"></label><label class="fld" style="margin:0"><span>Type</span><select id="leadtype">'+Object.keys(LEAD_BUCKETS).map(function(b){return '<option value="'+b+'"'+(LTYPE===b?' selected':'')+'>'+LEAD_BUCKETS[b]+'</option>'}).join('')+'</select></label></div>';
- var cardOf=function(l){var s=leadShown(l),k=leadKey(l),st=leadStageOf(l),pod=(S.leadPod||{})[k];return '<div class="card"><div class="row sb"><b>'+gNameHtml(l)+'</b><span><span class="pill '+(l.status==='new'?'acc':'')+'">'+esc(l.status||'new')+'</span> <button class="btn sm" data-act="goto" data-kind="l" data-id="'+esc(l.dot||l.name)+'">On map</button></span></div><div class="t2">'+esc(leadLoc(s))+(l.dot?' · DOT '+esc(l.dot):'')+'</div><div class="t2"><b>Source:</b> '+(s.source?esc(s.source):(l.dot?'FMCSA carrier census':'not recorded'))+'</div>'+(s.type?'<div class="t2">'+esc(s.type)+'</div>':'')+'<div class="t2">'+leadMeta(s)+'</div>'+'<div class="t2"><b>Why this is a lead:</b> '+(s.reason?esc(s.reason):'Reason: not recorded')+'</div>'+gateHtml(l,false)+(l.power||l.drivers?'<div class="t2">'+esc(l.power||'0')+' power units · '+esc(l.drivers||'0')+' drivers</div>':'')+'<div class="t2">Stage: '+esc(st.toUpperCase())+(st==='client'?' · in My loads':'')+(pod?' · POD on file ('+esc(pod.rec)+')':'')+'</div>'+callRow(l)+hsRow(l)+qualChipHtml(l)+leadProfileLine(l)+ddHeadlineHtml(l)+'<div class="acts"><button class="btn p sm" data-act="openLead" data-id="'+esc(k)+'">Open lead</button><button class="btn ai sm" data-act="deepDive" data-id="'+esc(k)+'">Deep dive</button>'+(st!=='client'?'<button class="btn sm" data-act="leadTake" data-id="'+esc(k)+'">Take lead</button>':'')+'<button class="btn sm" data-act="leadPod" data-id="'+esc(k)+'">Capture POD</button><button class="btn sm" data-act="leadEdit" data-id="'+esc(k)+'">Edit lead info</button></div></div>'};
+ var cardOf=function(l){var s=leadShown(l),k=leadKey(l),st=leadStageOf(l),pod=(S.leadPod||{})[k];return '<div class="card"><div class="row sb"><b>'+gNameHtml(l)+'</b><span><span class="pill '+(l.status==='new'?'acc':'')+'">'+esc(l.status||'new')+'</span> <button class="btn sm" data-act="goto" data-kind="l" data-id="'+esc(l.dot||l.name)+'">On map</button></span></div><div class="t2">'+esc(leadLoc(s))+(l.dot?' · DOT '+esc(l.dot):'')+'</div><div class="t2"><b>Source:</b> '+(s.source?esc(s.source):(l.dot?'FMCSA carrier census':'not recorded'))+'</div>'+(s.type?'<div class="t2">'+esc(s.type)+'</div>':'')+'<div class="t2">'+leadMeta(s)+'</div>'+'<div class="t2"><b>Why this is a lead:</b> '+(s.reason?esc(s.reason):'Reason: not recorded')+'</div>'+gateHtml(l,false)+(l.power||l.drivers?'<div class="t2">'+esc(l.power||'0')+' power units · '+esc(l.drivers||'0')+' drivers</div>':'')+'<div class="t2">Stage: '+esc(st.toUpperCase())+(st==='client'?' · in My loads':'')+(pod?' · POD on file ('+esc(pod.rec)+')':'')+'</div>'+callRow(l)+hsRow(l)+qualChipHtml(l)+leadProfileLine(l)+ddHeadlineHtml(l)+(s.linkedin?'<div class="t2"><b>LinkedIn:</b> '+esc(s.linkedin)+'</div>':'')+'<div class="acts"><button class="btn p sm" data-act="openLead" data-id="'+esc(k)+'">Open lead</button><button class="btn ai sm" data-act="deepDive" data-id="'+esc(k)+'">Deep dive</button><button class="btn sm" data-act="gSearch" data-id="'+esc(k)+'">Search Google</button>'+(st!=='client'?'<button class="btn sm" data-act="leadTake" data-id="'+esc(k)+'">Take lead</button>':'')+'<button class="btn sm" data-act="leadPod" data-id="'+esc(k)+'">Capture POD</button><button class="btn sm" data-act="leadEdit" data-id="'+esc(k)+'">Edit lead info</button></div></div>'};
  h+='<div class="h2">Leads ('+list.length+(list.length!==all.length?' of '+all.length:'')+')</div>';
  if(LTYPE==='mine'){
   var lv=list.filter(function(l){return inVegasArea(leadShown(l))}),ln=list.filter(function(l){return !inVegasArea(leadShown(l))});
@@ -7244,7 +7244,7 @@ Object.assign(A,{
  leadTake:function(d){A.hpStage({id:d.id,v:'client'})},
  leadPod:function(d){openLeadPod(d.id)},
  leadEdit:function(d){LEDITKEY=d.id;setView('leadedit')},
- leadEditSave:function(d){var l=leadByKey(d.id);if(!l)return;var k=leadKey(l);var prev=(S.leadInfo&&S.leadInfo[k])||{};S.leadInfo[k]={contact:$('le-contact').value.trim(),phone:$('le-phone').value.trim(),email:$('le-email').value.trim(),note:$('le-note').value.trim()};if(prev.website)S.leadInfo[k].website=prev.website;if(prev.dot)S.leadInfo[k].dot=prev.dot;save();bankPush({action:'update',dot:l.dot||'',key:l.bankKey||'',patch:{note:S.leadInfo[k].note}});toast('Lead info saved for '+l.name+'.');A.openLead({id:k})},
+ leadEditSave:function(d){var l=leadByKey(d.id);if(!l)return;var k=leadKey(l);var prev=(S.leadInfo&&S.leadInfo[k])||{};S.leadInfo[k]={contact:$('le-contact').value.trim(),phone:$('le-phone').value.trim(),email:$('le-email').value.trim(),note:$('le-note').value.trim()};if(prev.website)S.leadInfo[k].website=prev.website;if(prev.dot)S.leadInfo[k].dot=prev.dot;if(prev.linkedin)S.leadInfo[k].linkedin=prev.linkedin;save();bankPush({action:'update',dot:l.dot||'',key:l.bankKey||'',patch:{note:S.leadInfo[k].note}});toast('Lead info saved for '+l.name+'.');A.openLead({id:k})},
  trackMe:function(){S.track={kind:'me'};save();startTrack();setView('map');toast('Live position on — your blue dot is on the map, on this device only.')},
  trackLead:function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}S.track={kind:'lead',key:leadKey(l)};save();startTrack();syncMarkers();setView('map');toast('Tracking '+l.name+'. Its pin is bright blue on the map.')},
  trackStop:function(d){S.track=null;save();stopTrack();syncMarkers();render();toast('Tracking stopped.')},
@@ -7798,7 +7798,7 @@ function ddWriteBack(l,rec){
  var gp=(rec.google&&rec.google.ok)?rec.google.place:null;
  if(gp){fill('website',gp.website,'Google Places listing '+rec.at.slice(0,10));fill('phone',gp.phone,'Google Places listing '+rec.at.slice(0,10))}
  var r=(rec.research&&rec.research.ok)?rec.research:null;
- if(r){fill('website',r.website,'AI research ('+r.lane+') — UNVERIFIED '+rec.at.slice(0,10));if(r.emails.length)fill('email',r.emails[0],'AI research ('+r.lane+') — UNVERIFIED '+rec.at.slice(0,10));if(r.decisionMakers.length)fill('contact',(r.decisionMakers[0].name||'')+(r.decisionMakers[0].role?' — '+r.decisionMakers[0].role:''),'AI research ('+r.lane+') — UNVERIFIED '+rec.at.slice(0,10))}
+ if(r){fill('website',r.website,'AI research ('+r.lane+') — UNVERIFIED '+rec.at.slice(0,10));if(r.emails.length)fill('email',r.emails[0],'AI research ('+r.lane+') — UNVERIFIED '+rec.at.slice(0,10));if(r.decisionMakers.length)fill('contact',(r.decisionMakers[0].name||'')+(r.decisionMakers[0].role?' — '+r.decisionMakers[0].role:''),'AI research ('+r.lane+') — UNVERIFIED '+rec.at.slice(0,10));if(r.socials&&r.socials.linkedin)fill('linkedin',r.socials.linkedin,'AI research ('+r.lane+') — UNVERIFIED '+rec.at.slice(0,10))}
  if(Object.keys(info).length)S.leadInfo[k]=Object.assign({},cur,info);
  var a=leadAuditOf(l),na={website:a.website,socials:a.socials,reviews:a.reviews,notes:a.notes||''};
  if(rec.crawl)na.website=rec.crawl.ok?rec.crawl.url:'none';
@@ -8139,6 +8139,35 @@ A.commSave=function(){var v=(($('commUrl')||{}).value||'').trim();if(!v){toast('
 A.commClear=function(){S.commercial='';save();render()};
 A.laneTgl=function(d){S.auto=S.auto||{};S.auto[d.id]=laneMode(d.id)==='auto'?'approval':'auto';save();render();toast('Lane is now in '+laneMode(d.id).toUpperCase()+' mode.')};
 A.hsSyncTgl=function(){if(HS.state!=='connected'){toast('HubSpot: not connected yet \u2014 the switch does nothing until it is.');return}S.auto.hsSync=!S.auto.hsSync;save();render();toast('HubSpot sync '+(S.auto.hsSync?'ON \u2014 qualified leads sync after qualification.':'OFF.'))};
+function gWriteBack(l,r){
+ /* His rule (2027-01-01): the Search Google button on a lead — everything
+    the research pass finds on Google for that company (website, public
+    email, decision makers, and the socials, LinkedIn first) uploads into
+    the lead automatically: empty fields only, never overwriting, every
+    field labeled with its source and date. AI research is UNVERIFIED —
+    it is filed as found, never presented as checked fact. The bank row
+    takes the fields its schema holds (phone/website/contact/email/dot);
+    LinkedIn rides the on-device overlay and the audit record. */
+ var k=leadKey(l),s=leadShown(l),at=new Date().toISOString();
+ var info={},cur=(S.leadInfo&&S.leadInfo[k])||{};
+ function fill(f,v){v=String(v||'').trim();if(v&&!s[f]&&!info[f])info[f]=v}
+ fill('website',r.website);
+ if(r.emails&&r.emails.length)fill('email',r.emails[0]);
+ if(r.decisionMakers&&r.decisionMakers.length)fill('contact',(r.decisionMakers[0].name||'')+(r.decisionMakers[0].role?' — '+r.decisionMakers[0].role:''));
+ if(r.socials&&r.socials.linkedin)fill('linkedin',r.socials.linkedin);
+ var n=Object.keys(info).length;
+ if(n)S.leadInfo[k]=Object.assign({},cur,info);
+ var a=leadAuditOf(l),na={website:a.website,socials:a.socials,reviews:a.reviews,notes:a.notes||''};
+ var soc=Object.keys(r.socials||{}).filter(function(x){return r.socials[x]});
+ if(soc.length)na.socials=soc.join(', ');
+ if(info.website)na.website=info.website;
+ na.notes=(na.notes?na.notes+'\n':'')+'Google search '+at.slice(0,10)+': '+(n?('uploaded '+n+' field(s) into the lead — '+Object.keys(info).join(', ')+' (Google research, UNVERIFIED)'):'nothing new — the lead already holds what the research found');
+ S.leadAudit[k]=na;
+ if(n&&l.bankKey){try{bankPush({action:'update',key:l.bankKey,dot:l.dot||'',patch:{fields:info}})}catch(e){}}
+ save();
+ return n;
+}
+A.gSearch=async function(d){var l=leadByKey(d.id);if(!l)return;toast('Searching Google for '+l.name+' — everything found uploads into the lead…');var r=null;try{r=await ddResearch(l)}catch(e){}if(!r||!r.ok){toast('Google search did not return for '+l.name+(r&&r.why?(' — '+r.why):''));return}var n=gWriteBack(l,r);render();toast(n?('Uploaded '+n+' field(s) into '+l.name+' from Google research — UNVERIFIED, check before you quote it'):('Google research found nothing new for '+l.name+' — the lead already holds it'))};
 A.outboxSend=function(d){var it=(S.outbox||[]).filter(function(x){return x.id===d.id})[0];if(!it)return;it.status='Handed to your mail app \u00b7 '+new Date().toISOString().replace('T',' ').slice(0,16)+' UTC';var q=(S.leadQual||{})[it.key];if(q)qualLog(q,it.kind+' sent from the Auto outbox (handed to the mail app)','AUTO');save();location.href='mailto:'+encodeURIComponent(it.to||'')+'?subject='+encodeURIComponent(it.subject||'Freight Greatz')+'&body='+encodeURIComponent(it.body||'');render()};
 A.qualSendReply=function(d){var q=(S.leadQual||{})[d.id];if(!q||!q.replyDraft)return;var l=null;leadsList().forEach(function(x){if(leadKey(x)===d.id)l=x});qualLog(q,'Customer reply draft sent (handed to the mail app)',laneMode('laneReply')==='auto'?'AUTO':'APPROVED');save();location.href='mailto:'+encodeURIComponent(l?(leadShown(l).email||''):'')+'?subject='+encodeURIComponent('Freight Greatz \u2014 reply to your request')+'&body='+encodeURIComponent(q.replyDraft);render()};
 A.qualSendOut=function(d){var q=(S.leadQual||{})[d.id];if(!q||!q.outreachDraft)return;var l=null;leadsList().forEach(function(x){if(leadKey(x)===d.id)l=x});qualLog(q,'Outreach email draft sent (handed to the mail app)',laneMode('laneOutreach')==='auto'?'AUTO':'APPROVED');save();location.href='mailto:'+encodeURIComponent(l?(leadShown(l).email||''):'')+'?subject='+encodeURIComponent('Freight Greatz \u2014 '+(l?l.name:''))+'&body='+encodeURIComponent(q.outreachDraft);render()};
