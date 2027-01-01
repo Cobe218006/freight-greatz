@@ -3119,7 +3119,7 @@ function vInvoices(){
 var VR=null;
 var TOOLS=[['VIEW:site','Website pages','Home, platform, capital, blog, journal'],['VIEW:verify','Carrier Verify','FMCSA lookup'],['VIEW:leads','Daily Leads','Leads Bank'],['VIEW:invoices','Invoices','Invoice tool'],['VIEW:calculator','AI Invisibility Calculator','AI visibility quiz'],['VIEW:registry','Trust Registry','Cryptographic profiles registry'],['VIEW:doclib','Document Library','Specs, notes, research'],['VIEW:capital','Capital','Factoring and capital'],['VIEW:blog','Futuristic Logistics','Articles from the road and the record'],['VIEW:journal','Journal','The Intelligence Journal'],['VIEW:sith','Cloud9','The workbench surface: Deep Dive, Cloud9 (role-play preparation + AI ISR), Proof Vault (Quantum · TEHRI · OEIP combined), app-sealed records']];
 function render(){
- var v=VIEWS[CUR]||VIEWS.explore;title(v[0]);var b=$('pbody'),st=b.scrollTop;b.innerHTML=v[1]();b.scrollTop=st;rail();chips();if(CUR==='explore')setTimeout(function(){try{hvStart()}catch(e){}},30)
+ var v=VIEWS[CUR]||VIEWS.explore;title(v[0]);var b=$('pbody'),st=b.scrollTop;b.innerHTML=v[1]();b.scrollTop=st;rail();chips();if(CUR==='explore')setTimeout(function(){try{hvBoot()}catch(e){}},30)
 }
 var HIST=[],HISTSKIP=false;
 function panelClose(){var p=$('panel');if(p)p.classList.add('closed');var pc=$('pcollapse');if(pc){pc.setAttribute('aria-label','Collapse panel');pc.innerHTML='<svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>'}var sr=$('sres');if(sr)sr.hidden=true}
@@ -3501,12 +3501,13 @@ function homeVideoHtml(){
     actions inside it. Every button below dispatches to an existing
     handler — nav (loads / leads / post / gai) and vidCall (the Cloud9
     Call System deep link). The scene is drawn live on canvas by
-    hvStart() — a generated video loop of this same scene exists
-    (home-loop.mp4/.webm, rendered for this app) but the repo push
-    transport carries text only, so the canvas carries the surface;
-    swapping the canvas for the video files later is a one-line change
-    once they are in the repo. */
+    hvBoot() — the generated video loop of this same scene
+    (assets/home-loop.webm/.mp4, poster assets/home-loop-poster.jpg)
+    plays first; the canvas underneath draws the identical scene and
+    carries the surface whenever the video files are missing or fail
+    to load, so the surface never goes dark. */
  return '<div class="hv" role="region" aria-label="Freight Greatz in motion — start here">'
+ +'<video class="hv-v" id="hvVid" autoplay muted loop playsinline preload="auto" poster="assets/home-loop-poster.jpg" aria-hidden="true"><source src="assets/home-loop.webm" type="video/webm"><source src="assets/home-loop.mp4" type="video/mp4"></video>'
  +'<canvas class="hv-v" id="hvCv" width="1280" height="720" aria-hidden="true"></canvas>'
  +'<div class="hv-shade"></div>'
  +'<div class="hv-in"><div class="hv-k">FREIGHT GREATZ</div>'
@@ -3519,6 +3520,20 @@ function homeVideoHtml(){
  +'<button class="btn" data-act="nav" data-id="post">Post a load</button>'
  +'<button class="btn" data-act="nav" data-id="gai">▶ Watch — how it works</button>'
  +'</div></div></div>'
+}
+function hvBoot(){
+ /* Video first: if the loop files are in the repo and load, the real
+    video carries the Home surface with the same buttons on top. If a
+    file is missing or fails, the canvas draws the identical scene —
+    the surface never goes dark and no button ever changes. */
+ var v=document.getElementById('hvVid');if(!v){hvStart();return}
+ var fell=false;
+ function fall(){if(fell)return;fell=true;try{v.pause()}catch(e){}v.style.display='none';hvStart()}
+ var last=v.querySelector('source:last-of-type');if(last)last.addEventListener('error',fall);
+ v.addEventListener('error',fall);
+ setTimeout(function(){if(!fell&&v.readyState<2)fall()},5000);
+ var pr=null;try{pr=v.play()}catch(e){}
+ if(pr&&pr.catch)pr.catch(function(){});
 }
 function hvStart(){
  /* Draws the home surface scene on #hvCv: a hub with pulsing rings and
