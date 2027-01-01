@@ -6594,6 +6594,9 @@ async function mbRunAuditLocal(inp){
  add('profile','Cryptographic profile',prof?'PASS':'GAP',
   prof?['A sealed profile rides with this business: '+prof.name+' — SHA-256 '+String(prof.hash||'').slice(0,16)+'\u2026 — a prospect record, not anchored']:['No sealed cryptographic profile in this app matches this website or business name.'],
   prof?'':'Build and seal the cryptographic profile (Trust Registry) so the business carries checkable credentials.','this app\u2019s sealed profiles');
+ add('osint','OSINT public-footprint checks','TO_VERIFY',
+  ['Username sweep (Maigret — 3,000+ sites): NOT RUN from this browser.','Email platform check (Holehe — where a business email is registered): NOT RUN from this browser.','Phone line check (PhoneInfoga — carrier, country, line type): NOT RUN from this browser.','Photo metadata check (ExifTool — camera, date, GPS where present): NOT RUN from this browser.','Public documents metadata (Metagoofil — employee names, software in use): NOT RUN from this browser.','These five tools run on the local stack beside Shannon and OpenSEO — never inside this page. When the local lane runs them on a business\u2019s public footprint, the results file into the lead labeled UNVERIFIED, with source and date.'],
+  'Run the OSINT lane on the local stack against the business\u2019s public footprint before the first call — what a business leaves exposed in public is part of the audit we sell. Public information only, and only on businesses we are evaluating.','local OSINT lane — NOT RUN from this browser');
  /* Judgment checks — a keyed AI lane, grounded in the fetched text only. */
  var judgeLanes=FGAI.configured().slice();['deepseek','xai'].forEach(function(p){if(devKey(p)&&judgeLanes.indexOf(p)<0)judgeLanes.push(p)});
  var judgeWhy=!home.ok?fetchWhy:(!judgeLanes.length?'No AI key on this device — the judgment checks were not run. Add a key in Profile \u2192 AI setup.':'');
