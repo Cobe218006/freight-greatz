@@ -99,6 +99,15 @@
     .script-item .hint { font-size:10px; color:var(--muted); margin-top:6px; }
     .coach-box { background:#0d1a14; border:1px solid #1e4a3a; border-radius:10px; padding:12px 14px; margin-bottom:12px; font-size:13px; line-height:1.55; }
     .coach-box .tag { font-size:10px; font-weight:700; color:var(--good); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:6px; }
+    .ps-line { border:1px solid var(--accent); border-radius:10px; padding:10px 12px; margin-top:12px; background:#101c2a; }
+    .ps-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; }
+    .ps-tag { font-size:11px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:0.04em; }
+    .ps-x { background:none; border:none; color:var(--muted); font-size:16px; cursor:pointer; line-height:1; padding:0 2px; }
+    .ps-body { font-size:14px; line-height:1.5; }
+    .ps-src { font-size:11px; color:var(--muted); margin-top:3px; }
+    .ps-acts { display:flex; gap:8px; margin-top:8px; }
+    .ps-alt { margin-top:10px; border-top:1px dashed var(--border); padding-top:8px; }
+    .ps-none { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; font-size:12px; color:var(--muted); line-height:1.5; }
     .rec-dot { width:8px; height:8px; border-radius:50%; background:var(--bad); display:inline-block; animation:pulse 1.2s infinite; margin-right:6px; vertical-align:middle; }
     .score-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:10px 0; }
     .score-cell { background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:10px; text-align:center; }
@@ -652,6 +661,9 @@ function App() {
   const [useGrok, setUseGrok] = useState(true);
   const [useDeepseek, setUseDeepseek] = useState(true);
   const [useGroq, setUseGroq] = useState(true);
+  const [useLocal, setUseLocal] = useState(true);
+  const [localState, setLocalState] = useState('unknown'); // 'unknown' | 'ok' | 'down' | 'nomodel'
+  const [localWhy, setLocalWhy] = useState('');
   const [sc, setSc] = useState(() => store.getStr('c9_sc') === '1');
 
   const [domain, setDomain] = useState('');
@@ -680,6 +692,9 @@ function App() {
   const [speaking, setSpeaking] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [coachTip, setCoachTip] = useState('Open with the recorded line, then one specific finding from the audit — not a generic pitch.');
+  const [psLine, setPsLine] = useState(null);
+  const [psAltOpen, setPsAltOpen] = useState(false);
+  const psGenRef = useRef(0);
   const [lastScore, setLastScore] = useState(null);
   const [playUrl, setPlayUrl] = useState('');
   const chatRef = useRef(null);
@@ -840,6 +855,7 @@ function App() {
   useEffect(() => { store.setStr('c9_grok', grokKey); }, [grokKey]);
   useEffect(() => { store.setStr('c9_deepseek', deepseekKey); }, [deepseekKey]);
   useEffect(() => { store.setStr('c9_groq', groqKey); }, [groqKey]);
+  useEffect(() => { probeLocal(); }, []);
   useEffect(() => { store.setStr('c9_sc', sc ? '1' : '0'); }, [sc]);
   useEffect(() => { store.setStr('c9_company', company); }, [company]);
   useEffect(() => { store.setStr('c9_bg', background); }, [background]);
@@ -870,7 +886,7 @@ function App() {
   const isGrokOk = () => (grokKey||'').trim().startsWith('xai-');
   const isDeepseekOk = () => { const k = (deepseekKey||'').trim(); return k.length > 20 && (k.startsWith('sk-') || k.startsWith('ds-')); };
   const isGroqOk = () => (groqKey||'').trim().startsWith('gsk_');
-  const aiReady = (useGroq && isGroqOk()) || (useGemini && isGeminiOk()) || (useGrok && isGrokOk()) || (useDeepseek && isDeepseekOk());
+  const aiReady = (useGroq && isGroqOk()) || (useGemini && isGeminiOk()) || (useGrok && isGrokOk()) || (useDeepseek && isDeepseekOk()) || (useLocal && localState === 'ok');
   const qualPct = Math.round((qual.filter(q => q.done).length / qual.length) * 100);
 
   // ---- AI ----
@@ -1010,19 +1026,70 @@ function App() {
     throw lastErr || new Error('Groq failed');
   };
 
+  // ---- Local lane: Ollama on this Mac (abliterated model) ----
+  // His own machine, his own model — no key, no credits to run out of.
+  // CONNECTED only after a real test call from this page succeeds
+  // (probeLocal); otherwise NOT REACHABLE with the reason stated. It is
+  // the last-resort lane only: appended after the cleaned cloud order
+  // for chat/roleplay, 12s fail-fast, and never used for audit-size
+  // calls (3B = drafting/Q&A grade, not Deep Dive grade). The lane only
+  // answers on the Mac with Ollama running and the site origin allowed
+  // (OLLAMA_ORIGINS) — anywhere else it honestly reads NOT REACHABLE.
+  const OLLAMA_BASE = 'http://localhost:11434/v1';
+  const OLLAMA_MODEL = 'huihui_ai/llama3.2-abliterate:3b';
+  const probeLocal = async () => {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 3500);
+    try {
+      const res = await fetch(`${OLLAMA_BASE}/models`, { signal: ctrl.signal });
+      if (!res.ok) { setLocalState('down'); setLocalWhy('Ollama answered HTTP ' + res.status + ' on this device.'); return 'down'; }
+      const data = await res.json();
+      const ids = (data?.data || []).map(m => m.id);
+      if (!ids.includes(OLLAMA_MODEL)) { setLocalState('nomodel'); setLocalWhy('Ollama is running, but the abliterated model (' + OLLAMA_MODEL + ') is not pulled on this Mac.'); return 'nomodel'; }
+      setLocalState('ok'); setLocalWhy(''); return 'ok';
+    } catch (e) {
+      setLocalState('down'); setLocalWhy('Ollama is not reachable from this page — this device may not be the Mac, Ollama may not be running, or the browser blocked the local call (origin not allowed).');
+      return 'down';
+    } finally { clearTimeout(t); }
+  };
+
+  const callOllama = async (prompt, system='', temperature=0.85, maxTokens=750) => {
+    const messages = [];
+    if (system) messages.push({ role:'system', content:system });
+    messages.push({ role:'user', content:prompt });
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 12000);
+    try {
+      const res = await fetch(`${OLLAMA_BASE}/chat/completions`, {
+        method:'POST', headers:{ 'Content-Type':'application/json' }, signal:ctrl.signal,
+        body: JSON.stringify({ model: OLLAMA_MODEL, messages, temperature, max_tokens:maxTokens, stream:false })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error?.message || `Ollama HTTP ${res.status}`);
+      const text = data?.choices?.[0]?.message?.content?.trim();
+      if (!text) throw new Error('Ollama empty response');
+      lastProvider.current = 'Local (Ollama)';
+      return text;
+    } catch (e) {
+      if (e.name === 'AbortError') throw new Error('Ollama timed out');
+      throw e;
+    } finally { clearTimeout(t); }
+  };
+
   const callAI = async (prompt, system='', temperature=0.7, maxTokens=800, prefer='auto') => {
     const tryQ = useGroq && isGroqOk();
     const tryG = useGemini && isGeminiOk();
     const tryX = useGrok && isGrokOk();
     const tryD = useDeepseek && isDeepseekOk();
-    if (!tryQ && !tryG && !tryX && !tryD) throw new Error('Add a Groq, Gemini, Grok, or DeepSeek API key in Audit');
+    const tryL = useLocal && localState === 'ok';
+    if (!tryQ && !tryG && !tryX && !tryD && !tryL) throw new Error('Add a Groq, Gemini, Grok, or DeepSeek API key in Audit — or run Ollama on this Mac for the local lane');
     // Speed order (Kobe Ko, 2026-12-31): chat & roleplay run the fast lanes first —
     // Groq (fastest, browser-allowed), then Gemini fast-lite. Audit-size calls
     // (long reports) keep Gemini's full model first for depth.
     const auditMode = maxTokens >= 1500;
     const order = auditMode
       ? [...(tryG?['gemini']:[]), ...(tryQ?['groq']:[]), ...(tryX?['grok']:[]), ...(tryD?['deepseek']:[])]
-      : [...(tryQ?['groq']:[]), ...(tryG?['gemini']:[]), ...(tryX?['grok']:[]), ...(tryD?['deepseek']:[])];
+      : [...(tryQ?['groq']:[]), ...(tryG?['gemini']:[]), ...(tryX?['grok']:[]), ...(tryD?['deepseek']:[]), ...(tryL?['ollama']:[])];
     const errors = [];
     // One overall budget for chat-size calls: each lane already fails fast on
     // its own timeout, and the walk stops at the budget instead of stacking
@@ -1036,6 +1103,7 @@ function App() {
         if (p === 'groq') return await callGroq(prompt, system, temperature, maxTokens);
         if (p === 'gemini') return await callGemini(prompt, temperature, maxTokens, system, !auditMode);
         if (p === 'deepseek') return await callDeepseek(prompt, system, temperature, maxTokens);
+        if (p === 'ollama') return await callOllama(prompt, system, temperature, maxTokens);
         return await callGrok(prompt, system, temperature, maxTokens);
       } catch (e) {
         console.warn('[AI]', p, e.message);
@@ -1688,6 +1756,8 @@ Spoken buyer words only. No markdown. No sales scripts. No repeating the rep.`;
     const msg = (overrideText != null ? overrideText : input).trim();
     if (!msg || typing || sendingRef.current) return;
     sendingRef.current = true;
+    psGenRef.current++; // a new turn owns the perfect-score line slot — any in-flight generation for the last turn drops
+    setPsLine(null);
     setInput('');
     setMessages(prev => [...prev, { role:'rep', text: msg }]);
     markQual(msg);
@@ -1747,6 +1817,7 @@ Spoken buyer words only.`;
       replyAppended = true;
       setTimeout(() => speak(reply), 50);
       setCoachTip(liveCoach(msg, reply, hist));
+      psGenerate(reply, hist);
       if (errMsg && aiReady) console.warn('[Roleplay] recovered with local/fallback:', errMsg);
     } catch (e) {
       console.error('[Roleplay]', e);
@@ -1759,6 +1830,7 @@ Spoken buyer words only.`;
         setMessages(prev => [...prev, { role:'prospect', text: fallback }]);
         speak(fallback);
         setCoachTip(liveCoach(msg, fallback, hist));
+        psGenerate(fallback, hist);
       }
       showToast('Reply error: ' + (e.message || 'unknown') + ' — check keys in Audit');
     } finally {
@@ -1800,6 +1872,97 @@ Spoken buyer words only.`;
       return 'Qualification is solid. Ask for the 15-minute diagnostic with two time options.';
     }
     return 'Stay specific to their company. Use a script block, then react to what they just said — do not monologue.';
+  };
+
+  // ---- Perfect-score line: ONE applicable line for the current
+  // prospect turn, offered to the rep — never spoken by the prospect,
+  // never auto-sent. Generated in ONE bounded callAI pass (same lane
+  // order and budget as the prospect reply; no extra lane storm) and
+  // offered only when its stated basis traces back to this call's
+  // record: the audit / company / selling text loaded here, the call
+  // scripts, the qualification gaps, and the standing 15-minute
+  // diagnostic. A line whose basis does not trace — or that quotes a
+  // money figure the record does not hold verbatim — is dropped, and
+  // the honest empty state shows instead. With no AI keys, a small
+  // deterministic set covers Open / Discovery / Close from the same
+  // record; Objection and Price get no template line, because a line
+  // there must rest on a recorded answer or a recorded price. Rubric:
+  // the app's own (the coach's PLAYBOOK CHECK), sharpened by the
+  // 2027-01-01 multi-lane consult (~/workspace/roleplay-lines-consult-2027-01-01.md) —
+  // mirror the prospect's words, answer only from the record, hold the
+  // standing price exactly as recorded, ask about the record's gaps,
+  // end on one forward step; short spoken lines; tap-to-insert.
+  const psCorpus = () => [
+    company, domain, background, audit, fullReport, fileContext, selling, talking,
+    scripts.map(s => s.body).join('\n'),
+    'Qualification on record — covered: ' + (qual.filter(q => q.done).map(q => q.label).join(', ') || 'none yet') +
+      '. Not yet covered: ' + (qual.filter(q => !q.done).map(q => q.label).join(', ') || 'none') + '.',
+    'Standing next step on record in this coach: a 15-minute diagnostic, read-only, findings only.'
+  ].filter(Boolean).join('\n');
+  const psStageOf = (prospectText, hist) => {
+    const p = (prospectText || '').toLowerCase();
+    const repTurns = (hist || []).filter(m => m.role === 'rep').length;
+    if (/how much|price|cost|charge|\brate\b|fee|expensive|cheaper|discount|hourly/.test(p)) return 'Price';
+    if (/not interested|no time|already have|happy with|send (me )?(an )?e-?mail|we're good|we are good|not a fit|too busy|rip.?and.?replace/.test(p)) return 'Objection';
+    if (/schedule|book|calendar|tuesday|wednesday|thursday|friday|invite|next step|set it up|let's do/.test(p) || qualPct >= 65) return 'Close';
+    if (repTurns <= 1) return 'Open';
+    return 'Discovery';
+  };
+  const psTokens = (s) => new Set(String(s || '').toLowerCase().split(/[^a-z0-9$%.]+/).filter(w => w.length > 2));
+  const psValidate = (cand, corpus) => {
+    if (!cand || !cand.line || !cand.restsOn) return null;
+    const line = String(cand.line).replace(/\s+/g, ' ').trim();
+    if (!line || line.split(' ').length > 40) return null;
+    const rec = String(corpus || '');
+    const figs = line.match(/\$[\d][\d,]*(?:\.\d+)?/g) || [];
+    for (const f of figs) { if (!rec.includes(f)) return null; }
+    const rt = psTokens(cand.restsOn), recT = psTokens(rec);
+    if (!rt.size) return null;
+    let hit = 0; rt.forEach(w => { if (recT.has(w)) hit++; });
+    if (hit / rt.size < 0.6) return null;
+    let alt = null;
+    if (cand.alternate && cand.alternateRestsOn) {
+      const a2 = psValidate({ line: cand.alternate, restsOn: cand.alternateRestsOn }, rec);
+      if (a2) alt = { line: a2.line, restsOn: a2.restsOn };
+    }
+    return { line, restsOn: String(cand.restsOn).trim(), alternate: alt ? alt.line : '', alternateRestsOn: alt ? alt.restsOn : '' };
+  };
+  const psLocalLine = (stage) => {
+    const co = company || 'the company';
+    if (stage === 'Open') {
+      if (!company && !domain) return null;
+      if (audit || fullReport) return { line: 'Hi, this is me with Freight Greatz on a recorded line — I was reviewing ' + (domain || co) + ' and found a specific gap in the audit. Got thirty seconds?', restsOn: co + (domain ? ' · ' + domain : '') + ' — company on record, with an audit loaded for this call', alternate: '', alternateRestsOn: '' };
+      return { line: 'Hi, this is me with Freight Greatz on a recorded line — calling about ' + co + '. Got thirty seconds?', restsOn: co + (domain ? ' · ' + domain : '') + ' — company on record for this call', alternate: '', alternateRestsOn: '' };
+    }
+    if (stage === 'Discovery') {
+      const qmap = { budget: 'What are you spending now on this — monthly, roughly?', authority: 'If this checks out, who besides you signs off on it?', need: 'What is this costing you week to week when it slips?', timeline: 'When does this need to be handled by?', current: 'Who handles this for you today — in-house, or an agency?', goals: 'What does a good quarter look like if this gets fixed?' };
+      const next = qual.find(q => !q.done);
+      if (next && qmap[next.id]) return { line: qmap[next.id], restsOn: 'Qualification gap on record — ' + next.label + ' not yet covered', alternate: '', alternateRestsOn: '' };
+      return null;
+    }
+    if (stage === 'Close') return { line: 'Let\u2019s lock the fifteen-minute diagnostic — Tuesday or Wednesday, your pick. You walk away with the findings either way.', restsOn: 'Standing next step on record in this coach: a 15-minute diagnostic, read-only, findings only', alternate: '', alternateRestsOn: '' };
+    return null; // Objection / Price: no template — a line here must rest on a recorded answer or price, and this path holds none.
+  };
+  const psGenerate = async (prospectText, hist) => {
+    const gen = ++psGenRef.current;
+    const stage = psStageOf(prospectText, hist);
+    let result = null;
+    if (aiReady) {
+      try {
+        const corpus = psCorpus();
+        const raw = await callAI(
+          'STAGE: ' + stage + '\n\nRECORD — the only facts a line may rest on:\n' + corpus.slice(0, 3500) + '\n\nPROSPECT JUST SAID: "' + prospectText + '"\n\nWrite the ONE line the rep should say next to earn a perfect score at this stage. Criteria: mirror or acknowledge the prospect\u2019s own words first; answer ONLY from the record above; if price comes up, hold the standing price exactly as recorded — never invent a discount, a figure, a client, or urgency; when discovering, ask about a gap the record names; end on one forward step. Max 30 words, spoken and natural, first person as the rep.\nReturn ONLY JSON: {"line":"...","restsOn":"the exact record fact the line rests on","alternate":"one alternate line or empty","alternateRestsOn":"its record fact or empty"} — or {"line":null} if the record holds no basis for a line at this moment.',
+          'You are the Freight Greatz role-play coach. You write ONE perfect-score line for the rep, grounded only in the record provided. No invented facts, figures, clients or offers. JSON only.',
+          0.35, 300, 'gemini'
+        );
+        const m = raw && raw.match(/\{[\s\S]*\}/);
+        if (m) { try { result = psValidate(JSON.parse(m[0]), corpus); } catch (e) { result = null; } }
+      } catch (e) { result = null; }
+    }
+    if (!result) result = psLocalLine(stage);
+    if (psGenRef.current !== gen) return; // a newer turn owns the slot — a stale line never renders
+    setPsAltOpen(false);
+    setPsLine(result ? { stage: stage, line: result.line, restsOn: result.restsOn, alternate: result.alternate, alternateRestsOn: result.alternateRestsOn } : { stage: stage, none: true });
   };
 
   // ---- Call recording (mic) ----
@@ -1888,7 +2051,7 @@ Spoken buyer words only.`;
     if (aiReady) {
       try {
         coaching = await callAI(
-          `Score and coach this ISR roleplay. Company: ${company || domain || 'n/a'}.\nQual ${qualPct}%.\n\nTRANSCRIPT:\n${transcript.slice(0, 6000)}\n\nWrite:\nSCORE: overall/100\nSTRENGTHS: (2 bullets)\nCOACHING: (3 specific next-time improvements)\nPLAYBOOK CHECK: (judge the rep against the Negotiation Playbook — did they hold the standing price without inventing a discount, answer objections only from facts on the record, ask discovery questions about the record's gaps, and spot any pressure tactic instead of folding to it? Name one play they ran well and one they missed.)\nNEXT CALL OPEN: (one better opening line)`,
+          `Score and coach this ISR roleplay. Company: ${company || domain || 'n/a'}.\nQual ${qualPct}%.\n\nTRANSCRIPT:\n${transcript.slice(0, 6000)}\n\nWrite:\nSCORE: overall/100\nSTRENGTHS: (2 bullets)\nCOACHING: (3 specific next-time improvements)\nPLAYBOOK CHECK: (judge the rep against the Negotiation Playbook — did they hold the standing price without inventing a discount, answer objections only from facts on the record, ask discovery questions about the record's gaps, and spot any pressure tactic instead of folding to it? Name one play they ran well and one they missed.)\nPERFECT-SCORE LINES: (for each moment where the rep's actual line missed the play for that moment, name the perfect-score line they should have said — built ONLY from facts on this company's record: the audit findings, the standing offer as recorded, the qualification gaps. Where the record held no basis for a better line at a moment, say so plainly instead of inventing one.)\nNEXT CALL OPEN: (one better opening line)`,
           'You are an ISR sales coach for Freight Greatz. Be direct and practical.',
           0.4, 700, 'gemini'
         );
@@ -2096,8 +2259,19 @@ Spoken buyer words only.`;
                 <label className="toggle"><input type="checkbox" checked={useGemini} onChange={e=>setUseGemini(e.target.checked)}/> Gemini</label>
                 <label className="toggle"><input type="checkbox" checked={useGrok} onChange={e=>setUseGrok(e.target.checked)}/> Grok</label>
                 <label className="toggle"><input type="checkbox" checked={useDeepseek} onChange={e=>setUseDeepseek(e.target.checked)}/> DeepSeek</label>
+                <label className="toggle"><input type="checkbox" checked={useLocal} onChange={e=>setUseLocal(e.target.checked)}/> Local (Ollama)</label>
                 <label className="toggle"><input type="checkbox" checked={sc} onChange={e=>setSc(e.target.checked)}/> Self-Consistency</label>
                 {aiReady ? <span className="badge ok">Connected</span> : <span className="badge warn">Add at least one key</span>}
+              </div>
+              <div style={{marginTop:8,fontSize:12,color:'var(--muted)'}}>
+                Local — Ollama (this Mac): {localState === 'ok'
+                  ? <span className="badge ok">CONNECTED</span>
+                  : localState === 'unknown'
+                    ? <span className="badge warn">Testing…</span>
+                    : <span className="badge warn">NOT REACHABLE</span>}
+                {' '}Local 3B — always available on this Mac, lighter than the cloud lanes. The backstop when every cloud lane is down; never the audit brain.
+                {localState !== 'ok' && localState !== 'unknown' && localWhy ? <div style={{marginTop:4}}>{localWhy}</div> : null}
+                <div style={{marginTop:4}}><button className="btn sm" onClick={() => { setLocalState('unknown'); probeLocal(); }}>Test the local lane</button></div>
               </div>
               <div style={{marginTop:10,fontSize:12,color:'var(--muted)'}}>
                 <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer" style={{color:'var(--accent)'}}>Groq</a>
@@ -2243,6 +2417,36 @@ Spoken buyer words only.`;
                       {listening ? <span style={{marginLeft: speaking ? 12 : 0}}><i className="fas fa-microphone"/> Listening to you…</span> : null}
                     </div>
                   )}
+                  {psLine && !typing && !input && (
+                    <div className="ps-line">
+                      {psLine.none ? (
+                        <div className="ps-none">
+                          <span>No perfect-score line for this moment — nothing on the record backs one. Answer from the record, or note it for the debrief.</span>
+                          <button className="ps-x" title="Dismiss" onClick={() => setPsLine(null)}>×</button>
+                        </div>
+                      ) : (
+                        <div>
+                          <div className="ps-head">
+                            <span className="ps-tag"><i className="fas fa-star"/> Line for a perfect score — {psLine.stage}</span>
+                            <button className="ps-x" title="Dismiss" onClick={() => setPsLine(null)}>×</button>
+                          </div>
+                          <div className="ps-body">{psLine.line}</div>
+                          <div className="ps-src">Rests on: {psLine.restsOn}</div>
+                          <div className="ps-acts">
+                            <button className="btn" style={{padding:'6px 12px',fontSize:12}} onClick={() => { setInput(psLine.line); setPsLine(null); }}>Use this line</button>
+                            {psLine.alternate ? <button className="btn ghost" style={{padding:'6px 12px',fontSize:12}} onClick={() => setPsAltOpen(v => !v)}>{psAltOpen ? 'Hide alternate' : 'Alternate'}</button> : null}
+                          </div>
+                          {psAltOpen && psLine.alternate ? (
+                            <div className="ps-alt">
+                              <div className="ps-body">{psLine.alternate}</div>
+                              <div className="ps-src">Rests on: {psLine.alternateRestsOn}</div>
+                              <button className="btn" style={{padding:'6px 12px',fontSize:12,marginTop:6}} onClick={() => { setInput(psLine.alternate); setPsLine(null); }}>Use alternate</button>
+                            </div>
+                          ) : null}
+                        </div>
+                      )}
+                    </div>
+                  )}
                   <div className="composer">
                     <button className={'btn mic'+(listening?' live':'')} onClick={()=>listening ? (recRef.current && recRef.current.stop()) : startListening(false)} title="Talk">
                       <i className={'fas '+(listening?'fa-stop':'fa-microphone')}/>
@@ -2278,6 +2482,7 @@ Spoken buyer words only.`;
                       setBooked(false);
                       setLastScore(null);
                       setCoachTip('Open with the recorded line, then one specific finding from the audit — not a generic pitch.');
+                      setPsLine(null);
                       recordingIdRef.current = null;
                       speak(g);
                     }}>Reset conversation</button>

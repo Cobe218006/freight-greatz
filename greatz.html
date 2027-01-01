@@ -2792,7 +2792,7 @@ async function doVerify(type,q){
 var CUR='explore',SEL=null,FILT='all',COLD=null;
 function counts(){return {pend:S.orders.filter(function(o){return o.status==='pending'}).length,run:S.orders.filter(function(o){return o.status==='in_transit'||o.status==='arrived'}).length,arr:S.orders.filter(function(o){return o.status==='arrived'}).length,deliv:S.orders.filter(function(o){return o.status==='delivered'}).length,alerts:S.reefers.filter(function(r){return rfAlert(r)&&!r.ack}).length,avail:S.drivers.filter(function(d){return d.st==='available'}).length}}
 function chips(){
- var c=counts(),n={trucks:S.drivers.length,loads:c.pend+c.run,cold:S.reefers.length,leads:leadsList().length,live:Object.keys(S.livePos||{}).length,freight:visibleLoads().length,carriers:lbCarriers().length,hubs:HUBS.length,density:'',radius:''};
+ var c=counts(),n={trucks:S.drivers.length,loads:c.pend+c.run,cold:S.reefers.length,leads:leadsList().length,live:Object.keys(S.livePos||{}).length,freight:visibleLoads().length,carriers:lbCarriers().length,hotloads:(function(){try{return lbHotLoads().filter(function(o){return !!o.ll}).length}catch(e){return ''}})(),hubs:HUBS.length,density:'',radius:''};
  $('chips').innerHTML=Object.keys(LAYERS).map(function(k){var l=LAYERS[k];return '<button class="chip" type="button" data-act="layer" data-id="'+k+'" aria-pressed="'+l.on+'"><span class="dot" style="background:'+l.dot+'"></span>'+l.label+' <span class="n">'+n[k]+'</span></button>'}).join('');
  var b=$('bellN');var un=c.alerts+unreadNotes();b.textContent=un;b.hidden=!un
 }
@@ -3210,7 +3210,7 @@ var A={
    var c=S.drivers.filter(function(x){return x.st==='available'&&S.orders.filter(function(y){return y.driver===x.id&&y.status!=='delivered'}).length<x.cap}).sort(function(a,b){return hav(a.ll,o.from.ll)-hav(b.ll,o.from.ll)})[0];
    if(!c){skip++;return}o.driver=c.id;o.status='assigned';n++});
   save();syncMarkers();toast('Assigned '+n+'. Skipped '+skip+' (needs a rate, coverage, or a free driver).');render()},
- goto:function(d){var k=d.kind,m=mk[(k==='d'?'d:':k==='r'?'r:':k==='l'?'l:':k==='c'?'c:':'o:')+d.id];if(k==='r')COLD=d.id;if(m){offsetFly(m.getLatLng(),k==='l'?9:10);setTimeout(function(){m.openPopup()},750)}},
+ goto:function(d){var k=d.kind,m=mk[(k==='d'?'d:':k==='r'?'r:':k==='l'?'l:':k==='c'?'c:':k==='h'?'h:':'o:')+d.id];if(k==='r')COLD=d.id;if(m){offsetFly(m.getLatLng(),(k==='l'||k==='h')?9:10);setTimeout(function(){m.openPopup()},750)}},
  openCold:function(d){COLD=d.id;CUR='cold';$('panel').classList.remove('closed');map.closePopup();render()},
  ack:function(d){rf(d.id).ack=true;save();syncMarkers();render()},
  vopen:function(d){$('vq')&&($('vq').value=d.id);doVerify('dot',d.id)},
@@ -3390,7 +3390,7 @@ function visibleLoads(){
 }
 /* ----- map layers for freight, carriers, hubs, density ----- */
 function syncMarket(){
- gFreight.clearLayers();gCarr.clearLayers();gHub.clearLayers();gDens.clearLayers();
+ gFreight.clearLayers();gCarr.clearLayers();gHot.clearLayers();gHub.clearLayers();gDens.clearLayers();
  var vis=mapLoads(),by={};
  vis.forEach(function(l){
   mk['f:'+l.id]=L.marker(l.from.ll,{icon:pin('sq','box',stIdx(l.status)<=3?'#3DB8F5':stIdx(l.status)<=6?'#C69A51':stIdx(l.status)===7?'#7C5CFC':'#12B886'),title:l.id+' '+l.from.n+' to '+l.to.n,zIndexOffset:150}).bindPopup(function(){return loadPop(l)},popOpts()).addTo(gFreight);
@@ -3399,6 +3399,7 @@ function syncMarket(){
  if(SELLOAD&&loadById(SELLOAD)){var s=loadById(SELLOAD);L.polyline([s.from.ll,s.to.ll],{color:'#7C5CFC',weight:3,dashArray:'6 8',interactive:false}).addTo(gFreight);L.circleMarker(s.to.ll,{radius:7,color:'#fff',weight:2,fillColor:'#7C5CFC',fillOpacity:1}).bindTooltip('Delivery '+s.to.n).addTo(gFreight)}
  S.carriers.forEach(function(c){mk['c:'+c.id]=L.marker(c.ll,{icon:pin('','truck',c.avail?'#1c9c0a':'#5d6b82'),title:c.name}).bindPopup(function(){return carrPop(c)},popOpts()).addTo(gCarr)});
  syncCarrierLeadPins();
+ syncHotLoadPins();
  HUBS.forEach(function(h){L.marker(h.ll,{icon:pin('sq','hub','#7C5CFC'),title:h.n}).bindPopup('<div class="pp"><b>'+esc(h.n)+'</b><div class="t2">'+h.k+'. Approximate position.</div></div>',popOpts()).addTo(gHub)});
  Object.keys(by).forEach(function(k){var o=by[k];L.circle(o.ll,{radius:14000+o.n*9000,stroke:false,fillColor:'#7C5CFC',fillOpacity:.22,interactive:false}).addTo(gDens);L.marker(o.ll,{icon:L.divIcon({className:'fg-ic',html:'<span class="lbl big">'+o.n+' loads</span>',iconSize:[70,16],iconAnchor:[35,-6]}),interactive:false}).addTo(gDens)});
 }
@@ -3453,8 +3454,11 @@ function equipChips(){return '<div class="chips-row" role="group" aria-label="Eq
    never silently sits on sample leads. Rail 2 doubles as the map's side
    list: located carriers are pinned on the Carriers layer by
    syncCarrierLeadPins() (board carriers by syncMarket), with the same
-   badge in the pin popup (lbCarrPop). Availability is as recorded in
-   the bank — never live-confirmed. */
+   badge in the pin popup (lbCarrPop). Rail 1 doubles the same way on
+   the map's Hot loads layer: located hot loads are pinned by
+   syncHotLoadPins() with the board card mirrored in the pin popup
+   (lbLoadPop), so loads and carriers from the list show together.
+   Availability is as recorded in the bank — never live-confirmed. */
 var LB_HIRE_RE=/\b(hiring|recruit(?:ing|ment|s)?|overflow|contractor|contract drivers?|contract deliver\w*|looking for|seeking|now hiring|help wanted|driver needed|needs? (?:a |more )?(?:drivers?|carriers?|couriers?|deliverers?)|taking on (?:drivers?|carriers?|couriers?))\b/i;
 function lbHireHit(l){
  var s=leadShown(l),dd=(typeof ddRec==='function')?ddRec(l):null;
@@ -3467,7 +3471,8 @@ function lbHotLoads(){
  var out=[];
  leadsList().forEach(function(l){
   var hit=lbHireHit(l);if(!hit)return;
-  out.push({l:l,s:leadShown(l),hit:hit,g:gateFacts(l),t:gateTemp(l)});
+  var s=leadShown(l);
+  out.push({l:l,s:s,hit:hit,g:gateFacts(l),t:gateTemp(l),ll:locate(s.city,s.state,s.dot||s.name)});
  });
  var rank=function(x){return x.t.label.indexOf('HOT')===0?0:x.t.label.indexOf('WARM')===0?1:2};
  out.sort(function(a,b){return rank(a)-rank(b)||String(a.s.name||'').localeCompare(String(b.s.name||''))});
@@ -3481,11 +3486,17 @@ function lbFitLine(o){
  if(inVegasArea(l))return '<span class="pill good">Sequoia-fit area</span> <span class="t2">— Vegas &amp; surrounding, inside his own-run area (loads that fit inside the Sequoia).</span>';
  return '<span class="pill warn">DISPATCH ONLY</span> <span class="t2">— nationwide, outside his own-run area; bench drivers and carrier partners run these.</span>';
 }
+function lbRateText(o){
+ var l=o.l,g=o.g;
+ return (l.rate||l.pay)?esc(String(l.rate||l.pay)):(l.payingGood?('Pay evidence on record: '+esc(l.payingGood)):(g.pay.state==='found'?esc(g.pay.text):'Rate: not recorded — confirm on the call.'));
+}
 function lbLoadCard(o){
  var l=o.l,s=o.s,k=leadKey(l),g=o.g;
- var rate=(l.rate||l.pay)?esc(String(l.rate||l.pay)):(l.payingGood?('Pay evidence on record: '+esc(l.payingGood)):(g.pay.state==='found'?esc(g.pay.text):'Rate: not recorded — confirm on the call.'));
+ var rate=lbRateText(o);
  var h='<div class="card"><div class="row sb"><b>'+gNameHtml(l)+'</b><span><span class="pill '+o.t.cls+'">'+o.t.label+'</span> <span class="pill">'+esc(leadStageOf(l).toUpperCase())+'</span>'+(l.sample?' <span class="pill warn">Sample</span>':'')+'</span></div>';
  h+='<div class="t2">'+esc(leadLoc(s))+(l.dot?' · DOT '+esc(l.dot):'')+'</div>';
+ if(o.ll)h+='<div class="t2"><b>Map:</b> pinned on the map\u2019s Hot loads layer (placed by city or state, not by street).</div>';
+ else h+='<div class="t2"><b>Map:</b> location not recorded \u2014 board only, no map pin. Nothing is guessed.</div>';
  h+='<div class="t2"><b>Recorded indication:</b> \u201c\u2026'+esc(o.hit.snippet)+'\u2026\u201d — '+esc(o.hit.src)+'</div>';
  if(s.reason)h+='<div class="t2"><b>Why this is a lead:</b> '+esc(s.reason)+'</div>';
  if(l.movingFreight)h+='<div class="t2"><b>Moving freight (on record):</b> '+esc(l.movingFreight)+'</div>';
@@ -3495,7 +3506,7 @@ function lbLoadCard(o){
  h+='<div class="t2">'+lbFitLine(o)+'</div>';
  h+='<div class="t2">'+leadMeta(s)+'</div>';
  h+=gateHtml(l,false);
- h+='<div class="acts"><button class="btn p sm" data-act="openLead" data-id="'+esc(k)+'">Open lead</button><button class="btn sm" data-act="goto" data-kind="l" data-id="'+esc(l.dot||l.name)+'">On map</button></div></div>';
+ h+='<div class="acts"><button class="btn p sm" data-act="openLead" data-id="'+esc(k)+'">Open lead</button>'+(o.ll?'<button class="btn sm" data-act="goto" data-kind="h" data-id="'+esc(l.dot||l.name)+'">On map</button>':'')+'</div></div>';
  return h;
 }
 function lbCarrierAssess(x){
@@ -3568,6 +3579,7 @@ function lbCarrPop(x){
  h+='<div class="t2"><b>Contact:</b> '+((x.contact||x.phone)?esc([x.contact,x.phone].filter(Boolean).join(' · ')):'not recorded')+'</div>';
  if(a.ready)h+='<div class="t2">Every readiness field is on record: verified profile, working contact, fit and insurance as recorded.</div>';
  else h+='<div class="t2"><b>Missing before READY:</b> '+a.missing.map(esc).join(' · ')+'</div>';
+ try{var hs=lbHotLoads();for(var i=0;i<hs.length;i++){var hl=hs[i].l;if((x.dot&&hl.dot&&String(hl.dot)===String(x.dot))||String(hs[i].s.name||'').trim().toLowerCase()===String(x.name||'').trim().toLowerCase()){h+='<div class="t2">This company is also a hot load on the map\u2019s Hot loads layer.</div>';break}}}catch(e){}
  h+='<div class="t2">Availability is as recorded in the bank — not live-confirmed. READY means the record is complete and callable. Placed by city or state, not by street.</div>';
  var dg=String(x.phone||x.contact||'').replace(/\D/g,'');
  var acts='';
@@ -3575,6 +3587,29 @@ function lbCarrPop(x){
  acts+='<button class="btn" data-act="openLead" data-id="'+esc(x.dot||x.name)+'">Open lead</button>';
  h+='<div class="acts">'+acts+'</div>';
  if(dg.length>=7)h+='<div class="t2">Call opens your own phone app — nothing sends from inside this app.</div>';
+ return h+'</div>';
+}
+/* Popup for a hot-load pin on the map's Hot loads layer. Mirrors the
+   board card (lbLoadCard): the same cited indication with its source,
+   the same fit and rate lines. The need is as recorded in the bank —
+   never live-confirmed. */
+function lbLoadPop(o){
+ var l=o.l,s=o.s;
+ var h='<div class="pp"><div class="row sb"><b>'+gNameHtml(l)+'</b><span class="pill '+o.t.cls+'">'+o.t.label+'</span></div>';
+ h+='<div class="t2">'+esc(leadLoc(s))+(l.dot?' · DOT '+esc(l.dot):'')+'</div>';
+ h+='<div class="t2"><b>Recorded indication:</b> \u201c\u2026'+esc(o.hit.snippet)+'\u2026\u201d — '+esc(o.hit.src)+'</div>';
+ if(s.reason)h+='<div class="t2"><b>Why this is a lead:</b> '+esc(s.reason)+'</div>';
+ if(l.movingFreight)h+='<div class="t2"><b>Moving freight (on record):</b> '+esc(l.movingFreight)+'</div>';
+ if(l.whereFrom)h+='<div class="t2"><b>Where from:</b> '+esc(l.whereFrom)+'</div>';
+ h+='<div class="t2"><b>Rate:</b> '+lbRateText(o)+'</div>';
+ h+='<div class="t2">'+lbFitLine(o)+'</div>';
+ try{var cs=lbCarriers();for(var i=0;i<cs.length;i++){if((l.dot&&cs[i].dot&&String(cs[i].dot)===String(l.dot))||String(cs[i].name||'').trim().toLowerCase()===String(s.name||'').trim().toLowerCase()){h+='<div class="t2">This company is also on the map\u2019s Carriers layer.</div>';break}}}catch(e){}
+ h+='<div class="t2">Hot load from the Leads Bank — the need is as recorded in the bank, not live-confirmed. Placed by city or state, not by street.</div>';
+ var p=leadPhone(l),acts='';
+ if(p)acts+='<a class="btn p" href="tel:'+esc(p)+'">Call</a>';
+ acts+='<button class="btn" data-act="openLead" data-id="'+esc(leadKey(l))+'">Open lead</button>';
+ h+='<div class="acts">'+acts+'</div>';
+ if(p)h+='<div class="t2">Call opens your own phone app — nothing sends from inside this app.</div>';
  return h+'</div>';
 }
 /* Carrier-lead pins for the map's Carriers layer (board carriers are
@@ -3586,6 +3621,18 @@ function syncCarrierLeadPins(){
  lbCarriers().forEach(function(x){
   if(x.cid||!x.ll)return;
   mk['c:'+(x.dot||x.name)]=L.marker(x.ll,{icon:pin('','truck','#6a1b9a'),title:x.name,zIndexOffset:180}).bindPopup(function(){return lbCarrPop(x)},popOpts()).addTo(gCarr);
+ });
+}
+/* Hot-load pins for the map's Hot loads layer, beside the Carriers
+   layer — so loads and carriers from the list are visible together
+   for matching. Rebuilt from the current records on every marker
+   sync — no static list. A hot load with no usable location on
+   record gets no pin; it stays on the board only, nothing guessed. */
+function syncHotLoadPins(){
+ if(typeof gHot==='undefined'||!gHot)return;
+ lbHotLoads().forEach(function(o){
+  if(!o.ll)return;
+  mk['h:'+(o.l.dot||o.l.name)]=L.marker(o.ll,{icon:pin('sq','box','#e8590c'),title:o.s.name||o.l.name,zIndexOffset:160}).bindPopup(function(){return lbLoadPop(o)},popOpts()).addTo(gHot);
  });
 }
 /* The board reads the SAME store as Daily leads (leadsList → the live
@@ -3609,6 +3656,7 @@ function lbBoardHtml(){
  var h='<p class="sub">The working load board, built from this app\u2019s own records. Rail 1: hot loads — pulled only from lead records whose own words say they are hiring, overflowing, or taking on contract deliverers. Rail 2: carriers for deliveries, badged READY only where the record earns it. Nothing here is fetched, filled in, or counted from anywhere else.</p>';
  h+=lbBankNote();
  h+='<div class="h2">Rail 1 — Hot loads: hiring / overflow / contract deliverers ('+loads.length+')</div>';
+ h+='<div class="t2">This list is the map\u2019s other side list: every load here with a location on record is pinned on the map\u2019s Hot loads layer, beside the Carriers layer \u2014 '+loads.filter(function(o){return !!o.ll}).length+' of '+loads.length+' pinned \u2014 rebuilt fresh from these records on every render, so loads and carriers from the list are visible together for matching. The need is as recorded in the bank \u2014 not live-confirmed.</div>';
  h+=loads.length?loads.map(lbLoadCard).join(''):'<div class="t2">No lead in the bank is recorded as hiring, overflowing, or taking on contract deliverers right now. A lead becomes a load here only when its own record says so — nothing is backfilled.</div>';
  h+='<div class="h2">Rail 2 — Ready carriers for deliveries ('+ready+' ready of '+carrs.length+' on record)</div>';
  h+='<div class="t2">This list is the map\u2019s side list: every carrier here with a location on record is pinned on the map\u2019s Carriers layer, rebuilt fresh from these records on every render. Availability is as recorded in the bank \u2014 not live-confirmed: READY means the record is complete and callable, not re-checked today.</div>';
@@ -4495,6 +4543,54 @@ function npHtml(l){
  return h;
 }
 
+/* ---------- Perfect-score lines (Cloud9 role play): the applicable
+   line for each stage of the call, drawn ONLY from this lead's record
+   through the same np* Playbook functions the prep above uses — so
+   this prep panel and the live line card in the SITH 9 chat
+   (cloud9-isr.html) offer the same lines on the same facts. Every line
+   carries the fact it rests on; a stage with no recorded basis gets NO
+   line, never an invented one. Scored against the app's own rubric —
+   the coach's PLAYBOOK CHECK: hold the standing price verbatim, answer
+   objections only from record facts, ask discovery about the record's
+   gaps, spot pressure instead of folding. Presentation follows the
+   multi-lane consult of 2027-01-01
+   (~/workspace/roleplay-lines-consult-2027-01-01.md): one labeled line
+   per stage plus at most one alternate, tap-to-use, never auto-sent.
+   The lines are the rep's to say — copy one here, or take it live in
+   the chat. Nothing here sends. */
+var PSREG={};
+function psSayable(q){
+ var s=String(q||'').replace(/\s*\([^)]*\)\s*$/,'').trim();
+ s=s.replace(/^Open on the reason:\s*/i,'').replace(/^Confirm\s+/i,'').trim();
+ if(!s||/^(Ask about|The audit has not|No discovery|The gate is complete)/i.test(s))return '';
+ if(!/[?]\s*$/.test(s)&&!/^(How|What|Who|When|Where)\b/i.test(s))return '';
+ return s.charAt(0).toUpperCase()+s.slice(1);
+}
+function psLines(l){
+ var F=npFacts(l),out=[];
+ var qs=npQuestions(l,F);
+ for(var i=0;i<qs.length;i++){var sy=psSayable(qs[i]);if(sy){out.push({stage:'Discovery — open',line:sy,src:'Playbook discovery — drawn from this record and its gaps',note:''});break}}
+ var hourly=null,answered=[];
+ npObjections(l,F).forEach(function(o){if(/cheaper|hourly/i.test(o.q))hourly=o;else if(o.a)answered.push(o)});
+ if(answered.length)out.push({stage:'Objection',line:answered[0].a,src:answered[0].src,note:answered[0].q});
+ if(answered.length>1)out.push({stage:'Objection — alternate',line:answered[1].a,src:answered[1].src,note:answered[1].q});
+ var anch=npAnchor(l,F)[0].replace(/^Hold the standing offer:\s*/i,'').replace(/\.\s*No other number is quoted.*$/,'.');
+ out.push({stage:'Price',line:anch,src:'Standing OFFERS — on record'});
+ if(hourly&&hourly.a)out.push({stage:'Walk-away',line:hourly.a,src:hourly.src,note:hourly.q});
+ return out;
+}
+function psLinesHtml(l){
+ if(!l)return '';
+ var lines=psLines(l),k=leadKey(l);
+ lines.forEach(function(x,i){PSREG[k+'|'+i]=x.line});
+ var h='<div class="t1" style="margin-top:10px">Perfect-score lines — the line for each stage</div>'
+ +'<div class="t2">Drawn only from this lead\u2019s record, through the same Playbook above — the prep here and the live line in the SITH 9 chat agree. Each line names the fact it rests on; a stage with nothing on record behind it gets no line, never an invented one. Copy a line to use it, or take it live in the role play.</div>';
+ if(!lines.length)return h+'<div class="t2" style="margin-top:4px">No lines yet — the record is too thin to rest one on. Run the Deep Dive and complete the gate first.</div>';
+ return h+lines.map(function(x,i){
+  return '<div class="t2" style="margin-top:6px"><b>Line for a perfect score — '+esc(x.stage)+'</b>'+(x.note?'<br>When they say: '+esc(x.note):'')+'<br>\u201C'+esc(x.line)+'\u201D<br><span class="t2">Rests on: '+esc(x.src)+'</span> <button class="btn sm" data-act="psCopy" data-id="'+esc(k)+'" data-v="'+i+'">Copy line</button></div>'
+ }).join('');
+}
+
 function rpPanel(){
  var l=workLeadObj();
  var h='<div class="h2">Role play preparation on a real lead</div><div class="card"><div class="t2">Cloud Nine is the practice bench: take a real lead, prepare on its <b>proof</b> — the cryptographic profile, the website information and the company information on its record — then role-play the call, and transition the lead to a live lead. The prep below is pulled from the working lead\'s real record; if a piece is not on the record, it says so. Nothing is invented for practice.</div>';
@@ -4509,6 +4605,7 @@ function rpPanel(){
  +((rec&&rec.angles&&rec.angles.length)?'<div class="t2"><b>What you can sell this client:</b> '+esc(rec.angles[0].pitch)+' — '+esc(rec.angles[0].gap)+'</div>':'')
  +(rec?custPacketCard(l):'')
  +npHtml(l)
+ +psLinesHtml(l)
  +'<div class="t1" style="margin-top:8px">Live role play</div>'
  +'<div class="t2">The Cloud 9 sales coach plays the buyer at '+esc(l.name)+' — skeptical, in character — using only the prep above. It runs in the assistant inside AI ISR — step 2 of this Call System, SITH 9, opens that chat. Say "stop" any time and it debriefs: what landed, what to fix, one line to try next time.</div>'
  +'<div class="acts"><button class="btn ai" data-act="rpStart" data-id="'+esc(leadKey(l))+'">Start role play on this lead</button>'+(rec?'':'<button class="btn sm" data-act="ddRun" data-id="'+esc(leadKey(l))+'">Run the deep dive first</button>')+'<button class="btn sm" data-act="openLead" data-id="'+esc(leadKey(l))+'">Transition — open the live lead</button></div>'
@@ -4654,6 +4751,159 @@ function vSith(){
  return h
 }
 
+/* ----- Proof Vault · Asset Records (2027-01-01, Kobe Ko's spec) -----
+   Asset records for land, bonds and freight invoices, on the Vault's own
+   record machinery: canonical record -> SHA-256 -> addRec, PROSPECT ·
+   NOT ANCHORED. A holder's cryptographic profile attaches in both
+   directions (the asset names the profile ID + hash; a credential naming
+   the asset seals onto the profile through FGV — the existing credential
+   machinery). Claims are sealed records plus a desk case; they never
+   rewrite the holder field. Honesty rails, printed in the UI below: a
+   claim record is NOT a legal claim or filing and starts no legal clock;
+   a seal proves a record is unchanged — never truth, legality, ownership
+   or identity; tokenization never creates legal title; legal/compliance
+   mapping NOT DONE; nothing here publishes to the public directory; no
+   staking, no on-chain anchoring, no discovery API, no yield figures. */
+var ASSET_WINDOW_DEFAULT=45; /* Challenge window in days — the Pedar-pattern default. It is a labeled setting carried on every claim record, and the claim form lets it be set per claim; it is never hard-coded silently. */
+function assetsAll(){if(!S.assets)S.assets=[];return S.assets}
+function assetById(id){return assetsAll().filter(function(a){return a.id===id})[0]||null}
+function assetNextId(){var n=0;assetsAll().forEach(function(a){var m=/^AST-(\d+)$/.exec(a.id||'');if(m)n=Math.max(n,parseInt(m[1],10))});return 'AST-'+String(n+1).padStart(4,'0')}
+function assetClaimNextId(){var n=0;assetsAll().forEach(function(a){(a.claims||[]).forEach(function(c){var m=/^ACLM-(\d+)$/.exec(c.id||'');if(m)n=Math.max(n,parseInt(m[1],10))})});return 'ACLM-'+String(n+1).padStart(4,'0')}
+function assetTitle(a){var f=a.fields||{};if(a.cls==='land')return 'Land — APN '+f.apn+' ('+f.county+')';if(a.cls==='bond')return 'Bond — '+f.issuer+' · CUSIP '+f.cusip;return 'Freight invoice '+(f.invoice||a.invId||'')}
+function assetSummary(a){var f=a.fields||{};
+ if(a.cls==='land')return 'Land · APN '+f.apn+' · '+f.county+' · owner of record: '+f.owner+(f.deedRef?' · deed ref '+f.deedRef:' · deed reference NOT ON FILE');
+ if(a.cls==='bond')return 'Bond · issuer '+f.issuer+' · CUSIP '+f.cusip+(f.doc?' · source document: '+f.doc:' · source document NOT NAMED — GAP');
+ return 'Freight invoice '+(f.invoice||'')+' · '+(f.client||'')+' · '+money(f.amount||0)+' · invoice seal SHA-256 '+(f.invHash||'')+' · token '+(f.token||'')+' (NOT MINTED ON-CHAIN · NOT LISTED)'}
+async function assetCreate(cls,fields,source,sourceDate){
+ var a={id:assetNextId(),cls:cls,fields:fields,source:source,sourceDate:sourceDate||new Date().toISOString().slice(0,10),status:'UNVERIFIED',disputed:false,holder:null,claims:[],events:[],createdAt:new Date().toISOString(),recId:'',hash:'',invId:''};
+ var rec=await addRec('Asset record',a.id,assetSummary(a)+' · Source: '+source+' ('+a.sourceDate+') · UNVERIFIED · PROSPECT · NOT ANCHORED');
+ a.recId=rec.id;a.hash=rec.hash;
+ a.events.push({kind:'created',at:rec.at,recId:rec.id,hash:rec.hash,text:'Asset record created · UNVERIFIED · source: '+source+' · PROSPECT · NOT ANCHORED'});
+ assetsAll().push(a);save();return a}
+function assetHolderOptions(){
+ var out=[],seen={};
+ var own=null;try{own=(typeof pfOwn==='function')?pfOwn():null}catch(e){}
+ if(own)out.push({kind:'self',key:'__self__',name:own.displayName||'Your vault profile',profileId:own.id||'',profileHash:(own.anchor&&own.anchor.digest)||'',via:'Proof Vault profile'});
+ if(window.FGV&&FGV.cache&&FGV.cache.byLead){Object.keys(FGV.cache.byLead).sort().forEach(function(k){if(k==='__self__')return;var p=FGV.cache.byLead[k];if(!p||seen[k])return;seen[k]=1;out.push({kind:'lead',key:k,name:p.displayName||k,profileId:p.id||'',profileHash:(p.anchor&&p.anchor.digest)||'',via:'Proof Vault profile'})})}
+ Object.keys(S.profiles||{}).sort().forEach(function(k){var p=S.profiles[k];if(!p||!p.hash||seen[k])return;seen[k]=1;var nm=k;try{var l=leadByKey(k);if(l&&l.name)nm=l.name}catch(e){}
+  out.push({kind:'lead',key:k,name:nm,profileId:p.recordId||'',profileHash:p.hash,via:'sealed in-app profile'})});
+ return out}
+function assetEvLines(text){return String(text||'').split('\n').map(function(s){return s.trim()}).filter(Boolean).map(function(s){var p=s.split('|');return {label:((p[0]||'').trim()||'Evidence item'),ref:(p.slice(1).join('|')||'').trim()}})}
+function assetClaimHtml(a,c){
+ var daysLeft=Math.ceil((new Date(c.windowEnds).getTime()-Date.now())/86400000);
+ var h='<div class="card" style="margin-top:8px"><div class="row sb"><b>'+c.id+'</b>'+(c.closeout?'<span class="pill acc">'+esc(c.closeout.state)+'</span>':'<span class="pill bad">UNRESOLVED</span>')+'</div>'
+ +'<div class="t2">Claimant: '+esc(c.claimant)+' · filed '+esc(String(c.filedAt).slice(0,10))+' · sealed as '+esc(c.recId)+' · desk case '+esc(c.deskCaseId||'—')+'</div>'
+ +'<div class="t2">Statement: '+esc(c.statement)+'</div>'
+ +'<div class="t2">Challenge window: '+c.windowDays+' days (Pedar-pattern default, set on this record) · ends '+esc(String(c.windowEnds).slice(0,10))+(c.closeout?'':' · '+(daysLeft>=0?daysLeft+' day(s) left on the record':'window passed — still UNRESOLVED on the record'))+'</div>';
+ if(c.evidence&&c.evidence.length)h+='<div class="t2">Evidence filed with the claim:</div>'+c.evidence.map(function(e){return '<div class="kv"><span>'+esc(e.label)+'</span><b>'+(e.ref?esc(e.ref):'<span class="pill warn">NO REFERENCE — GAP</span>')+'</b></div>'}).join('')+(c.evidenceHash?'<div class="hash">Evidence list SHA-256 '+c.evidenceHash+'</div>':'');
+ else h+='<div class="t2"><span class="pill bad">NO EVIDENCE FILED — GAP</span> The claim stands on the record with no evidence behind it. The gap is shown, never hidden.</div>';
+ if(c.answer){h+='<div class="t2" style="margin-top:6px"><b>Holder answer on the record</b> · '+esc(String(c.answer.at).slice(0,10))+' · sealed as '+esc(c.answer.recId)+'</div><div class="t2">'+esc(c.answer.note)+'</div>'+(c.answer.evidence&&c.answer.evidence.length?c.answer.evidence.map(function(e){return '<div class="kv"><span>'+esc(e.label)+'</span><b>'+(e.ref?esc(e.ref):'<span class="pill warn">NO REFERENCE — GAP</span>')+'</b></div>'}).join(''):'<div class="t2">No evidence filed with the answer — GAP.</div>')}
+ else if(!c.closeout){h+='<details class="fold"><summary>Holder answer — seal a response onto this claim</summary>'
+  +'<label class="fld"><span>Answer</span><textarea id="ast-a-note-'+a.id+'-'+c.id+'" rows="2" placeholder="The holder\u2019s answer, in plain words"></textarea></label>'
+  +'<label class="fld"><span>Evidence — one per line: label | document name or hash</span><textarea id="ast-a-ev-'+a.id+'-'+c.id+'" rows="2" placeholder="Deed page 4 | county recorder copy, book 221 p. 18"></textarea></label>'
+  +'<div class="acts"><button class="btn p sm" data-act="astAnswer" data-id="'+a.id+'" data-cid="'+c.id+'">Seal the answer</button></div></details>'}
+ if(!c.closeout){h+='<div class="acts" style="margin-top:8px"><span class="t2" style="align-self:center">Close out on the record:</span><button class="btn sm" data-act="astClose" data-id="'+a.id+'" data-cid="'+c.id+'" data-st="UPHELD ON THE RECORD">Upheld on the record</button><button class="btn sm" data-act="astClose" data-id="'+a.id+'" data-cid="'+c.id+'" data-st="ANSWERED ON THE RECORD">Answered on the record</button><button class="btn sm" data-act="astClose" data-id="'+a.id+'" data-cid="'+c.id+'" data-st="UNRESOLVED">Leave unresolved</button></div>'
+  +'<div class="t2">A close-out is a statement about this record only. It decides nothing in law, transfers nothing, and the doubt stays visible either way.</div>'}
+ else h+='<div class="t2" style="margin-top:6px">Closed out '+esc(String(c.closeout.at).slice(0,10))+' · sealed as '+esc(c.closeout.recId)+' · '+esc(c.closeout.state)+' — a statement about this record only, not a legal outcome.</div>';
+ return h+'</div>'}
+function assetCardHtml(a){
+ var f=a.fields||{},opts=assetHolderOptions();
+ var h='<div class="card"><div class="row sb"><b>'+a.id+' · '+esc(assetTitle(a))+'</b><span><span class="pill acc">'+(a.cls==='land'?'Land':a.cls==='bond'?'Bond':'Freight invoice')+'</span> <span class="pill warn">'+esc(a.status)+'</span> <span class="pill">PROSPECT · NOT ANCHORED</span>'+(a.disputed?' <span class="pill bad">CLAIM FILED · DISPUTED</span>':'')+'</span></div>';
+ if(a.cls==='land')h+=kvRow('APN',esc(f.apn))+kvRow('County',esc(f.county))+kvRow('Owner of record',esc(f.owner))+kvRow('Deed reference',f.deedRef?esc(f.deedRef):'<span class="pill warn">NOT ON FILE — GAP</span>');
+ if(a.cls==='bond')h+=kvRow('Issuer',esc(f.issuer))+kvRow('CUSIP',esc(f.cusip))+kvRow('Source document',f.doc?esc(f.doc):'<span class="pill warn">NOT NAMED — GAP</span>');
+ if(a.cls==='invoice')h+=kvRow('Invoice',esc(f.invoice||''))+kvRow('Client',esc(f.client||''))+kvRow('Amount',money(f.amount||0))+kvRow('Invoice seal','SHA-256 '+esc(f.invHash||''))+kvRow('Token record',esc(f.token||'')+' · NOT MINTED ON-CHAIN · NOT LISTED');
+ h+=kvRow('Source',esc(a.source)+' · '+esc(a.sourceDate))+kvRow('Asset record',esc(a.recId)+' · SHA-256 '+esc(String(a.hash||'').slice(0,16))+'…');
+ if(a.holder){h+='<div class="t2" style="margin-top:6px"><b>Holder on record:</b> '+esc(a.holder.name)+' · profile ID '+(a.holder.profileId?esc(a.holder.profileId):'not on file')+' · profile SHA-256 '+esc(String(a.holder.profileHash||'').slice(0,16))+'… · attached '+esc(String(a.holder.at||'').slice(0,10))+' ('+esc(a.holder.recId)+')</div><div class="t2">The asset names the holder profile, and a credential naming this asset is sealed on that profile — both directions, on the record. Naming a holder here does not transfer or prove ownership.</div>'}
+ else{h+='<div class="t2" style="margin-top:6px"><b>No holder attached.</b> Attach the holder\u2019s cryptographic profile — the asset will name its profile ID + hash, and a credential naming this asset seals onto the profile.</div>'
+  +(opts.length?'<div class="row2"><label class="fld" style="margin:0"><span>Holder profile</span><select id="ast-hold-'+a.id+'" class="inp">'+opts.map(function(o,i){return '<option value="'+i+'">'+esc(o.name)+' · '+esc(o.via)+' · '+(o.profileId?esc(String(o.profileId).slice(0,18)):'no ID on file')+'</option>'}).join('')+'</select></label><div class="acts" style="margin:0;align-self:end"><button class="btn p sm" data-act="astAttach" data-id="'+a.id+'">Attach holder</button></div></div>':'<div class="t2">No cryptographic profile exists yet to attach — build one in the profile builder (or save your own profile) and it can be named here. Nothing is attached by guessing.</div>')}
+ h+='<details class="fold"><summary>File a claim against this asset</summary>'
+ +'<div class="t2">A claim is a sealed record against this asset, with a desk case under \u201cAsset ownership / transfer claim.\u201d <b>A claim record is NOT a legal claim or filing and starts no legal clock.</b> Filing flags the asset CLAIM FILED · DISPUTED; the holder on record is never rewritten by a claim.</div>'
+ +'<div class="row2"><label class="fld" style="margin:0"><span>Claimant *</span><input id="ast-c-name-'+a.id+'" class="inp" placeholder="Who is claiming"></label><label class="fld" style="margin:0"><span>Challenge window (days) — Pedar-pattern default '+ASSET_WINDOW_DEFAULT+', set per claim</span><input id="ast-c-win-'+a.id+'" class="inp" type="number" min="1" step="1" value="'+ASSET_WINDOW_DEFAULT+'"></label></div>'
+ +'<label class="fld"><span>Statement *</span><textarea id="ast-c-stmt-'+a.id+'" rows="2" placeholder="What is being challenged — e.g. the transfer on (date) was not made by the owner of record"></textarea></label>'
+ +'<label class="fld"><span>Evidence — one per line: label | document name or hash</span><textarea id="ast-c-ev-'+a.id+'" rows="2" placeholder="Deed chain | county recorder printout 2026-12-30"></textarea></label>'
+ +'<div class="acts"><button class="btn p sm" data-act="astClaim" data-id="'+a.id+'">File the claim on the record</button></div></details>';
+ (a.claims||[]).forEach(function(c){h+=assetClaimHtml(a,c)});
+ if(a.events&&a.events.length)h+='<div class="t2" style="margin-top:8px;letter-spacing:.1em"><b>EVENTS — EVERY ONE SEALED</b></div>'+a.events.slice().reverse().map(function(e){return '<div class="t2">'+esc(String(e.at).slice(0,10))+' · '+esc(e.text)+' <span class="hash" style="display:inline">'+esc(e.recId)+'</span></div>'}).join('');
+ return h+'</div>'}
+function assetRecordsHtml(){
+ var h='<div class="card"><b>Asset Records — land, bonds and freight invoices, held as sealed Vault records.</b>'
+ +'<div class="t2" style="margin-top:4px">Every asset record is created the way a business profile is: a canonical record, sealed with SHA-256 into the chain above (PROSPECT · NOT ANCHORED). Entries are manual, from the source you cite, and every one lands <b>UNVERIFIED</b> with its source and date. No discovery service is connected — no parcel API, no bond screener — and <b>no yield or return figure is shown for any asset, ever</b>.</div>'
+ +'<div class="t2" style="margin-top:4px"><b>The rails, in plain words:</b> a seal proves a record is unchanged — it does not prove truth, legality, ownership or identity. Tokenization never creates legal title. A claim record is <b>NOT a legal claim or filing</b> and starts no legal clock. Legal / compliance mapping: <b>NOT DONE</b>. Every record here reads NOT ANCHORED · NOT MINTED ON-CHAIN, and nothing in this section is published to the public directory.</div></div>';
+ var unreg=(S.invoices||[]).filter(function(i){return i.sealed&&!assetsAll().some(function(a){return a.invId===i.id})});
+ var regd=(S.invoices||[]).filter(function(i){return i.sealed&&assetsAll().some(function(a){return a.invId===i.id})});
+ h+='<div class="card"><div class="t2" style="letter-spacing:.14em"><b>FREIGHT INVOICES — REGISTER A SEALED INVOICE AS AN ASSET</b></div>'
+ +(unreg.length?unreg.map(function(i){return '<div class="kv"><span>'+esc(i.id)+' · '+esc(i.client||'')+' · '+money(i.amount)+' · sealed '+esc(String(i.sealed.hash||'').slice(0,12))+'…</span><button class="btn p sm" data-act="astRegInv" data-id="'+esc(i.id)+'">Register as asset record</button></div>'}).join(''):'<div class="t2" style="margin-top:4px">'+(regd.length?'Every sealed invoice is registered below.':'No sealed invoices yet — seal an invoice and it can be registered here with one tap.')+'</div>')+'</div>';
+ h+='<div class="card"><div class="t2" style="letter-spacing:.14em"><b>ADD LAND — MANUAL ENTRY, SOURCE CITED</b></div>'
+ +'<div class="row2"><label class="fld" style="margin:0"><span>APN (parcel number) *</span><input id="ast-l-apn" class="inp" placeholder="e.g. 304-78-123"></label><label class="fld" style="margin:0"><span>County *</span><input id="ast-l-county" class="inp" placeholder="e.g. Clark County, NV"></label></div>'
+ +'<div class="row2"><label class="fld" style="margin:0"><span>Owner of record *</span><input id="ast-l-owner" class="inp" placeholder="Exactly as the record names them"></label><label class="fld" style="margin:0"><span>Deed reference</span><input id="ast-l-deed" class="inp" placeholder="Book / page or instrument no."></label></div>'
+ +'<div class="row2"><label class="fld" style="margin:0"><span>Source *</span><input id="ast-l-src" class="inp" placeholder="e.g. County assessor printout"></label><label class="fld" style="margin:0"><span>Source date</span><input id="ast-l-date" class="inp" type="date"></label></div>'
+ +'<div class="acts"><button class="btn p" data-act="astAddLand">Seal land record — UNVERIFIED</button></div></div>';
+ h+='<div class="card"><div class="t2" style="letter-spacing:.14em"><b>ADD A BOND — MANUAL ENTRY, SOURCE CITED</b></div>'
+ +'<div class="t2" style="margin-top:4px">A bond record is a bond you hold or are evaluating, with its disclosure documents as evidence — not a screener. Municipal disclosure lives at EMMA (emma.msrb.org, free); corporate bonds have no free public registry, so the source document you cite is the evidence.</div>'
+ +'<div class="row2"><label class="fld" style="margin:0"><span>Issuer *</span><input id="ast-b-issuer" class="inp" placeholder="e.g. City of Las Vegas, NV"></label><label class="fld" style="margin:0"><span>CUSIP *</span><input id="ast-b-cusip" class="inp" placeholder="9-character CUSIP"></label></div>'
+ +'<div class="row2"><label class="fld" style="margin:0"><span>Source document</span><input id="ast-b-doc" class="inp" placeholder="e.g. Official statement, EMMA filing"></label><label class="fld" style="margin:0"><span>Source date</span><input id="ast-b-date" class="inp" type="date"></label></div>'
+ +'<label class="fld"><span>Source *</span><input id="ast-b-src" class="inp" placeholder="e.g. EMMA disclosure filing"></label>'
+ +'<div class="acts"><button class="btn p" data-act="astAddBond">Seal bond record — UNVERIFIED</button></div></div>';
+ var all=assetsAll();
+ h+='<div class="h2" style="margin-top:14px">Asset records on file ('+all.length+')</div>';
+ h+=all.length?all.slice().reverse().map(assetCardHtml).join(''):'<div class="t2">No asset records yet. Register a sealed invoice above, or enter land or a bond from a cited source.</div>';
+ return h}
+Object.assign(A,{
+ astRegInv:async function(d){var inv=(S.invoices||[]).filter(function(x){return x.id===d.id})[0];if(!inv)return;if(!inv.sealed){toast('Seal the invoice first — only a sealed invoice can be registered as an asset.');return}
+  if(assetsAll().some(function(a){return a.invId===inv.id})){toast(inv.id+' is already registered as an asset record.');return}
+  var a=await assetCreate('invoice',{invoice:inv.id,client:inv.client||'',amount:inv.amount||0,order:inv.order||'',invHash:inv.sealed.hash||'',token:inv.sealed.nft||''},'Freight Greatz sealed invoice '+inv.id,String(inv.sealed.at||inv.at||'').slice(0,10));
+  a.invId=inv.id;save();render();toast(a.id+' — '+inv.id+' registered as an asset record · '+a.recId+' · UNVERIFIED · PROSPECT · NOT ANCHORED.')},
+ astAddLand:async function(){var g=function(i){var e=document.getElementById(i);return e?e.value.trim():''};
+  var apn=g('ast-l-apn'),county=g('ast-l-county'),owner=g('ast-l-owner'),deed=g('ast-l-deed'),src=g('ast-l-src'),dt=g('ast-l-date');
+  if(!apn||!county||!owner||!src){toast('Land needs an APN, a county, the owner of record and a cited source — an entry without a source does not land.');return}
+  var a=await assetCreate('land',{apn:apn,county:county,owner:owner,deedRef:deed},src,dt||undefined);render();toast(a.id+' sealed · '+a.recId+' · UNVERIFIED — the record is on file; nothing about the land is proven by the seal.')},
+ astAddBond:async function(){var g=function(i){var e=document.getElementById(i);return e?e.value.trim():''};
+  var issuer=g('ast-b-issuer'),cusip=g('ast-b-cusip'),doc=g('ast-b-doc'),src=g('ast-b-src'),dt=g('ast-b-date');
+  if(!issuer||!cusip||!src){toast('A bond record needs an issuer, a CUSIP and a cited source — an entry without a source does not land.');return}
+  var a=await assetCreate('bond',{issuer:issuer,cusip:cusip,doc:doc},src,dt||undefined);render();toast(a.id+' sealed · '+a.recId+' · UNVERIFIED — the record is on file; nothing about the bond is proven by the seal.')},
+ astAttach:async function(d){var a=assetById(d.id);if(!a)return;if(a.holder){toast(a.id+' already names a holder on the record.');return}
+  var sel=document.getElementById('ast-hold-'+a.id);var opts=assetHolderOptions();var h=sel?opts[parseInt(sel.value,10)]:null;
+  if(!h){toast('Pick a holder profile first.');return}
+  var rec=await addRec('Asset holder',a.id,'Holder attached · '+a.id+' ('+assetTitle(a)+') names holder profile '+h.name+' · profile ID '+(h.profileId||'not on file')+' · profile SHA-256 '+(h.profileHash||'not on file')+' · PROSPECT · NOT ANCHORED. Naming a holder on this record does not transfer or prove ownership.');
+  a.holder={kind:h.kind,key:h.key,name:h.name,profileId:h.profileId,profileHash:h.profileHash,at:rec.at,recId:rec.id};
+  a.events.push({kind:'holder',at:rec.at,recId:rec.id,hash:rec.hash,text:'Holder attached — '+h.name+' · profile ID '+(h.profileId||'—')+' · SHA-256 '+String(h.profileHash||'').slice(0,16)+'…'});
+  try{var credTitle='Holder of asset record '+a.id+' — '+assetTitle(a);var credNote='Asset '+a.id+' · asset record '+a.recId+' · asset SHA-256 '+a.hash+' · PROSPECT · NOT ANCHORED · this credential names the asset on the holder profile; it does not prove ownership.';
+   if(h.kind==='self'){if(window.FGV&&FGV.sealOwnCredential)await FGV.sealOwnCredential(credTitle,'Proof Vault · Asset Records',credNote)}
+   else if(window.FGV&&FGV.sealRecord){FGV.sealRecord({leadKey:h.key},'credential',credTitle,{issuer:'Proof Vault · Asset Records',note:credNote,assetId:a.id})}}catch(e){}
+  save();render();toast('Holder attached to '+a.id+' both ways — the asset names the profile, and a credential naming the asset is sealed on the profile.')},
+ astClaim:async function(d){var a=assetById(d.id);if(!a)return;var g=function(i){var e=document.getElementById(i+'-'+a.id);return e?e.value.trim():''};
+  var claimant=g('ast-c-name'),statement=g('ast-c-stmt'),ev=assetEvLines(g('ast-c-ev')),win=parseInt(g('ast-c-win'),10);
+  if(!claimant){toast('Name the claimant — a claim with nobody attached is not filed.');return}
+  if(!statement){toast('Write the claim statement — what is being challenged, in plain words.');return}
+  if(!(win>0))win=ASSET_WINDOW_DEFAULT;
+  var ends=new Date(Date.now()+win*86400000).toISOString();
+  var evHash='';if(ev.length)evHash=await sha(ev.map(function(e){return e.label+'|'+e.ref}).join('\n'));
+  var cid=assetClaimNextId();
+  var rec=await addRec('Asset claim',a.id,'Asset claim '+cid+' against '+a.id+' ('+assetTitle(a)+') · claimant '+claimant+' · statement: '+statement.slice(0,300)+' · evidence items: '+ev.length+(evHash?' · evidence list SHA-256 '+evHash:' · NO EVIDENCE FILED — GAP')+' · challenge window '+win+' days (Pedar-pattern default, set on this record) · window ends '+ends.slice(0,10)+' · A claim record is NOT a legal claim or filing and starts no legal clock.');
+  var claim={id:cid,assetId:a.id,claimant:claimant,statement:statement,evidence:ev,evidenceHash:evHash,windowDays:win,windowEnds:ends,status:'UNRESOLVED',filedAt:rec.at,recId:rec.id,hash:rec.hash,answer:null,closeout:null,deskCaseId:''};
+  if(!S.deskCases)S.deskCases=[];
+  var dc={id:mbId('CASE'),type:'Asset ownership / transfer claim',reason:statement.slice(0,200),party:(a.holder?a.holder.name:((a.fields&&a.fields.owner)||(a.fields&&a.fields.issuer)||'')),amount:0,invId:'',assetId:a.id,deadline:ends.slice(0,10),notes:'Asset claim '+claim.id+' against asset record '+a.id+' ('+assetTitle(a)+') · the packet assembles the claim file from the Vault records · a claim record is not a legal filing and starts no legal clock.',opened:new Date().toISOString(),status:'OPEN',check:{}};
+  S.deskCases.push(dc);claim.deskCaseId=dc.id;
+  a.claims.push(claim);a.disputed=true;
+  a.events.push({kind:'claim',at:rec.at,recId:rec.id,hash:rec.hash,text:'Claim '+claim.id+' filed by '+claimant+' · asset flagged CLAIM FILED · DISPUTED · holder on record unchanged · desk case '+dc.id+' opened · window '+win+' days, ends '+ends.slice(0,10)});
+  save();render();toast('Claim '+claim.id+' filed on the record. '+a.id+' is flagged DISPUTED; the holder on record is unchanged. This is a record, not a legal filing.')},
+ astAnswer:async function(d){var a=assetById(d.id);if(!a)return;var c=(a.claims||[]).filter(function(x){return x.id===d.cid})[0];if(!c||c.closeout)return;
+  var ne=document.getElementById('ast-a-note-'+a.id+'-'+c.id),ee=document.getElementById('ast-a-ev-'+a.id+'-'+c.id);
+  var note=ne?ne.value.trim():'';if(!note){toast('Write the holder\u2019s answer first — an empty answer does not seal.');return}
+  var ev=assetEvLines(ee?ee.value:'');
+  var rec=await addRec('Asset claim answer',a.id,'Holder answer to claim '+c.id+' on '+a.id+' ('+assetTitle(a)+') · answer: '+note.slice(0,300)+' · evidence items: '+ev.length+(ev.length?'':' · NO EVIDENCE FILED WITH THE ANSWER — GAP')+' · the answer is sealed as an event on the claim; it changes no field on the asset record.');
+  c.answer={note:note,evidence:ev,at:rec.at,recId:rec.id,hash:rec.hash};
+  a.events.push({kind:'answer',at:rec.at,recId:rec.id,hash:rec.hash,text:'Holder answer sealed on claim '+c.id+' · evidence items: '+ev.length});
+  save();render();toast('Answer sealed on claim '+c.id+' · '+rec.id+'. The claim stays open on the record until it is closed out.')},
+ astClose:async function(d){var a=assetById(d.id);if(!a)return;var c=(a.claims||[]).filter(function(x){return x.id===d.cid})[0];if(!c||c.closeout)return;
+  var st=d.st;if(['UPHELD ON THE RECORD','ANSWERED ON THE RECORD','UNRESOLVED'].indexOf(st)<0)return;
+  var rec=await addRec('Asset claim close-out',a.id,'Claim '+c.id+' on '+a.id+' ('+assetTitle(a)+') closed out: '+st+' · a close-out is a statement about this record only — it decides nothing in law, transfers nothing, and the doubt stays visible.');
+  c.closeout={state:st,at:rec.at,recId:rec.id,hash:rec.hash};c.status=st;
+  if(!a.claims.some(function(x){return !x.closeout}))a.disputed=false;
+  a.events.push({kind:'closeout',at:rec.at,recId:rec.id,hash:rec.hash,text:'Claim '+c.id+' closed out: '+st+(a.disputed?'':' · no open claims remain — DISPUTED flag cleared on the record')});
+  save();render();toast('Claim '+c.id+' closed out: '+st+'. Record only — not a legal outcome.')}
+});
+
 function vVault(){
  var h='<div class="acts" style="margin:6px 0 2px"><button class="btn sm" data-act="nav" data-id="sith">Cloud9</button><button class="btn sm" data-act="nav" data-id="explore">Home</button></div>'+workBannerHtml();
  h+='<div class="h2" style="margin-top:14px">Proof Vault \u2014 records &amp; proof</div>';
@@ -4662,6 +4912,8 @@ function vVault(){
  h+=podVaultHtml()+formsVaultHtml();
  h+=pvComplianceHtml();
  h+=pvHygieneHtml();
+ h+='<div class="h2" style="margin-top:14px">Proof Vault — Asset Records</div>';
+ h+='<div id="au-assets">'+assetRecordsHtml()+'</div>';
  h+='<div class="h2" style="margin-top:14px">Proof Vault \u2014 the workbenches, combined here</div>';
  h+='<div class="card"><b>One engine, four workbenches.</b><div class="t2">Each workbench opens right here, in the app\'s frame \u2014 nothing opens as a separate app. The sealed records at the bottom of this page are the app\'s shared record layer.</div><div class="acts"><button class="btn p sm" data-act="studio" data-id="proof-vault.html" data-t="Proof Vault" data-wb="vault">Proof Vault</button><button class="btn sm" data-act="studio" data-id="oeip-workbench.html" data-t="OEIP Workbench" data-wb="vault">OEIP</button><button class="btn sm" data-act="studio" data-id="modules/tehri.html" data-t="TEHRI Workbench" data-wb="vault">TEHRI</button><button class="btn sm" data-act="studio" data-id="modules/proof-vault-local.html" data-t="Quantum Workbench \u2014 Quantum Sovereign Matrix" data-wb="vault">Quantum Workbench</button></div></div>';
  h+='<div id="au-pv">'+pvPanel()+'</div>';
@@ -5051,6 +5303,33 @@ async function hsCall(opts){opts=opts||{};var cfg=null;try{cfg=window.FG_SUPABAS
  var j=null;try{j=await r.json()}catch(e){}
  if(r.status===404)j={connected:false,sent:false,message:'The HubSpot lane is not deployed on the server yet.'};
  return {r:r,j:j}}
+/* ---------- Server AI lane (Supabase Edge Function "ai") ----------
+   The durable fix for the public site's brain: provider keys live ONLY
+   as function secrets on the server; the function tries the strong
+   models server-side (Gemini -> Groq -> OpenRouter) and the app stops
+   depending on per-device browser keys and browser CORS. NOT CONNECTED
+   until he deploys supabase/functions/ai and adds the secrets (guide:
+   staged-launchers/AI-LANE.txt) — aiCall returns null honestly until
+   then and chatSend falls back to the device lanes. Probed once per
+   session; a 404 or {connected:false} marks it down for the session. */
+var AI_LANE={state:'unknown'};
+async function aiCall(rq){
+ if(AI_LANE.state==='down')return null;
+ var cfg=null;try{cfg=window.FG_SUPABASE?FG_SUPABASE.getConfig():null}catch(e){}
+ if(!cfg||!cfg.url||!cfg.anonKey){AI_LANE.state='down';return null}
+ var ctrl=('AbortController' in window)?new AbortController():null,tm=ctrl?setTimeout(function(){ctrl.abort()},25000):null;
+ try{
+  var h={'apikey':cfg.anonKey,'Authorization':'Bearer '+cfg.anonKey,'content-type':'application/json'};
+  var r=await fetch(cfg.url+'/functions/v1/ai',{method:'POST',headers:h,signal:ctrl?ctrl.signal:undefined,body:JSON.stringify({system:rq.system,temperature:rq.temperature,messages:rq.messages})});
+  if(r.status===404){AI_LANE.state='down';return null}
+  var j=null;try{j=await r.json()}catch(e){}
+  if(j&&j.connected===false){AI_LANE.state='down';return null}
+  if(r.ok&&j&&typeof j.text==='string'&&j.text){AI_LANE.state='ok';return {r:{ok:true,status:200},j:{provider:j.provider||'gemini',model:j.model||'',text:j.text}}}
+  if(r.status===429||(j&&j.limited))return {fail:'Server AI lane hit a free limit — using this device\u2019s lanes for this answer.'};
+  return null;
+ }catch(e){AI_LANE.state='down';return null}
+ finally{if(tm)clearTimeout(tm)}
+}
 function aiErrText(res){var r=res&&res.r,j=res&&res.j;if(!r||!r.status)return 'Could not reach the AI service. Host this app with the site /api folder.';if(r.status===404&&!j)return 'AI service not found. Host this app with the site /api folder.';if(r.status===401)return 'Wrong or missing access code. Enter it in Profile.';if(r.status===429)return 'Too many AI calls too fast — wait a minute and try again.';return (j&&j.message)||('AI request failed (HTTP '+r.status+').')}
 async function loadProviders(){
  if(typeof fgSbOn==='function'&&fgSbOn()){AI.provs={openai:{configured:false},xai:{configured:false},voice:false};AI.err='';await loadModels();renderIf('ai');renderIf('profile');return}
@@ -5058,7 +5337,7 @@ async function loadProviders(){
  await loadModels();renderIf('ai');renderIf('profile')
 }
 async function loadModels(){
- var p=S.ai.provider;if(DEVP[p]){var dm=await devModels(p);AI.models[p]=dm;if(p==='anthropic'&&!dm.length)AI.models[p]=['claude-sonnet-4-5','claude-haiku-4-5','claude-opus-4-5'];if(dm.length&&dm.indexOf(S.ai.model)<0){S.ai.model=(p==='gemini'?dm.filter(function(m){return /flash/.test(m)&&!/lite|8b|think|exp|preview|image|tts|live/.test(m)})[0]:p==='groq'?dm.filter(function(m){return /llama-3\.3-70b/.test(m)})[0]:p==='anthropic'?dm.filter(function(m){return /sonnet/.test(m)})[0]:p==='deepseek'?dm.filter(function(m){return /deepseek-chat/.test(m)})[0]:p==='xai'?dm.filter(function(m){return /^grok-[34]/.test(m)}).sort().pop():null)||dm[0];save()}return}if(!AI.provs||!AI.provs[p]||!AI.provs[p].configured)return;
+ var p=S.ai.provider;if(DEVP[p]){var dm=await devModels(p);AI.models[p]=dm;if(p==='anthropic'&&!dm.length)AI.models[p]=['claude-sonnet-4-5','claude-haiku-4-5','claude-opus-4-5'];if(dm.length&&(dm.indexOf(S.ai.model)<0||isWeakModel(S.ai.model))){var pk=pickStrongModel(p,dm);if(pk&&pk!==S.ai.model){S.ai.model=pk;save()}}return}if(!AI.provs||!AI.provs[p]||!AI.provs[p].configured)return;
  try{var res=await apiAI('/api/ai?models='+p);if(res.r.ok&&res.j&&res.j.models){AI.models[p]=res.j.models;if(!S.ai.model||res.j.models.indexOf(S.ai.model)<0){var pref=p==='openai'?/^gpt-(5|4\.1|4o)(?!.*(audio|realtime|transcribe|tts|image|search|mini-tts))/:/^grok-[34]/;var pick=res.j.models.filter(function(m){return pref.test(m)}).sort().pop()||res.j.models[0];if(AI.provs[p].defaultModel)pick=AI.provs[p].defaultModel;S.ai.model=pick;save()}}}catch(e){}
 }
 function renderIf(v){if(CUR===v||(v==='ai'&&CUR==='sith'))render()}
@@ -5082,7 +5361,7 @@ async function sendMsg(text){
  if(AI.busy)return ''; /* one send in flight at a time — a second tap never stacks a duplicate send */
  var it={role:'user',content:text||'Describe this photo and what it means for freight.',at:Date.now()};if(AI.img){it.img=AI.img;AI.img=null}
  S.chat.push(it);AI.draft='';AI.busy=true;renderIf('ai');scrollChat();
- var rq=buildReq();
+ var rq=buildReq();rq.timeoutMs=12000; /* assistant chat: 12s fail-fast per lane (the ISR discipline) — a dead or slow lane can no longer stall an answer for 45s; the chain moves on and something always answers or says why not */
  if(SYNC.signedIn&&text){try{var fc=await filesApi('context',{q:text});if(fc.r.ok&&fc.j&&fc.j.context)rq.system=(rq.system||'')+'\n\n'+fc.j.context}catch(e){}}
  var out;try{out=await FGAI.chat(rq)}catch(e){out={fail:'Could not reach the AI service. Host this app with the site /api folder.'}}
  AI.busy=false;if(it.img)it.imgSent=true;
@@ -5194,8 +5473,8 @@ function aiSetup(inProfile){
  var srow=function(r){return '<div class="axis"><span style="display:flex;gap:8px;align-items:center"><span style="width:11px;height:11px;border-radius:50%;background:'+dot[r.s]+';flex:none" aria-hidden="true"></span>'+esc(r.n)+'</span><span class="t2" style="text-align:right;max-width:62%">'+esc(r.t)+'</span></div>'};
  var h='<p class="sub">One place to see what works and turn things on. A green dot means a real check passed — never a guess.</p>';
  h+='<div class="h2">Is everything green?</div><div class="card">'+setupRows().map(srow).join('')+'<div class="acts" style="margin-top:8px"><button class="btn p sm" data-act="testAll">Test everything</button></div><div class="t2">Test everything runs the real checks: it loads the Leads Bank with your saved code, runs a real FMCSA lookup, asks HubSpot, and asks each keyed AI brain for its model list. It also reads the microphone permission state (without ever turning the mic on), checks speech recognition, counts browser voices, probes on-device storage, and opens the four embedded originals to prove they answer. Green only appears when a check actually passes.</div></div>';
- h+='<div class="h2">Usage — counted on this device</div><div class="card">'+FREE_ORDER.concat(['deepseek','xai']).map(function(p){var rl=restLeft(p);return '<div class="axis"><span>'+PNAME[p]+'</span><span class="t2">today '+(S.usage.d[p]||0)+' · this month '+(S.usage.m[p]||0)+(rl?' · RESTING ~'+rl+' min (free limit)':'')+'</span></div>'}).join('')+'<div class="t2" style="margin-top:6px">Counted on this device — the app can\u2019t see the providers\u2019 billing dashboards. Model-list tests are not counted as chats ('+S.usage.tests+' test'+(S.usage.tests===1?'':'s')+' run from the Test buttons). Credit guard: if a brain hits its free limit (429), the app says so in plain words, switches to the next keyed free brain, and does not call the limited one again for at least 15 minutes. AI calls happen only when you send or tap — never in the background, and the daily lead jobs make no AI calls. ChatGPT is never used automatically or as a fallback — only when you pick it yourself, and on this hosting its server gate does not exist. DeepSeek and Grok run on your own device keys: in the Cloud 9 roleplay the lanes run Groq → Gemini → OpenRouter first, with DeepSeek and Grok last under a 12-second fail-fast cap (their chat endpoints refuse browser calls, so they can never wedge a send); anywhere else, only when you pick them.</div></div>';
- h+='<div class="h2">AI brains &amp; keys</div><div class="card"><div class="t2">Free first, in this order: Gemini, then Groq, then OpenRouter (free models). If the one you picked has no key or hits its free limit, the chat moves to the next keyed free brain before giving up. Claude (Anthropic) is an extra brain in the picker: it runs only when you pick it, on your own Anthropic key below — Anthropic bills that key per use, and it is never swapped in automatically. DeepSeek and Grok (xAI) also run direct from this device, on your own keys below — they power the Cloud 9 roleplay in your order (DeepSeek → Grok → Gemini) and answer anywhere else only when you pick them. Keys you already saved in the Cloud 9 · AI ISR panel are picked up automatically. On this hosting there is no server AI gate: ChatGPT has no lane here.</div>'+Object.keys(DEVP).map(function(p){return '<label class="fld"><span>'+PNAME[p]+' key</span><input id="key-'+p+'" type="password" autocomplete="off" value="'+esc(devKey(p))+'"></label><div class="acts"><button class="btn sm" data-act="keyTest" data-id="'+p+'">Test '+PNAME[p]+'</button></div>'}).join('')+'<div class="t2">Typed by you. Stored in this browser and — when you are signed in — encrypted in your account vault, so it follows you to your other device. Sent only to that provider. Never put a key in chat.</div></div>';
+ h+='<div class="h2">Usage — counted on this device</div><div class="card">'+FREE_ORDER.concat(['deepseek','xai','ollama']).map(function(p){var rl=restLeft(p);return '<div class="axis"><span>'+PNAME[p]+'</span><span class="t2">today '+(S.usage.d[p]||0)+' · this month '+(S.usage.m[p]||0)+(rl?' · RESTING ~'+rl+' min (free limit)':'')+'</span></div>'}).join('')+'<div class="t2" style="margin-top:6px">Counted on this device — the app can\u2019t see the providers\u2019 billing dashboards. Model-list tests are not counted as chats ('+S.usage.tests+' test'+(S.usage.tests===1?'':'s')+' run from the Test buttons). Credit guard: if a brain hits its free limit (429), the app says so in plain words, switches to the next keyed free brain, and does not call the limited one again for at least 15 minutes. AI calls happen only when you send or tap — never in the background, and the daily lead jobs make no AI calls. ChatGPT is never used automatically or as a fallback — only when you pick it yourself, and on this hosting its server gate does not exist. DeepSeek and Grok run on your own device keys: in the Cloud 9 roleplay the lanes run Groq → Gemini → OpenRouter first, with DeepSeek and Grok last under a 12-second fail-fast cap (their chat endpoints refuse browser calls, so they can never wedge a send); anywhere else, only when you pick them.</div></div>';
+ h+='<div class="h2">AI brains &amp; keys</div><div class="card"><div class="t2">Free first, in this order: Gemini, then Groq, then OpenRouter — each lane on its strongest free model (Gemini\u2019s full Pro/Flash, never the lite; Groq\u2019s GPT-OSS 120B; a saved lite model upgrades itself). If the picked brain has no key or hits its free limit, the chat moves to the next keyed free brain, and the local Ollama lane (below) is the final backstop on this Mac. Claude (Anthropic) is an extra brain in the picker: it runs only when you pick it, on your own Anthropic key below — Anthropic bills that key per use, and it is never swapped in automatically. DeepSeek and Grok (xAI) also run direct from this device, on your own keys below — in the Cloud 9 roleplay the lanes run Groq → Gemini → OpenRouter → DeepSeek → Grok → Local under a 12-second fail-fast cap; anywhere else they answer only when you pick them. Keys you already saved in the Cloud 9 · AI ISR panel are picked up automatically. A server AI lane is also wired (Supabase function \u201Cai\u201D): once it is deployed with the provider keys as server secrets, the chat prefers it and these device keys become the fallback — until then the device lanes carry the chat. ChatGPT has no lane here.</div>'+Object.keys(DEVP).filter(function(p){return p!=='ollama'}).map(function(p){return '<label class="fld"><span>'+PNAME[p]+' key</span><input id="key-'+p+'" type="password" autocomplete="off" value="'+esc(devKey(p))+'"></label><div class="acts"><button class="btn sm" data-act="keyTest" data-id="'+p+'">Test '+PNAME[p]+'</button></div>'}).join('')+'<div class="card" style="margin-top:8px"><div class="row sb"><b>Local — Ollama (this Mac)</b>'+ollamaPill()+'</div><div class="t2">Your abliterated model ('+OLLAMA_MODEL+') served by Ollama on this Mac — no key, no cloud, nothing to run out of. Local 3B — always available on this Mac, lighter than the cloud lanes: drafting and Q&amp;A grade, the backstop when the cloud lanes are down or resting — never the Deep Dive brain. CONNECTED only when a test call from this page actually answers; on your phone it honestly reads NOT REACHABLE.</div><div class="acts"><button class="btn sm" data-act="keyTest" data-id="ollama">Test the local lane</button></div>'+(OLLAMA.why&&OLLAMA.state!=='ok'?'<div class="t2">'+esc(OLLAMA.why)+'</div>':'')+'</div>'+'<div class="t2">Typed by you. Stored in this browser and — when you are signed in — encrypted in your account vault, so it follows you to your other device. Sent only to that provider. Never put a key in chat.</div></div>';
  if(!inProfile)h+='<form id="codeForm" class="row" style="gap:8px;align-items:flex-end;margin-top:10px"><label class="fld grow" style="margin:0"><span>Site access code (unlocks AI, voice and the Leads Bank)</span><input id="pcode" type="password" autocomplete="off" value="'+esc(bankCode())+'"></label><button class="btn p" type="submit">Use</button></form><div class="t2">The same code field also lives in Profile — both write the same place.</div>';
  h+='<div class="h2">Voice</div><div class="card"><label class="fld"><span>Voice source</span><select id="ttsSrc"><option value="browser"'+(S.ai.tts==='browser'?' selected':'')+'>This browser (free, no key)</option><option value="openai"'+(S.ai.tts==='openai'?' selected':'')+'>Server voice (OpenAI, needs key)</option></select></label>'+(S.ai.tts==='openai'?'<label class="fld"><span>Server voice</span><select id="ttsVoice">'+['alloy','echo','fable','onyx','nova','shimmer'].map(function(v){return '<option'+(S.ai.voice===v?' selected':'')+'>'+v+'</option>'}).join('')+'</select></label>':'<label class="fld"><span>Browser voice</span><select id="bvoice"><option value="">Default</option>'+voices.map(function(v){return '<option'+(S.ai.bvoice===v.name?' selected':'')+'>'+esc(v.name)+'</option>'}).join('')+'</select></label>')+'</div>';
  h+='<div class="h2">Map</div><div class="card"><label class="fld"><span>Map size</span><select id="mapSize"><option value="normal"'+(S.ai.mapfs?'':' selected')+'>Normal</option><option value="full"'+(S.ai.mapfs?' selected':'')+'>Start full screen</option></select></label><div class="t2">Start full screen opens the map across the whole screen with the side panel hidden. The Full screen button on the map brings everything back at any time. The default map is the free Esri satellite — no key, no cost.</div><label class="fld"><span>Google Maps key (optional)</span><input id="mapkey-google" type="password" autocomplete="off" value="'+esc(S.gkey||'')+'"></label><label class="fld"><span>Bing Maps key (optional)</span><input id="mapkey-bing" type="password" autocomplete="off" value="'+esc(S.bkey||'')+'"></label><label class="fld"><span>Apple MapKit JS token (JWT, optional)</span><input id="mapkey-apple" type="password" autocomplete="off" value="'+esc(S.akey||'')+'"></label><div class="t2">Map keys save on this device and — when you are signed in — encrypted in your account vault too; the same slots as Profile → Map provider. With a Google or Bing key saved, choose that base map in the map settings and it is used; empty slots change nothing and the free Esri map stays the default. Apple MapKit runs on a signed token (JWT) in its own map engine, so it cannot be a tile layer inside this map — the token is stored here, and the app opens Apple Maps through its navigation links.</div></div>';
@@ -5335,10 +5614,10 @@ function bizProfileExtrasHtml(b){
 var BIZ={phone:'(702) 279-7682',tel:'+17022797682',wa:'https://wa.me/17022797682',maxLb:15000,radiusMi:220};
 var FAQ=[["Who does same-day emergency delivery in Las Vegas?","Freight Greatz dispatches it. Freight Greatz is a Las Vegas freight technology company run by JC Majors, AI Logistics Manager. It keeps emergency delivery carriers on deck: when a client has an emergency delivery — industrial, HVAC, manufacturing, and plant parts, including downtime runs where a missing part has work stopped — a carrier from the network is ready and gets dispatched to handle it, and the job's records are sealed in the Proof Vault. Call or text +1 (702) 279-7682."],["What does Freight Greatz do?","Freight Greatz is a freight technology platform. It builds a cryptographic profile for every business and driver — verified credentials and records sealed with SHA-256 — so trust is earned by receipts, and it connects clean profiles to leads, AI visibility and dispatch work. Freight Greatz also dispatches freight for clients, with emergency delivery carriers on deck: when a client has an emergency delivery, a carrier from the network is ready and gets dispatched to handle it. Drivers and carriers on the platform pick up on-demand, on-the-spot light freight. Every job runs rate confirmation, dispatch, a signed proof of delivery, then the invoice, with the records sealed."],["Where does Freight Greatz deliver?","Freight Greatz is based in Las Vegas, Nevada. Its driver and carrier network covers Las Vegas and about a four-hour driving radius around it, and its dispatch services work nationwide."],["How much weight can Freight Greatz carry?","Light freight only — small loads, up to a 15,000 lb cap, sized to fit comfortably inside the vehicle. If it has to be forced or crammed in, it does not ride: nothing that damages the vehicle or puts wear and tear on it. Freight Greatz does not run semi trucks or 18-wheelers."],["How do I book a delivery?","Call or text the business line, (702) 279-7682, or send the Freight Greatz Quote form in the app. Say the pickup, the delivery address, what the load is and what it weighs, and when it has to be there."],["Does Freight Greatz do airport runs?","Airport drop-offs are by request only. Ask when you call."],["What does Freight Greatz not do?","Freight Greatz does not run semi trucks or 18-wheelers, does not do medical courier work, and does not do general food delivery or general rides. The network runs light freight only, under the 15,000 lb cap — nothing heavy, and nothing that has to be forced or crammed into a vehicle. Airport drop-offs are by request only."],["How does Freight Greatz prove a job was done?","Every job runs rate confirmation, dispatch, a signed proof of delivery, then the invoice. Records are sealed with a SHA-256 cryptographic profile — sealed, NOT ANCHORED, not minted on-chain. The seal proves the record is unchanged; it does not prove a claim is true."]];
 var CONST='Proof of integrity is not proof of the truth, legality, ownership, identity, or enforceability of the underlying claim.';
-var gFreight=L.layerGroup().addTo(map),gCarr=L.layerGroup().addTo(map),gHub=L.layerGroup(),gDens=L.layerGroup(),gRadius=L.layerGroup().addTo(map),gTraccar=L.layerGroup().addTo(map);
+var gFreight=L.layerGroup().addTo(map),gCarr=L.layerGroup().addTo(map),gHot=L.layerGroup().addTo(map),gHub=L.layerGroup(),gDens=L.layerGroup(),gRadius=L.layerGroup().addTo(map),gTraccar=L.layerGroup().addTo(map);
 L.circle(HUB,{radius:BIZ.radiusMi*1609.34,color:'#7C5CFC',weight:1.5,dashArray:'6 8',fill:false,interactive:false}).addTo(gRadius);
 L.marker([HUB[0]+BIZ.radiusMi/69,HUB[1]],{icon:L.divIcon({className:'fg-ic',html:'<span class="lbl big">4-hour service radius (straight-line estimate, about '+BIZ.radiusMi+' mi)</span>',iconSize:[260,16],iconAnchor:[130,8]}),interactive:false}).addTo(gRadius);
-LAYERS.freight={g:gFreight,on:true,label:'Freight',dot:'#3DB8F5'};LAYERS.carriers={g:gCarr,on:true,label:'Carriers',dot:'#12B886'};LAYERS.hubs={g:gHub,on:false,label:'Hubs',dot:'#7C5CFC'};LAYERS.density={g:gDens,on:false,label:'Freight density',dot:'#C69A51'};LAYERS.radius={g:gRadius,on:true,label:'Service radius',dot:'#7C5CFC'};LAYERS.traccar={g:gTraccar,on:true,label:'Traccar devices',dot:'#F59F00'};
+LAYERS.freight={g:gFreight,on:true,label:'Freight',dot:'#3DB8F5'};LAYERS.carriers={g:gCarr,on:true,label:'Carriers',dot:'#12B886'};LAYERS.hotloads={g:gHot,on:true,label:'Hot loads',dot:'#e8590c'};LAYERS.hubs={g:gHub,on:false,label:'Hubs',dot:'#7C5CFC'};LAYERS.density={g:gDens,on:false,label:'Freight density',dot:'#C69A51'};LAYERS.radius={g:gRadius,on:true,label:'Service radius',dot:'#7C5CFC'};LAYERS.traccar={g:gTraccar,on:true,label:'Traccar devices',dot:'#F59F00'};
 IC.spark='<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/>';IC.user='<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>';
 FL.stat={open:true,claimed:true,transit:true,done:false};
 function mapLoads(){return S.loads.filter(function(l){var i=stIdx(l.status);var k=i<=3?'open':i<=6?'claimed':i===7?'transit':'done';if(!FL.stat[k])return false;if(FL.equip.length&&FL.equip.indexOf(l.equip)<0)return false;return rangeOk(l)})}
@@ -5703,8 +5982,8 @@ function vCompany(){
 /* ---------- dispatch (orders plus freight) ---------- */
 function vDispatchAll(){var acc=S.loads.filter(function(l){return l.status==='ACCEPTED'||l.status==='DISPATCHED'});return vDispatchOrders()+'<div class="h2">Freight loads to dispatch ('+acc.length+')</div>'+(acc.length?acc.map(myLoadCard).join(''):"<div class='t2'>Accepted freight loads appear here.</div>")+triDispatchHtml()}
 /* ---------- AI: device-key providers ---------- */
-var DEVP={gemini:'Gemini',groq:'Groq',openrouter:'OpenRouter',anthropic:'Claude',deepseek:'DeepSeek',xai:'Grok'};
-var PNAME={openai:'ChatGPT',xai:'Grok',gemini:'Google Gemini',groq:'Groq',openrouter:'OpenRouter',anthropic:'Claude',deepseek:'DeepSeek'};
+var DEVP={gemini:'Gemini',groq:'Groq',openrouter:'OpenRouter',anthropic:'Claude',deepseek:'DeepSeek',xai:'Grok',ollama:'Ollama'};
+var PNAME={openai:'ChatGPT',xai:'Grok',gemini:'Google Gemini',groq:'Groq',openrouter:'OpenRouter',anthropic:'Claude',deepseek:'DeepSeek',ollama:'Local — Ollama (this Mac)'};
 function devKey(p){
  var k=(S.keys&&S.keys[p])||'';
  if(!k){try{
@@ -5714,7 +5993,62 @@ function devKey(p){
  }catch(e){}}
  return k;
 }
+/* ---------- strongest-model picker (rewire, 2027-01-01) ----------
+   One picker for every device lane, used by loadModels, chatSend and
+   ddLaneChat. Preference-with-confirmation: a preferred id is only ever
+   chosen when the provider's OWN live model list (fetched with his key)
+   actually contains it — never from memory. Preferences came from the
+   2027-01-01 lane consult (each lane naming its own strongest free model)
+   cross-checked against the live /models lists pulled the same night
+   (~/workspace/greatz-ai-rewire-consult-2027-01-01.md):
+   - Gemini: gemini-2.5-pro (full, free via AI Studio) -> 3.5-flash ->
+     2.5-flash. A saved lite model is upgraded automatically (isWeakModel).
+   - Groq: openai/gpt-oss-120b -> qwen/qwen3.8-27b -> gpt-oss-20b. The old
+     picker hunted llama-3.3-70b, which is NOT on the current Groq list,
+     and fell back to the first listed model — a Whisper SPEECH model.
+     Speech/guard models are now excluded by construction.
+   - OpenRouter: the lane's own picks (gemini-2.5-flash:free, deepseek-r1:free)
+     -> the biggest confirmed free models -> any :free model. The old code
+     took ms[0], whatever OpenRouter happened to list first. */
+function isWeakModel(m){return /lite|\bmini\b|8b|haiku/i.test(String(m||''))}
+function pickStrongModel(p,ms){
+ if(!ms||!ms.length)return '';
+ var pref={gemini:['gemini-2.5-pro','gemini-3.5-flash','gemini-2.5-flash','gemini-flash-latest','gemini-pro-latest'],groq:['openai/gpt-oss-120b','qwen/qwen3.8-27b','openai/gpt-oss-20b'],openrouter:['google/gemini-2.5-flash:free','deepseek/deepseek-r1:free','nvidia/nemotron-3-ultra-550b-a55b:free','z-ai/glm-5.3:free','google/gemma-4-31b-it:free'],deepseek:['deepseek-chat']}[p]||[];
+ for(var i=0;i<pref.length;i++)if(ms.indexOf(pref[i])>=0)return pref[i];
+ if(p==='gemini'){var f=ms.filter(function(m){return /flash/.test(m)&&!/lite|8b|think|exp|preview|image|tts|live/.test(m)})[0];if(f)return f}
+ if(p==='groq'){var g=ms.filter(function(m){return /llama-3\.3-70b/.test(m)})[0];if(g)return g;g=ms.filter(function(m){return !/whisper|orpheus|prompt-guard|safeguard/i.test(m)})[0];if(g)return g}
+ if(p==='openrouter'){var o=ms.filter(function(m){return /:free$/.test(m)})[0];if(o)return o}
+ if(p==='anthropic'){var a=ms.filter(function(m){return /sonnet/.test(m)})[0];if(a)return a}
+ if(p==='xai'){var x=ms.filter(function(m){return /^grok-[34]/.test(m)}).sort().pop();if(x)return x}
+ return ms[0]||''
+}
+/* ---------- Local lane: Ollama on this Mac (abliterated model) ----------
+   His own machine, his own model: huihui_ai/llama3.2-abliterate:3b served
+   by Ollama at http://localhost:11434/v1 (OpenAI-compatible, no key).
+   CONNECTED only after a real test call from THIS page succeeds
+   (ollamaModels below) — otherwise NOT REACHABLE with the reason family
+   stated. It is the can't-run-out-of-credits backstop: last in the
+   failover, never a Deep Dive lane (3B = drafting/Q&A grade). The lane
+   only answers when this device is his Mac with Ollama running and the
+   site origin allowed (OLLAMA_ORIGINS) — on any other device it honestly
+   reads NOT REACHABLE. */
+var OLLAMA_BASE='http://localhost:11434/v1',OLLAMA_MODEL='huihui_ai/llama3.2-abliterate:3b';
+var OLLAMA={state:'unknown',why:''};
+async function ollamaModels(){
+ var ctrl=('AbortController' in window)?new AbortController():null,tm=ctrl?setTimeout(function(){ctrl.abort()},3500):null;
+ try{
+  var r=await fetch(OLLAMA_BASE+'/models',{signal:ctrl?ctrl.signal:undefined});
+  if(!r.ok){OLLAMA.state='down';OLLAMA.why='Ollama answered HTTP '+r.status+' on this device.';return []}
+  var j=await r.json();var ids=(j.data||[]).map(function(m){return m.id});
+  if(ids.indexOf(OLLAMA_MODEL)<0){OLLAMA.state='nomodel';OLLAMA.why='Ollama is running on this device, but the abliterated model ('+OLLAMA_MODEL+') is not pulled on it.';return ids}
+  OLLAMA.state='ok';OLLAMA.why='';return ids;
+ }catch(e){OLLAMA.state='down';OLLAMA.why='Ollama is not reachable from this page — this device may not be the Mac, Ollama may not be running, or the browser blocked the local call (origin not allowed).';return []}
+ finally{if(tm)clearTimeout(tm)}
+}
+function ollamaPill(){if(OLLAMA.state==='ok')return '<span class="pill good">CONNECTED (tested)</span>';if(typeof AUTOTEST!=='undefined'&&AUTOTEST.ollama==='testing')return '<span class="pill">TESTING…</span>';if(OLLAMA.state==='down'||OLLAMA.state==='nomodel')return '<span class="pill bad">NOT REACHABLE</span>';return '<span class="pill">NOT TESTED</span>'}
+async function ollamaProbe(){await ollamaModels();return OLLAMA.state}
 async function devModels(p){
+ if(p==='ollama')return ollamaModels();
  var k=devKey(p);if(!k)return [];
  var ctrl=('AbortController' in window)?new AbortController():null,tm=ctrl?setTimeout(function(){ctrl.abort()},12000):null,sg=ctrl?ctrl.signal:undefined;
  try{
@@ -5724,8 +6058,20 @@ async function devModels(p){
  }catch(e){AI.err=PNAME[p]+': '+e.message;return []}finally{if(tm)clearTimeout(tm)}
 }
 async function devChat(req){
- var p=req.provider,k=devKey(p);if(!k)return {r:{ok:false,status:401},j:{message:PNAME[p]+' key not set. Enter it in Profile → AI setup. It stays on this device.'}};
+ var p=req.provider;
  var tmo=req.timeoutMs||45000,ctrl=('AbortController' in window)?new AbortController():null,tm=ctrl?setTimeout(function(){ctrl.abort()},tmo):null,sg=ctrl?ctrl.signal:undefined;
+ if(p==='ollama'){
+  /* Local lane: no key, no cloud — Ollama on this Mac, OpenAI-compatible. */
+  try{
+   var omsgs=[{role:'system',content:req.system}].concat(req.messages.map(function(m){if(typeof m.content==='string')return {role:m.role,content:m.content};return {role:m.role,content:m.content.map(function(c){return c.type==='text'?c.text:''}).join(' ')}}));
+   var ro=await fetch(OLLAMA_BASE+'/chat/completions',{method:'POST',headers:{'content-type':'application/json'},signal:sg,body:JSON.stringify({model:OLLAMA_MODEL,messages:omsgs,temperature:req.temperature})});
+   var jo=await ro.json().catch(function(){return null});
+   if(!ro.ok)return {r:{ok:false,status:ro.status},j:{message:(jo&&jo.error&&jo.error.message)||'Ollama error'}};
+   var otx=jo&&(((jo.choices||[])[0]||{}).message||{}).content;if(!otx)return {r:{ok:false,status:502},j:{message:'Ollama returned no text.'}};
+   return {r:{ok:true,status:200},j:{provider:p,model:OLLAMA_MODEL,text:otx}}
+  }catch(e){return {r:{ok:false,status:0},j:{message:(ctrl&&ctrl.signal.aborted)?('Ollama timed out after '+Math.round(tmo/1000)+'s — lane skipped.'):('Could not reach Ollama on this device: '+e.message)}}}finally{if(tm)clearTimeout(tm)}
+ }
+ var k=devKey(p);if(!k)return {r:{ok:false,status:401},j:{message:PNAME[p]+' key not set. Enter it in Profile → AI setup. It stays on this device.'}};
  try{
   if(p==='gemini'){
    var contents=req.messages.map(function(m){var parts=[];if(typeof m.content==='string')parts.push({text:m.content});else m.content.forEach(function(c){if(c.type==='text')parts.push({text:c.text});else{var mm=/^data:(.+?);base64,(.*)$/.exec(c.image_url.url);if(mm)parts.push({inlineData:{mimeType:mm[1],data:mm[2]}})}});return {role:m.role==='assistant'?'model':'user',parts:parts}});
@@ -5787,6 +6133,21 @@ function retryMs(res){
      rate-limited provider is rested by the credit guard in chatSend
      and the next free lane answers — never a retry loop, never a
      scripted or fake reply.
+   - Strongest free model per lane (rewire, 2027-01-01): pickStrongModel
+     defaults each lane to its strongest confirmed free model (Gemini
+     Pro/Flash full, never lite; Groq GPT-OSS 120B) and upgrades a saved
+     lite model on its own. Preference-with-confirmation only: a model
+     id is chosen solely when the provider's live list contains it.
+   - Server lane (Supabase Edge Function "ai", aiCall): when deployed
+     with provider secrets, non-roleplay chat prefers it — the strong
+     models answer server-side and the device keys become the fallback.
+     Until deployed it reports NOT CONNECTED honestly and changes
+     nothing.
+   - Local lane (Ollama on his Mac, provider "ollama"): the abliterated
+     llama3.2 3B at localhost:11434 — no key, no credits to run out of.
+     Last in every failover (the backstop), drafting/Q&A grade only,
+     never a Deep Dive lane, CONNECTED only after a real test call from
+     the page succeeds.
    - Claude (Anthropic) is an optional device-key lane: it runs only when
      the user picks it in the chat, never as an automatic fallback.
    - DeepSeek and Grok run direct from the device on the user's own keys
@@ -5819,9 +6180,13 @@ var FGAI={
 async function chatSend(rq){
  var tried=[];
  async function attempt(p,model){
-  if(DEVP[p]&&!model){
+  if(DEVP[p]&&(!model||isWeakModel(model))){
+   /* No model chosen, or the chosen one is a lite/mini variant: run the
+      lane on its strongest confirmed free model instead. This is the
+      direct cure for "the chat rides Gemini lite" — a weak saved model
+      can no longer stick. A deliberately picked full model is kept. */
    var ms=(AI.models[p]&&AI.models[p].length)?AI.models[p]:await devModels(p);AI.models[p]=ms;
-   model=(p==='gemini'?ms.filter(function(m){return /flash/.test(m)&&!/lite|8b|think|exp|preview|image|tts|live/.test(m)})[0]:p==='groq'?ms.filter(function(m){return /llama-3\.3-70b/.test(m)})[0]:p==='deepseek'?ms.filter(function(m){return /deepseek-chat/.test(m)})[0]:p==='xai'?ms.filter(function(m){return /^grok-[34]/.test(m)}).sort().pop():null)||ms[0]||''
+   var pk=pickStrongModel(p,ms);if(pk)model=pk;
   }
   var q={provider:p,model:model||'',system:rq.system,temperature:rq.temperature,messages:rq.messages,timeoutMs:rq.timeoutMs};
   var res;try{res=DEVP[p]?await devChat(q):await apiAI('/api/ai',{method:'POST',body:q})}catch(e){res={r:{ok:false,status:0},j:null}}
@@ -5843,15 +6208,31 @@ async function chatSend(rq){
     refuse browser calls (CORS) and must never wedge a send. Only keyed,
     non-resting lanes are tried. Everywhere else the picked brain goes
     first, then the free order. */
- var rpMode=rq.persona==='cloud9'&&(sel==='gemini'||sel==='groq'||sel==='openrouter'||sel==='deepseek'||sel==='xai');
+ var rpMode=rq.persona==='cloud9'&&(sel==='gemini'||sel==='groq'||sel==='openrouter'||sel==='deepseek'||sel==='xai'||sel==='ollama');
  if(rpMode)rq.timeoutMs=12000;
- var order=rpMode?['groq','gemini','openrouter','deepseek','xai']:[sel].concat(FREE_ORDER.filter(function(p){return p!==sel}));
- for(var i=0;i<order.length;i++){
-  var p=order[i];if(!devKey(p))continue;if(restLeft(p)>0){tried.push(PNAME[p]+' is resting (free limit) — about '+restLeft(p)+' min left');continue}
-  var got=await attempt(p,order[i]===sel?rq.model:'');
-  if(got){if(got.p!==sel)toast(rpMode?('Answered by '+PNAME[got.p]+' — roleplay order: Groq → Gemini → OpenRouter → DeepSeek → Grok (12s fail-fast).'):(PNAME[sel]+' could not answer — switched to '+PNAME[got.p]+'.'));return got}
+ /* Server lane first (never in roleplay — the cleaned device-lane order
+    owns that path): when the Supabase "ai" function is deployed with
+    provider secrets, it answers with the strong models server-side and
+    the per-device browser keys become the fallback instead of the front
+    line. Until he deploys it, aiCall reports NOT CONNECTED honestly and
+    the device lanes below carry the chat exactly as before. */
+ if(!rpMode&&DEVP[sel]){
+  var sv=await aiCall(rq);
+  if(sv&&sv.r&&sv.r.ok&&sv.j&&typeof sv.j.text==='string')return {res:sv,p:sv.j.provider||'gemini'};
+  if(sv&&sv.fail)tried.push(sv.fail);
  }
- if(!order.some(function(p){return devKey(p)}))return {fail:'No AI brain has a key on this device yet. Add a Gemini, Groq or OpenRouter key in Profile → AI setup — all three have free tiers — or a DeepSeek / Grok key for the roleplay lanes, or a Claude (Anthropic) key and pick Claude. Nothing was sent.'};
+ if(OLLAMA.state==='unknown')await ollamaProbe();
+ var order=rpMode?['groq','gemini','openrouter','deepseek','xai','ollama']:[sel].concat(FREE_ORDER.filter(function(p){return p!==sel}));
+ if(order.indexOf('ollama')<0)order.push('ollama');
+ for(var i=0;i<order.length;i++){
+  var p=order[i];
+  if(p==='ollama'){if(OLLAMA.state!=='ok'){tried.push('Local Ollama: NOT REACHABLE — '+OLLAMA.why);continue}}
+  else if(!devKey(p))continue;
+  if(p!=='ollama'&&restLeft(p)>0){tried.push(PNAME[p]+' is resting (free limit) — about '+restLeft(p)+' min left');continue}
+  var got=await attempt(p,order[i]===sel?rq.model:'');
+  if(got){if(got.p!==sel)toast(rpMode?('Answered by '+PNAME[got.p]+' — roleplay order: Groq → Gemini → OpenRouter → DeepSeek → Grok → Local (12s fail-fast).'):(PNAME[sel]+' could not answer — switched to '+PNAME[got.p]+'.'));return got}
+ }
+ if(!order.some(function(p){return p==='ollama'?OLLAMA.state==='ok':devKey(p)}))return {fail:'No AI brain has a key on this device yet. Add a Gemini, Groq or OpenRouter key in Profile → AI setup — all three have free tiers — or a DeepSeek / Grok key for the roleplay lanes, or a Claude (Anthropic) key and pick Claude. Nothing was sent.'};
  return {fail:'No AI brain could answer right now. '+tried.join(' · ')}
 }
 /* ---------- Setup status board: real checks only, green only on a real pass ---------- */
@@ -5871,6 +6252,7 @@ function setupRows(){
   else if(k)rows.push({s:'a',n:PNAME[p]+' (free)',t:'Key saved on this device — not tested yet. Press "Test everything".'});
   else rows.push({s:'x',n:PNAME[p]+' (free)',t:'No key on this device. Add one below — the '+PNAME[p]+' free tier is enough.'})
  });
+ rows.push(OLLAMA.state==='ok'?{s:'g',n:'Local — Ollama (this Mac)',t:'CONNECTED — the abliterated model ('+OLLAMA_MODEL+') answered a real test call from this page. The backstop lane: no credits to run out of, drafting/Q&A grade.'}:(OLLAMA.state==='down'||OLLAMA.state==='nomodel')?{s:'x',n:'Local — Ollama (this Mac)',t:'NOT REACHABLE — '+OLLAMA.why}:{s:'a',n:'Local — Ollama (this Mac)',t:'Not tested yet — "Test everything" probes Ollama on this device. It only answers on the Mac with Ollama running.'});
  rows.push(P?(P.openai.configured?{s:'a',n:'ChatGPT (server, paid)',t:'A key is on the server. Paid — the app only uses it when you pick ChatGPT yourself. Never automatic, never a fallback.'}:{s:'x',n:'ChatGPT (server, paid)',t:'No key on the server. Not needed — the free brains above are the working path.'}):{s:'a',n:'ChatGPT (server, paid)',t:'Not checked yet — "Test everything" asks the server.'});
  rows.push(window.speechSynthesis?{s:'g',n:'Browser voice (free)',t:'This browser can speak replies out loud. Voice source below should say "This browser".'}:{s:'x',n:'Browser voice (free)',t:'This browser has no speech built in. Replies stay on screen.'});
  rows.push(S.ai.tts==='browser'?{s:'g',n:'Voice source',t:'Set to "This browser" — the free voice that works with no key.'}:{s:'a',n:'Voice source',t:'Set to the server voice, which needs a paid OpenAI key on the server. Switch it to "This browser" below for the free voice.'});
@@ -6743,6 +7125,7 @@ async function testEverything(){
  if((fgSbOn()?SYNC.signedIn:bankCode())&&!L2.live)jobs.push(connectLeads(bankCode()));
  if(!V.res&&!V.list)jobs.push((async function(){await doVerify('name','FedEx');if(V.err){SETUPCHK.fmcsaErr=V.err}})());
  FREE_ORDER.forEach(function(p){if(devKey(p))jobs.push((async function(){SETUPCHK[p]='testing';AI.err='';var ms=[];try{ms=await devModels(p)}catch(e){AI.err=e.message}if(ms&&ms.length){SETUPCHK[p]='ok';S.usage.tests++;save()}else{SETUPCHK[p]='fail';SETUPCHK[p+'Err']=AI.err||(PNAME[p]+' did not answer.')}})())});
+ jobs.push((async function(){await ollamaProbe();S.usage.tests++})());
  jobs.push((async function(){SETUPCHK.micPerm='unknown';if(navigator.permissions&&navigator.permissions.query){try{var pq=await navigator.permissions.query({name:'microphone'});SETUPCHK.micPerm=pq.state}catch(e){}}})());
  jobs.push((async function(){if(!window.speechSynthesis){SETUPCHK.voices=0;return}var n=speechSynthesis.getVoices().length;if(!n){await new Promise(function(res){var done=false;function fin(){if(done)return;done=true;res()}if(speechSynthesis.addEventListener)speechSynthesis.addEventListener('voiceschanged',fin);setTimeout(fin,1500)});n=speechSynthesis.getVoices().length}SETUPCHK.voices=n})());
  jobs.push((async function(){var files={'Cloud 9 \u00b7 AI ISR':'cloud9-isr.html','Proof Vault':'proof-vault.html','OEIP Workbench':'oeip-workbench.html','TEHRI':'modules/tehri.html'};var out={};await Promise.all(Object.keys(files).map(async function(k){try{var r=await fetch(files[k],{method:'GET',cache:'no-store'});out[k]=!!r.ok}catch(e){out[k]=false}}));SETUPCHK.emb=out})());
@@ -6933,10 +7316,14 @@ function aeoReport(r){const F={};(r.findings||[]).forEach(f=>F[f.id]=f);const da
  return h}
 
 /* ---------- shared helpers for the ported surfaces ---------- */
-var MB={engines:null,lastReport:'',miRows:null,miMsg:'',clientText:'',buyerCalc:null,trcMsg:'',trcDevices:null,deskInv:''};
+var MB={engines:null,lastReport:'',miRows:null,miMsg:'',clientText:'',buyerCalc:null,trcMsg:'',trcDevices:null,deskInv:'',aeoDraft:null,aeoFormKey:null};
 function mbId(p){return p+'-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(16).slice(2,6).toUpperCase()}
 async function mbApi(path,body){var r=await fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})});var j=null;try{j=await r.json()}catch(e){}return {status:r.status,json:j||{}}}
 function mbHostOf(s){try{return new URL(/^https?:\/\//i.test(s)?s:'https://'+s).hostname}catch(e){return ''}}
+/* Display-only domain for the audit form: the lead's recorded website,
+   shown as the bare domain (scheme/www stripped). The record itself is
+   never changed by this; an empty website on record stays empty. */
+function aeoDomainOf(web){return mbHostOf(web||'').replace(/^www\./,'')}
 function mbProfileFor(url,name){
  var uh=mbHostOf(url||''),pick=null;
  (S.bizProfiles||[]).forEach(function(p){
@@ -7126,14 +7513,28 @@ async function mbLoadEngines(){
  el.innerHTML=MB.engines.map(function(e){return '<div class="kv"><span>'+esc(e.id)+'</span><b>'+esc(e.state)+'</b></div><div class="t2">'+esc(e.detail)+'</div>'}).join('');
 }
 function aeoAuditHtml(){
- var l=workLeadObj(),s=l?leadShown(l):null;
+ /* Prefill discipline (his order 2027-01-01): opening the Cloud9 audit —
+    or switching the working lead — fills Business name + Website from
+    the lead record. The website shows as the domain exactly as recorded
+    (scheme/www stripped for display only; the record is untouched). A
+    lead with no website on record leaves the field empty and says so —
+    nothing is guessed. Manual edits are snapshotted before every
+    re-render and restored while the working lead is unchanged, so
+    typing is never wiped mid-session; only an actual lead change
+    re-populates the form. */
+ var curEl=$('aeo-url');
+ if(curEl&&MB.aeoFormKey!==null&&MB.aeoFormKey!==undefined)MB.aeoDraft={key:MB.aeoFormKey,url:curEl.value||'',name:($('aeo-name')||{}).value||'',services:($('aeo-services')||{}).value||'',city:($('aeo-city')||{}).value||'',state:($('aeo-state')||{}).value||'',amazon:($('aeo-amazon')||{}).value||'unknown'};
+ var l=workLeadObj(),s=l?leadShown(l):null,lk=l?leadKey(l):'';
+ var v=(MB.aeoDraft&&MB.aeoDraft.key===lk)?MB.aeoDraft:{url:s?aeoDomainOf(s.website||''):'',name:s?s.name:'',services:s?(s.type||''):'',city:s?(s.city||''):'',state:s?(s.state||s.st||''):'',amazon:'unknown'};
+ MB.aeoFormKey=lk;
+ var aeoSrcNote=!l?'':(s.website?'<div class="t2">Prefilled from the lead record \u2014 website on record: '+esc(s.website)+' (shown above as the domain; the record itself is unchanged). Your edits hold until you switch leads.</div>':'<div class="note warn">No website on record for '+esc(s.name)+' \u2014 the Website field is empty on purpose; no domain was guessed. Find it with a Deep Dive or Search Google, or type one you know.</div>');
  var h='<div class="b44">'+b44Hero('aeo','AEO 9 Audit','The audit standard is the AEO 9 curriculum itself: the seven checkable subjects run as real page-source checks inside Cloud9, alongside Deep Dive. Every finding carries its education note and its business-impact line. Every number is measured, stamped ESTIMATE, or marked TO VERIFY — nothing is invented, and no outcome is guaranteed.');
  h+='<div class="vault-card"><h3>Engines</h3><div id="aeo-engines">'+(MB.engines?MB.engines.map(function(e){return '<div class="kv"><span>'+esc(e.id)+'</span><b>'+esc(e.state)+'</b></div><div class="t2">'+esc(e.detail)+'</div>'}).join(''):'<div class="t2">Checking engine connections…</div>')+'</div></div>';
  if(!MB.engines)setTimeout(mbLoadEngines,0);
  h+='<div class="vault-card"><h3>Run an audit</h3>'
- +'<label class="fld"><span>Website</span><input id="aeo-url" placeholder="https://theirwebsite.com" value="'+esc(s?(s.website||''):'')+'"></label>'
- +'<div class="g2"><label class="fld"><span>Business name</span><input id="aeo-name" value="'+esc(s?s.name:'')+'"></label><label class="fld"><span>Services (comma-separated)</span><input id="aeo-services" placeholder="same-day delivery, hot shot" value="'+esc(s?(s.type||''):'')+'"></label><label class="fld"><span>City</span><input id="aeo-city" value="'+esc(s?(s.city||''):'')+'"></label><label class="fld"><span>State</span><input id="aeo-state" value="'+esc(s?(s.state||s.st||''):'')+'"></label></div>'
- +'<label class="fld"><span>Sells on Amazon?</span><select id="aeo-amazon"><option value="unknown">Not sure — check presence only</option><option value="yes">Yes</option><option value="no">No — Amazon subjects read NOT APPLICABLE</option></select></label>'
+ +'<label class="fld"><span>Website</span><input id="aeo-url" placeholder="https://theirwebsite.com" value="'+esc(v.url)+'"></label>'+aeoSrcNote
+ +'<div class="g2"><label class="fld"><span>Business name</span><input id="aeo-name" value="'+esc(v.name)+'"></label><label class="fld"><span>Services (comma-separated)</span><input id="aeo-services" placeholder="same-day delivery, hot shot" value="'+esc(v.services)+'"></label><label class="fld"><span>City</span><input id="aeo-city" value="'+esc(v.city)+'"></label><label class="fld"><span>State</span><input id="aeo-state" value="'+esc(v.state)+'"></label></div>'
+ +'<label class="fld"><span>Sells on Amazon?</span><select id="aeo-amazon"><option value="unknown"'+(v.amazon==='unknown'?' selected':'')+'>Not sure — check presence only</option><option value="yes"'+(v.amazon==='yes'?' selected':'')+'>Yes</option><option value="no"'+(v.amazon==='no'?' selected':'')+'>No — Amazon subjects read NOT APPLICABLE</option></select></label>'
  +'<div class="t2">Prefilled from the working lead when one is set. If a sealed cryptographic profile in the Vault has the same website (or the same business name), it rides along automatically and its facts are compared against the site. OpenSEO and GeoReady run on your Mac — until their endpoints are wired to this server they read NOT CONNECTED above, and the local scan layer does the page-source work.</div>'
  +'<details class="fold"><summary>Keyword data for the money math (optional — from OpenSEO when connected, or typed in)</summary>'
  +[0,1,2,3,4].map(function(){return '<div class="g2"><label class="fld"><span>Search term</span><input class="kw-term"></label><label class="fld"><span>Monthly searches</span><input class="kw-vol" type="number" min="0"></label><label class="fld"><span>Cost per click ($)</span><input class="kw-cpc" type="number" min="0" step="0.01"></label><label class="fld"><span>Their position (blank = not in top 10)</span><input class="kw-pos" type="number" min="1"></label></div>'}).join('')
@@ -7477,13 +7878,14 @@ function deskNotes(){
   if(dd<0)out.push({kind:'Deadline PASSED',text:c.id+' ('+esc(c.type)+') deadline '+c.deadline+' has passed — the packet on file is what exists; nothing was submitted by this desk.'});
   else if(dd<=7)out.push({kind:'Deadline approaching',text:c.id+' ('+esc(c.type)+') evidence/response deadline '+c.deadline+' — '+dd+' day(s) left to finish the packet.'})});
  return out}
-var DESK_TYPES=['Invoice dispute','Cargo claim','Fuel chargeback','Repair chargeback','Parts chargeback','Other'];
+var DESK_TYPES=['Invoice dispute','Cargo claim','Fuel chargeback','Repair chargeback','Parts chargeback','Asset ownership / transfer claim','Other'];
 var DESK_EVIDENCE={
  'Invoice dispute':[['Sealed invoice','invoice'],['Signed POD','pod'],['Load / rate record','load'],['Verified payer profile','profile'],['Telematics timestamps','trip'],['Communications log','manual']],
  'Cargo claim':[['Signed POD','pod'],['Load / rate record','load'],['Photos & documents on file','file'],['Telematics trip record','trip'],['Verified profile','profile']],
  'Fuel chargeback':[['Receipt / source file','file'],['Linked invoice','invoice'],['Authorization record (load record)','load'],['Delivery proof (signed POD)','pod']],
  'Repair chargeback':[['Receipt / source file','file'],['Linked invoice','invoice'],['Authorization record (load record)','load']],
  'Parts chargeback':[['Receipt / source file','file'],['Linked invoice','invoice'],['Delivery proof (signed POD)','pod']],
+ 'Asset ownership / transfer claim':[['Asset record sealed in Proof Vault','asset'],['Deed chain — recorded deeds, oldest to newest','manual'],['Transfer documents — the challenged transfer','manual'],['Identity-of-transferor evidence','manual'],['Timeline of ownership events','manual']],
  'Other':[['Sealed invoice','invoice'],['Signed POD','pod'],['Related records on file','file']]};
 function deskEvFind(kind,c){
  var inv=(S.invoices||[]).filter(function(x){return x.id===c.invId})[0];
@@ -7494,12 +7896,13 @@ function deskEvFind(kind,c){
  if(kind==='profile'){var p=mbProfileFor('',client);return p&&p.hash?('Profile '+p.name+' · SHA-256 '+String(p.hash).slice(0,12)+'…'):null}
  if(kind==='trip'){var t=(S.trips||[]).filter(function(x){return orderId&&JSON.stringify(x).indexOf(orderId)>=0})[0];return t?('Telematics trip on file · '+(t.at||t.id||'recorded')):null}
  if(kind==='file'){var v=(S.vault||[]).filter(function(r){return (orderId&&(r.ref===orderId||String(r.summary||'').indexOf(orderId)>=0))||(c.invId&&String(r.summary||'').indexOf(c.invId)>=0)})[0];return v?('Vault '+v.id+' · '+v.type+' · '+String(v.hash||'').slice(0,12)+'…'):null}
+ if(kind==='asset'){var as=(S.assets||[]).filter(function(x){return x.id===c.assetId})[0];return as?('Asset '+as.id+' · '+as.cls+' · record '+(as.recId||'—')+' · SHA-256 '+String(as.hash||'').slice(0,12)+'… · UNVERIFIED · PROSPECT · NOT ANCHORED'):null}
  return null}
 function deskPacketObj(c){
  var items=(DESK_EVIDENCE[c.type]||DESK_EVIDENCE['Other']).map(function(e,i){
   var found=deskEvFind(e[1],c);var confirmed=!!(c.check&&c.check[i]);
   return {item:e[0],status:found?'FOUND IN VAULT RECORDS':(confirmed?'CONFIRMED BY OWNER — NOT IN VAULT':'NOT ON FILE'),evidence:found||''}});
- return {desk:'Freight Greatz — Disputes & Payment Security Desk',generated:new Date().toISOString(),case:{id:c.id,type:c.type,reason:c.reason,party:c.party,amount:c.amount,invoice:c.invId||'',opened:c.opened,deadline:c.deadline||'',status:c.status,notes:c.notes||''},evidenceChecklist:items,limits:'Prepared by the desk only. NOT submitted to any processor, court, or payer. No outcome is guaranteed. Money movement is approval-gated and happens outside this desk.'}}
+ return {desk:'Freight Greatz — Disputes & Payment Security Desk',generated:new Date().toISOString(),case:{id:c.id,type:c.type,reason:c.reason,party:c.party,amount:c.amount,invoice:c.invId||'',asset:c.assetId||'',opened:c.opened,deadline:c.deadline||'',status:c.status,notes:c.notes||''},evidenceChecklist:items,limits:'Prepared by the desk only. NOT submitted to any processor, court, or payer. No outcome is guaranteed. Money movement is approval-gated and happens outside this desk.'}}
 function deskHtml(){
  var invs=S.invoices||[];var now=new Date();
  var h='<div class="b44 kv">'+b44Hero('desk','Disputes & Payment Security Desk','Prevention first: packet checks, a payments board, and record-based flags — then, if a dispute lands, a case file with the evidence pulled from your own Vault records.')+'</div>';
@@ -7737,6 +8140,7 @@ Object.assign(A,{
   list.forEach(function(x,i){var l=x.l;var id='DR'+Math.random().toString(36).slice(2,8).toUpperCase()+i;S.drafts.push({id:id,camp:'winback',lead:l.name,email:leadEmail(l),subject:'Checking back in — '+l.name,body:wbNote(l,x.days),state:'waiting',at:new Date().toISOString()})});
   save();render();toast(list.length+' win-back draft'+(list.length===1?'':'s')+' filed to the Approval Board. Drafts only — nothing sent.')},
  npDraft:function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}var id='DR'+Math.random().toString(36).slice(2,8).toUpperCase();S.drafts.push({id:id,camp:'playbook',lead:l.name,email:leadEmail(l),subject:'Negotiation playbook — '+l.name,body:npText(l),state:'waiting',at:new Date().toISOString()});save();render();toast('Negotiation playbook filed to the Approval Board for '+l.name+'. Draft only — nothing sent.')},
+ psCopy:function(d){var t=PSREG[d.id+'|'+d.v];if(!t){toast('That line is not on the board anymore — reopen the lead.');return}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){toast('Perfect-score line copied — paste it in the chat and make it yours.')},function(){toast('Copy was blocked by the browser.')});else toast('Copy is not available in this browser.')},
  hpPitch:async function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}var a=leadAuditOf(l);function line(label,v){return label+': '+auditState(v)+(v&&v!=='none'?' ('+v+')':'')}var gaps=[];if(auditState(a.website)==='NOT FOUND')gaps.push('no website found');if(auditState(a.socials)==='NOT FOUND')gaps.push('no Google/social presence found');if(auditState(a.reviews)==='NOT FOUND')gaps.push('no reviews or AI visibility found');var unchecked=[['website',a.website],['socials',a.socials],['reviews',a.reviews]].filter(function(x){return auditState(x[1])==='NOT CHECKED'}).map(function(x){return x[0]});var off=offerOf(l)||OFFERS[0];var body='Hi — this is Freight Greatz in Las Vegas. We audited the online presence of '+l.name+'.\n\nFindings on record:\n'+line('Website',a.website)+'\n'+line('Google / social presence',a.socials)+'\n'+line('Reviews / AI visibility',a.reviews)+(a.notes?'\nNotes: '+a.notes:'')+'\n\n'+(gaps.length?('What that means: '+gaps.join(', ')+'. When buyers ask AI or Google who to call, '+l.name+' is not in the answer — that work goes to whoever shows up.'):'Your footprint is on record — the opportunity now is more reach and more booked conversations.')+'\n\nThe fit we recommend first: '+off.name+' — '+off.price+'. '+off.blurb+'\n\nNext step: the short Freight Greatz Quote form, so everything after is built on your answers. Nothing here is a quote beyond the standing offers above, and no price was invented for this draft.'+(unchecked.length?'\n\n(Internal note: still NOT CHECKED — '+unchecked.join(', ')+'. Run the audit before this goes anywhere.)':'');var id='DR'+Math.random().toString(36).slice(2,8).toUpperCase();S.drafts.push({id:id,camp:null,lead:l.name,email:l.email||'',subject:'How Freight Greatz can help '+l.name+' — audit findings',body:body,state:'waiting',at:now()});save();render();toast('Pitch draft filed to the Approval Board for '+l.name+'. Draft only — nothing sent.')},
  bizFmcsa:async function(){var dot=((document.getElementById('bzDot')||{}).value||'').trim();if(!dot){toast('Type a DOT number first.');return}toast('Checking FMCSA for DOT '+dot+'…');try{var r=await fetch('/api/fmcsa?type=dot&q='+encodeURIComponent(dot));var j=await r.json();var f=find(j,'content');if(!f){toast('FMCSA returned no record for DOT '+dot+'.');return}var o=f.carrier||f;BPB.fm={name:String(find(o,'legalName')||find(o,'name')||''),dba:String(find(o,'dbaName')||''),dot:String(find(o,'dotNumber')||dot),mc:String(find(o,'docketNumber')||''),phone:String(find(o,'telephone')||find(o,'phone')||''),city:String(find(o,'phyCity')||''),st:String(find(o,'phyState')||'')};var nm=document.getElementById('bzName');if(nm&&!nm.value&&BPB.fm.name)nm.value=BPB.fm.name;var ph=document.getElementById('bzPhone');if(ph&&!ph.value&&BPB.fm.phone)ph.value=BPB.fm.phone;var ct=document.getElementById('bzCity');if(ct&&!ct.value&&BPB.fm.city)ct.value=BPB.fm.city;var st2=document.getElementById('bzState');if(st2&&!st2.value&&BPB.fm.st)st2.value=BPB.fm.st;render();toast('FMCSA record pulled: '+(BPB.fm.name||dot)+'.')}catch(e){toast('FMCSA lookup failed — you can still seal with the details you entered.')}},
  bizSeal:async function(){function gv(id){return ((document.getElementById(id)||{}).value||'').trim()}var name=gv('bzName');if(!name&&BPB.fm)name=BPB.fm.name;if(!name){toast('A business name is required.');return}var b={name:name,category:gv('bzCat'),city:gv('bzCity')||(BPB.fm?BPB.fm.city:''),state:gv('bzState')||(BPB.fm?BPB.fm.st:''),dot:gv('bzDot'),phone:gv('bzPhone')||(BPB.fm?BPB.fm.phone:''),email:gv('bzEmail'),website:gv('bzWeb'),createdBy:creatorLabel()};var rows=bizRows(b);var obj=profileObj(rows,b.name,b.createdBy);var hash=await sha(canon(obj));var id='BP-'+String(S.bizProfiles.length+1).padStart(4,'0');var recId='';try{var rec=await addRec('Business profile',b.dot?('DOT '+b.dot):b.name,'Cryptographic profile created in the app for '+b.name+' by '+b.createdBy+'. Hash '+hash+'. Status PROSPECT · NOT ANCHORED.');recId=rec.id}catch(e){}S.bizProfiles.push({id:id,name:b.name,category:b.category,city:b.city,state:b.state,dot:b.dot,category2:'',fields:rows,obj:obj,hash:hash,sealedAt:now(),createdBy:b.createdBy,recordId:recId});BPB={fm:null};BIZSEL=id;save();setView('bizprofile');toast('Profile sealed for '+b.name+' — PROSPECT · NOT ANCHORED.')},
@@ -7901,7 +8305,9 @@ function hsRow(l){
  return '<div class="acts" style="margin-top:6px"><button class="btn sm" disabled>Send to HubSpot</button></div><div class="t2">HubSpot: '+why+'.</div>'
 }
 A.keyTest=async function(d){
- var p=d.id;if(!devKey(p)){AUTOTEST[p]='fail';AUTOTEST[p+'Err']='No key on this device yet — type it in the field above first, then test again.';render();toast('No '+PNAME[p]+' key on this device yet — type it in the field first.');return}
+ var p=d.id;
+ if(p==='ollama'){AUTOTEST[p]='testing';render();await ollamaProbe();if(OLLAMA.state==='ok'){AUTOTEST[p]='ok'}else{AUTOTEST[p]='fail';AUTOTEST[p+'Err']='NOT REACHABLE — '+OLLAMA.why}render();return}
+ if(!devKey(p)){AUTOTEST[p]='fail';AUTOTEST[p+'Err']='No key on this device yet — type it in the field above first, then test again.';render();toast('No '+PNAME[p]+' key on this device yet — type it in the field first.');return}
  AUTOTEST[p]='testing';render();
  AI.err='';var ms=[];try{ms=await devModels(p)}catch(e){AI.err=e.message}
  if(ms&&ms.length){AUTOTEST[p]='ok'}else{AUTOTEST[p]='fail';AUTOTEST[p+'Err']=AI.err||(PNAME[p]+' did not answer.')}
@@ -8325,7 +8731,7 @@ async function ddLaneChat(p,rq){
  if(!devKey(p))return{ok:false,lane:PNAME[p],why:PNAME[p]+' — no key saved on this device (Greatz AI → Setup, inside AI ISR). This lane was not called.'};
  if(restLeft(p)>0)return{ok:false,lane:PNAME[p],why:PNAME[p]+' is resting (free limit) — about '+restLeft(p)+' min left. Not called.'};
  var ms=(AI.models[p]&&AI.models[p].length)?AI.models[p]:await devModels(p);AI.models[p]=ms;
- var model=(p==='gemini'?ms.filter(function(m){return /flash/.test(m)&&!/lite|8b|think|exp|preview|image|tts|live/.test(m)})[0]:p==='groq'?ms.filter(function(m){return /llama-3\.3-70b/.test(m)})[0]:null)||ms[0]||'';
+ var model=pickStrongModel(p,ms);
  var res;try{res=await devChat({provider:p,model:model,system:rq.system,temperature:rq.temperature,messages:rq.messages})}catch(e){res={r:{ok:false,status:0},j:{message:String((e&&e.message)||e)}}}
  if(res.r&&res.r.ok&&res.j&&typeof res.j.text==='string'){usageBump(p);return{ok:true,lane:PNAME[p],model:model,text:res.j.text}}
  if(isLimited(res)){restSet(p,retryMs(res));return{ok:false,lane:PNAME[p],why:PNAME[p]+' hit its free limit on this call — resting about '+restLeft(p)+' min.'}}
@@ -9094,6 +9500,7 @@ function vAuto(){
  h+=srvRow('ChatGPT',AI.provs&&AI.provs.openai&&AI.provs.openai.configured?'CONNECTED':'NOT CONNECTED','Server-side. Its key (OPENAI_API_KEY) lives in the host settings page — this app never stores it.');
  h+=srvRow('Grok',AI.provs&&AI.provs.xai&&AI.provs.xai.configured?'CONNECTED':'NOT CONNECTED','Server-side. Its key (XAI_API_KEY) lives in the host settings page — this app never stores it.');
  h+=keyRow('gemini')+keyRow('groq')+keyRow('openrouter')+keyRow('anthropic')+keyRow('deepseek')+keyRow('xai');
+ h+='<div class="card"><div class="row sb"><b>Local — Ollama (this Mac)</b>'+st(OLLAMA.state==='ok'?'CONNECTED (tested)':(OLLAMA.state==='down'||OLLAMA.state==='nomodel')?'NOT REACHABLE':'NOT CONNECTED')+'</div>'+(OLLAMA.why&&OLLAMA.state!=='ok'?'<div class="t2">'+esc(OLLAMA.why)+'</div>':'')+'<div class="acts"><button class="btn sm" data-act="keyTest" data-id="ollama">Test connection</button></div><div class="t2">The abliterated model ('+OLLAMA_MODEL+') served by Ollama on this Mac (localhost:11434) — no key exists for this lane and none is needed. The test makes a real call to Ollama from this page and reads CONNECTED only when it answers. Local 3B — always available on this Mac, lighter than the cloud lanes; the backstop when they are down or resting.</div></div>';
  h+='<div class="card"><div class="row sb"><b>HubSpot</b>'+st(hsS)+'</div>'+(HS.msg?'<div class="t2">'+esc(HS.msg)+'</div>':'')+'<div class="acts"><button class="btn sm" data-act="hsTest">Test HubSpot</button></div><div class="t2">Needs a HubSpot private-app token on the server (HUBSPOT_TOKEN). There is no token field in this app — the token never goes in a browser. The test asks HubSpot itself and reads CONNECTED only on a real answer. When connected, each lead gets a working "Send to HubSpot" button.</div></div>';
  h+='<div class="h2">Not set up</div><div class="card">'+CONNS.map(function(x){return '<div class="axis"><span>'+x+'</span><span class="pill">NOT SET UP</span></div>'}).join('')+'<div class="t2" style="margin-top:6px">These are not connected inside this app, and this page cannot connect them. Some of them — Gmail, Google Calendar, Drive, Sheets, Contacts — are connected on Muse\'s side instead: ask Muse in chat to use them. The social apps that used to be listed here (Facebook, Instagram, TikTok, YouTube, LinkedIn, WhatsApp, Telegram) were duplicates, so they came off this list: your profiles for them live in Profile, and the Communications page (More, Dispatch & Operations) is where you reach people on them. Discord lives there too.</div></div>';
  h+='<div class="note info">Device-only credentials stay on this device. Running a connector while your device is off needs a separate, explicitly approved secure server mode. That is not set up.</div>';
