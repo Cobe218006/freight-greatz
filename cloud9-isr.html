@@ -353,7 +353,7 @@ function App() {
     let lastErr = null;
     for (const model of models) {
       const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 30000);
+      const t = setTimeout(() => ctrl.abort(), 12000);
       try {
         const res = await fetch('https://api.x.ai/v1/chat/completions', {
           method:'POST',
@@ -387,7 +387,7 @@ function App() {
     let lastErr = null;
     for (const model of models) {
       const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 30000);
+      const t = setTimeout(() => ctrl.abort(), 12000);
       try {
         const res = await fetch('https://api.deepseek.com/chat/completions', {
           method:'POST',
@@ -418,13 +418,7 @@ function App() {
     const tryD = useDeepseek && isDeepseekOk();
     if (!tryG && !tryX && !tryD) throw new Error('Add a Gemini, Grok, or DeepSeek API key in Audit');
     // Roleplay prefers natural chat models; research prefers Gemini
-    const order = prefer === 'grok'
-      ? [...(tryX?['grok']:[]), ...(tryD?['deepseek']:[]), ...(tryG?['gemini']:[])]
-      : prefer === 'deepseek'
-        ? [...(tryD?['deepseek']:[]), ...(tryX?['grok']:[]), ...(tryG?['gemini']:[])]
-        : prefer === 'gemini'
-          ? [...(tryG?['gemini']:[]), ...(tryD?['deepseek']:[]), ...(tryX?['grok']:[])]
-          : [...(tryD?['deepseek']:[]), ...(tryX?['grok']:[]), ...(tryG?['gemini']:[])];
+    const order = [...(tryG?['gemini']:[]), ...(tryX?['grok']:[]), ...(tryD?['deepseek']:[])];
     const errors = [];
     for (const p of order) {
       try {
@@ -883,25 +877,13 @@ Spoken buyer words only.`;
       let errMsg = '';
       if (aiReady) {
         try {
-          // DeepSeek → Grok → Gemini for natural, non-repetitive chat
-          reply = await callAI(userPrompt, system, 0.92, 800, 'deepseek');
+          // Gemini first — it is the lane that answers from the browser; one pass, fail fast
+          reply = await callAI(userPrompt, system, 0.92, 800, 'gemini');
         } catch (e1) {
-          console.warn('[Roleplay] primary failed', e1.message);
+          console.warn('[Roleplay] all AI failed', e1.message);
           errMsg = e1.message || 'AI error';
-          try {
-            reply = await callAI(userPrompt, system, 0.9, 750, 'grok');
-            errMsg = '';
-          } catch (e2) {
-            try {
-              reply = await callAI(userPrompt, system, 0.85, 700, 'gemini');
-              errMsg = '';
-            } catch (e3) {
-              console.warn('[Roleplay] all AI failed', e3.message);
-              errMsg = [e1.message, e2.message, e3.message].filter(Boolean).join(' | ');
-              reply = localReply(msg, hist);
-              showToast('AI offline — local reply. Check keys in Audit.');
-            }
-          }
+          reply = localReply(msg, hist);
+          showToast('AI offline — local reply. Check keys in Audit.');
         }
       } else {
         reply = localReply(msg, hist);
