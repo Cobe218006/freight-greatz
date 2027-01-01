@@ -434,15 +434,68 @@ function App() {
   };
 
   // ---- Voice ----
+  const audioCtxRef = useRef(null);
+  const speakViaGemini = async (clean) => {
+    // Real neural voice via the Gemini key already in this panel; any failure returns false
+    if (!isGeminiOk()) return false;
+    try {
+      const voiceName = voiceGender === 'female' ? 'Kore' : 'Charon';
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 20000);
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey.trim() },
+        signal: ctrl.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: clean.slice(0, 900) }] }],
+          generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } } }
+        })
+      });
+      clearTimeout(t);
+      if (!res.ok) return false;
+      const data = await res.json();
+      const b64 = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+      if (!b64) return false;
+      const bin = atob(b64);
+      const pcm = new Int16Array(bin.length / 2);
+      for (let i = 0; i < pcm.length; i++) pcm[i] = bin.charCodeAt(i * 2) | (bin.charCodeAt(i * 2 + 1) << 8);
+      if (!audioCtxRef.current) audioCtxRef.current = new (window.AudioContext || window.webkitAudioContext)();
+      const ctx = audioCtxRef.current;
+      if (ctx.state === 'suspended') { try { await ctx.resume(); } catch {} }
+      const buf = ctx.createBuffer(1, pcm.length, 24000);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = voiceRate || 1;
+      src.connect(ctx.destination);
+      setSpeaking(true);
+      src.onended = () => {
+        setSpeaking(false);
+        if (autoListen && !listening) setTimeout(() => startListening(true), 400);
+      };
+      src.start();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
+
   const speak = (text) => {
-    if (!window.speechSynthesis || !text) return;
-    try { window.speechSynthesis.cancel(); } catch {}
+    if (!text) return;
     // Keep natural punctuation for better prosody; only strip markup noise
     const clean = String(text)
       .replace(/[*#_>`]/g, '')
       .replace(/\s+/g, ' ')
       .trim();
     if (!clean) return;
+    // Real voice first (Gemini neural TTS); the built-in device voice is the fallback
+    speakViaGemini(clean).then((ok) => { if (!ok) speakLocal(clean); }).catch(() => speakLocal(clean));
+  };
+
+  const speakLocal = (clean) => {
+    if (!window.speechSynthesis) return;
+    try { window.speechSynthesis.cancel(); } catch {}
 
     const doSpeak = () => {
       const u = new SpeechSynthesisUtterance(clean);
