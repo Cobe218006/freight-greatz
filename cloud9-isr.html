@@ -685,6 +685,7 @@ function App() {
   const [voicePitch, setVoicePitch] = useState(1.05);
   const [voiceGender, setVoiceGender] = useState('female');
   const [autoListen, setAutoListen] = useState(true);
+  const [voiceOn, setVoiceOn] = useState(() => store.getStr('c9_voice') !== '0');
   const [qual, setQual] = useState(() => QUAL.map(q => ({...q, done:false})));
   const [booked, setBooked] = useState(false);
   const [scripts, setScripts] = useState(() => store.get('c9_scripts', DEFAULT_SCRIPTS.map(s => ({...s}))));
@@ -864,6 +865,7 @@ function App() {
   useEffect(() => { store.setStr('c9_talk', talking); }, [talking]);
   useEffect(() => { store.setStr('c9_full', fullReport); }, [fullReport]);
   useEffect(() => { store.setStr('c9_mock', prospectName); }, [prospectName]);
+  useEffect(() => { store.setStr('c9_voice', voiceOn ? '1' : '0'); }, [voiceOn]);
   useEffect(() => { store.setStr('c9_filectx', fileContext); }, [fileContext]);
   useEffect(() => { store.set('c9_files', files); }, [files]);
   useEffect(() => { store.set('c9_leads', leads); }, [leads]);
@@ -1117,6 +1119,9 @@ function App() {
   const audioCtxRef = useRef(null);
   const currentSrcRef = useRef(null);
   const speakGenRef = useRef(0);
+  // CHAT-SPEAK (2027-01-01): master voice-replies switch, mirrored in a ref
+  // so async speak paths already in flight honor a mid-line toggle-off.
+  const voiceOnRef = useRef(store.getStr('c9_voice') !== '0');
   const sendingRef = useRef(false);
   const endingRef = useRef(false);
   // Doubling repair #2 (2027-01-01): the generation guard now covers BOTH
@@ -1194,7 +1199,18 @@ function App() {
         noteSpeechEnd();
         if (autoListen && !listeningRef.current) setTimeout(() => startListening(true), 400);
       };
+      if (ctx.state === 'suspended') { try { await ctx.resume(); } catch {} }
       src.start();
+      // CHAT-SPEAK (2027-01-01): a context still suspended after the resume
+      // attempts plays into silence yet would report success — the reply is
+      // never heard and the device-voice fallback never fires. Treat it as
+      // a failure so the fallback speaks the line instead.
+      if (ctx.state !== 'running') {
+        try { src.stop(); } catch {}
+        if (currentSrcRef.current === src) currentSrcRef.current = null;
+        speakingRef.current = false;
+        return false;
+      }
       return true;
     } catch (e) {
       // A superseded line must NOT fall back to the device voice — that was
@@ -1206,6 +1222,7 @@ function App() {
 
   const speak = (text) => {
     if (!text) return;
+    if (!voiceOnRef.current) return; // voice replies off — the toggle silences every speak path
     // Keep natural punctuation for better prosody; only strip markup noise
     const clean = String(text)
       .replace(/[*#_>`]/g, '')
@@ -1815,7 +1832,9 @@ Spoken buyer words only.`;
       }
       setMessages(prev => [...prev, { role:'prospect', text: reply }]);
       replyAppended = true;
-      setTimeout(() => speak(reply), 50);
+      // CHAT-SPEAK (2027-01-01): chat replies speak on send — direct call,
+      // no timer, so the speak can never be orphaned before it fires.
+      speak(reply);
       setCoachTip(liveCoach(msg, reply, hist));
       psGenerate(reply, hist);
       if (errMsg && aiReady) console.warn('[Roleplay] recovered with local/fallback:', errMsg);
@@ -2358,6 +2377,7 @@ Spoken buyer words only.`;
                   </select>
                 </div>
                 <label className="toggle"><input type="checkbox" checked={autoListen} onChange={e=>setAutoListen(e.target.checked)}/> Auto-listen after they speak</label>
+                <label className="toggle"><input type="checkbox" checked={voiceOn} onChange={e=>{ const v = e.target.checked; setVoiceOn(v); voiceOnRef.current = v; if (!v) stopSpeaking(); }}/> Voice replies</label>
               </div>
               <div className="row" style={{marginTop:10}}>
                 <div>
