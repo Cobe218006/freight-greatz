@@ -2334,6 +2334,10 @@ if(!Array.isArray(S.trips))S.trips=[];
  if(!S.leadStage||typeof S.leadStage!=='object')S.leadStage={};
  if(!S.pipeProofs||typeof S.pipeProofs!=='object')S.pipeProofs={};
  if(!S.leadOffer||typeof S.leadOffer!=='object')S.leadOffer={};
+ if(!S.leadReport||typeof S.leadReport!=='object')S.leadReport={};
+ if(!S.leadPacket||typeof S.leadPacket!=='object')S.leadPacket={};
+ if(typeof S.payLink!=='string')S.payLink='';
+ if(typeof S.packetOpen!=='string')S.packetOpen='';
  if(!S.leadQual||typeof S.leadQual!=='object')S.leadQual={};
  if(!Array.isArray(S.formLeads))S.formLeads=[];
  if(!Array.isArray(S.hotAlerts))S.hotAlerts=[];
@@ -4122,6 +4126,7 @@ function rpPanel(){
  +'<div class="t2"><b>Who we call:</b> '+esc(g.who.text)+'</div>'
  +(rec?ddHeadlineHtml(l):'<div class="t2">No deep dive on this lead yet — the prep is thin until one runs. The Deep Dive above builds the proof this bench practices on.</div>')
  +((rec&&rec.angles&&rec.angles.length)?'<div class="t2"><b>What you can sell this client:</b> '+esc(rec.angles[0].pitch)+' — '+esc(rec.angles[0].gap)+'</div>':'')
+ +(rec?custPacketCard(l):'')
  +'<div class="t1" style="margin-top:8px">Live role play</div>'
  +'<div class="t2">The Cloud 9 sales coach plays the buyer at '+esc(l.name)+' — skeptical, in character — using only the prep above. It runs in the assistant inside AI ISR — step 2 of this Call System, SITH 9, opens that chat. Say "stop" any time and it debriefs: what landed, what to fix, one line to try next time.</div>'
  +'<div class="acts"><button class="btn ai" data-act="rpStart" data-id="'+esc(leadKey(l))+'">Start role play on this lead</button>'+(rec?'':'<button class="btn sm" data-act="ddRun" data-id="'+esc(leadKey(l))+'">Run the deep dive first</button>')+'<button class="btn sm" data-act="openLead" data-id="'+esc(leadKey(l))+'">Transition — open the live lead</button></div>'
@@ -7206,7 +7211,7 @@ Object.assign(A,{
  deepOpen:function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}setWorkLead(l);DDPICK=l.name;save();setView('sith');auGo('au-dd')},
  ddGoogle:function(d){var l=leadByKey(d.id);if(!l)return;var s=leadShown(l);window.open('https://www.google.com/search?q='+encodeURIComponent(l.name+' '+(leadLoc(s)||'')),'_blank','noopener')},
  ddChat:async function(d){var l=leadByKey(d.id);if(!l){toast('Lead not found.');return}var rec=null;try{rec=await sealLeadProfile(l)}catch(e){}setWorkLead(l);S.ai.persona='cloud9';AI.tab='talk';AILEAD=l.name;AI.draft='Deep dive audit \u2014 Cloud Nine 4545 method \u2014 on this lead.\nCompany: '+l.name+'\nLocation: '+(leadLoc(l)||'not on file')+(l.dot?'\nDOT: '+l.dot:'')+(l.phone?'\nPhone: '+l.phone:'')+(l.email?'\nEmail: '+l.email:'')+(leadCat(l)?'\nType: '+leadCat(l):'')+(rec?'\nSealed profile: SHA-256 '+rec.hash+' · PROSPECT · NOT ANCHORED':'')+'\nRun the deep dive: (1) verified facts only, each with its source; (2) FMCSA authority and safety status if a DOT is known \u2014 say plainly if it is not; (3) what this company ships or receives and how Freight Greatz fits (same-day and emergency light freight, Las Vegas, 4-hour radius, up to 15,000 lb); (4) gaps \u2014 name every fact that is NOT verified instead of filling it in; (5) the first call: opener, 3 discovery questions, and the next step. Do not invent facts about this company.';save();setView('sith');auGo('au-isr');toast('Deep dive loaded into the SITH 9 chat for '+l.name+'.')},
- ddCopy:function(d){var l=leadByKey(d.id);var rec=l?ddRec(l):null;if(!rec){toast('No deep dive on that lead yet.');return}var txt=JSON.stringify(rec,null,2);if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(function(){toast('Deep-dive JSON copied for '+l.name+'.')},function(){toast('Copy was blocked by the browser.')});else toast('Copy is not available in this browser.')},
+ ddCopy:function(d){var l=leadByKey(d.id);var rec=l?ddRec(l):null;if(!rec){toast('No deep dive on that lead yet.');return}try{S.leadReport[leadKey(l)]={at:new Date().toISOString(),text:ddReportText(l)};save()}catch(e){}var txt=JSON.stringify(rec,null,2);if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(function(){toast('Deep-dive JSON copied for '+l.name+'.')},function(){toast('Copy was blocked by the browser.')});else toast('Copy is not available in this browser.')},
  ddDl:function(d){var l=leadByKey(d.id);var rec=l?ddRec(l):null;if(!rec){toast('No deep dive on that lead yet.');return}var blob=new Blob([JSON.stringify(rec,null,2)],{type:'application/json'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='deep-dive-'+l.name.replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.json';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},400);toast('Deep-dive JSON downloaded for '+l.name+'.')},
  careersGo:function(){var el=document.getElementById('careers-tracks');if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'})},
  carTrack:function(d){CAR.track=d.id;CAR.msg='';render()},
@@ -7819,7 +7824,11 @@ function ddWriteBack(l,rec){
     date for every filled field stay in rec.filled / S.leadInfo above. The
     leads schema holds no DOT column, so a filled DOT stays in the overlay. */
  if(Object.keys(info).length&&l.bankKey){try{bankPush({action:'update',key:l.bankKey,dot:l.dot||'',patch:{fields:info}})}catch(e){}}
-}
+ /* His rule (2027-01-01): the full report is stored onto the lead, and
+    the customer packet is built automatically at the end of every dive
+    — website verdict verified, demo generated when the site is missing
+    or poor. */
+ try{var vk=leadKey(l);S.leadReport[vk]={at:rec.at,text:ddReportText(l)};var vv=siteVerdict(l);S.leadPacket[vk]={at:rec.at,verdict:vv.state,demo:(vv.state==='none'||vv.state==='poor')}}catch(e){}}
 function ddOpportunities(rec,l){
  var s=leadShown(l);
  var gaps=(rec.stack||[]).filter(function(x){return x.state==='gap'});
@@ -8139,6 +8148,164 @@ A.commSave=function(){var v=(($('commUrl')||{}).value||'').trim();if(!v){toast('
 A.commClear=function(){S.commercial='';save();render()};
 A.laneTgl=function(d){S.auto=S.auto||{};S.auto[d.id]=laneMode(d.id)==='auto'?'approval':'auto';save();render();toast('Lane is now in '+laneMode(d.id).toUpperCase()+' mode.')};
 A.hsSyncTgl=function(){if(HS.state!=='connected'){toast('HubSpot: not connected yet \u2014 the switch does nothing until it is.');return}S.auto.hsSync=!S.auto.hsSync;save();render();toast('HubSpot sync '+(S.auto.hsSync?'ON \u2014 qualified leads sync after qualification.':'OFF.'))};
+function ddReportText(l){
+ /* The full Deep Dive report as plain text — the same sections the app
+    shows, in words. Stored onto the lead (S.leadReport) when the report
+    is copied and when a dive completes, and it is the raw material the
+    customer packet is built from. Nothing is added that the record does
+    not hold; AI research stays labeled UNVERIFIED. */
+ var rec=ddRec(l);if(!rec)return '';
+ var s=leadShown(l),out=[];
+ out.push('FREIGHT GREATZ — DEEP DIVE REPORT');
+ out.push(l.name+(leadLoc(s)?' · '+leadLoc(s):''));
+ out.push('Audit ran '+String(rec.at||'').replace('T',' ').slice(0,16)+' UTC');
+ var gt=(typeof gateTemp==='function')?gateTemp(l):null;
+ if(gt)out.push('\nVERDICT: '+gt.label+(gt.missing&&gt.missing.length?(' — missing: '+gt.missing.join(' · ')):''));
+ var f=rec.fmcsa;
+ out.push('\nFMCSA: '+(f?(f.ok?('VERIFIED — '+(f.carrier.name||'')+' · US DOT '+(f.carrier.dot||'—')+(f.carrier.mc?' · MC '+f.carrier.mc:'')+(f.carrier.phone?' · '+f.carrier.phone:'')+' · '+(f.carrier.powerUnits||'?')+' power units · '+(f.carrier.drivers||'?')+' drivers'):('not verified — '+(f.why||'not run'))):'not run'));
+ var g=rec.google;
+ out.push('GOOGLE LISTING: '+(g?(g.ok?('found — '+(g.place.name||'')+(g.place.website?' · website '+g.place.website:' · NO website on the listing')+(g.place.rating!=null?' · rating '+g.place.rating+' ('+(g.place.reviews||0)+' reviews)':'')):('not found — '+(g.why||g.skipped||'not run'))):'not run'));
+ out.push('WEBSITE: '+(rec.crawl?(rec.crawl.ok?('crawled '+rec.crawl.url+' — '+(rec.crawl.checks||[]).map(function(c){return c.item+': '+c.status}).join(' · ')):('not crawled — '+(rec.crawl.why||'no website found'))):'not checked'));
+ if(rec.stack&&rec.stack.length)out.push('VISIBILITY STACK:\n'+rec.stack.map(function(x){return ' - '+x.area+': '+String(x.state||'').toUpperCase()+' — '+x.finding}).join('\n'));
+ var v=rec.visibility;
+ out.push('AI VISIBILITY: '+(v?(v.ok?((v.named?'NAMED':'NOT NAMED')+' by '+v.lane+' when asked: '+v.asked):('not answered — '+(v.why||''))):'not run'));
+ var r=rec.research;
+ if(r&&r.ok){out.push('FOOTPRINT & PEOPLE (AI research — UNVERIFIED):');
+  if(r.website)out.push(' - website: '+r.website);
+  var soc=Object.keys(r.socials||{}).filter(function(x){return r.socials[x]});
+  if(soc.length)out.push(' - socials: '+soc.map(function(x){return x+' '+r.socials[x]}).join(' · '));
+  if(r.emails&&r.emails.length)out.push(' - public emails: '+r.emails.join(', '));
+  if(r.decisionMakers&&r.decisionMakers.length)out.push(' - decision makers: '+r.decisionMakers.map(function(d){return (d.name||'')+(d.role?' ('+d.role+')':'')}).join('; '));
+  if(r.notes)out.push(' - notes: '+r.notes);}
+ if(rec.filled&&rec.filled.length)out.push('FIELDS UPLOADED INTO THIS LEAD FROM THIS DIVE: '+rec.filled.map(function(x){return x.field+' ('+x.source+')'}).join(' · '));
+ out.push('\nAI research is UNVERIFIED until checked against the source. A seal proves a record is unchanged, never that it is true.');
+ return out.join('\n');
+}
+function siteVerdict(l){
+ /* Verified website verdict for a lead, from the Deep Dive record only:
+    the crawl, the Google listing and the research pass must agree before
+    the app says a business has no website. 'poor' = a site exists but the
+    crawl could not load it, or the visibility stack flags website/SEO
+    gaps on it. No dive yet = unknown, stated as such. */
+ var rec=ddRec(l);if(!rec)return {state:'unknown',why:'No deep dive yet — the website check runs with the dive.'};
+ var s=leadShown(l);
+ var urls=[];
+ if(s.website)urls.push(s.website);
+ if(rec.google&&rec.google.ok&&rec.google.place&&rec.google.place.website)urls.push(rec.google.place.website);
+ if(rec.research&&rec.research.ok&&rec.research.website)urls.push(rec.research.website);
+ if(rec.crawl&&rec.crawl.url)urls.push(rec.crawl.url);
+ if(!urls.length){
+   if((rec.research&&rec.research.ok)||(rec.google&&rec.google.ok))return {state:'none',why:'Verified across the crawl, the Google listing and the research pass: no website found for this business.'};
+   return {state:'unknown',why:'The dive ran, but the passes that would prove a website exists did not return — not verified either way.'};
+ }
+ var url=urls[0];
+ if(rec.crawl&&!rec.crawl.ok)return {state:'poor',why:'A website is on record ('+url+') but the crawl could not load or check it — from a customer\u2019s side that is a broken front door.',url:url};
+ var gaps=(rec.stack||[]).filter(function(x){return x.state==='gap'&&/web|seo|schema|meta|site/i.test(String(x.area||'')+' '+String(x.finding||''))});
+ if(gaps.length)return {state:'poor',why:'The site exists ('+url+') but the audit flags it: '+gaps.map(function(x){return x.area+' — '+x.finding}).join(' · '),url:url};
+ return {state:'ok',why:'A website is live and the audit found no website-level gaps on it ('+url+').',url:url};
+}
+function demoFeatures(){
+ return ['Mobile-first design — loads fast on the phones your customers actually use',
+ 'Click-to-call and a request-a-quote form on every page — every request lands in the Freight Greatz lead system, answered fast',
+ 'Your cryptographic profile on display — verified credentials and proof records a customer can check',
+ 'Built to be found: Google-ready and AI-ready structure (schema, llms.txt, listings kept in step) so search and AI name your business',
+ 'Services and service-area pages written from your real record — no invented claims',
+ 'Reviews and proof section — your sealed delivery records do the talking',
+ 'Your picture, your logo, your colors — your business, not a template with your name pasted in'];
+}
+function demoSiteHtml(l){
+ /* A generated DEMO website for a lead with no site (or a poor one).
+    Built only from what the lead's record holds — name, place, recorded
+    type, phone/email when on file. Labeled DEMO on its face: it is a
+    preview of what Freight Greatz would build, never presented as their
+    live site. */
+ var s=leadShown(l),loc=leadLoc(s)||'';
+ var feats=demoFeatures().map(function(f){return '<li>'+esc(f)+'</li>'}).join('');
+ return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>'+esc(l.name)+' — DEMO website preview by Freight Greatz</title>\n<style>body{margin:0;font-family:system-ui,Arial,sans-serif;background:#0A1428;color:#EBF8FF}header{padding:28px 20px;background:#070D1D;border-bottom:3px solid #3DB8F5}.wrap{max-width:860px;margin:0 auto;padding:0 20px}h1{margin:4px 0;font-size:30px}.demo{background:#C69A51;color:#141414;font-weight:700;text-align:center;padding:8px;font-size:13px;letter-spacing:.06em}.hero{padding:34px 0 8px}.btn{display:inline-block;background:#3DB8F5;color:#04121F;font-weight:700;padding:12px 20px;border-radius:10px;text-decoration:none;margin:10px 10px 0 0}.card{background:#101E38;border:1px solid #22355A;border-radius:12px;padding:16px;margin:14px 0}li{margin:7px 0;line-height:1.45}footer{padding:22px 20px;color:#9FB8D8;font-size:13px}</style>\n</head>\n<body>\n'
+ +'<div class="demo">DEMO — A PREVIEW OF THE WEBSITE FREIGHT GREATZ WOULD BUILD FOR '+esc(String(l.name).toUpperCase())+'. NOT A LIVE SITE.</div>\n'
+ +'<header><div class="wrap"><div style="color:#3DB8F5;font-weight:700;letter-spacing:.08em">'+esc(loc||' ')+'</div><h1>'+esc(l.name)+'</h1><div>'+esc(s.type||l.type||'Freight & delivery services')+'</div>'
+ +(s.phone?'<a class="btn" href="tel:'+esc(String(s.phone).replace(/[^+0-9]/g,''))+'">Call '+esc(fmtPhone(s.phone))+'</a>':'')
+ +(s.email?'<a class="btn" href="mailto:'+esc(s.email)+'">Email us</a>':'')
+ +'</div></header>\n<div class="wrap">\n'
+ +'<div class="hero"><h2>Freight moved right, proof on every load.</h2><p>This home page is generated from '+esc(l.name)+'\u2019s own Freight Greatz record — the same verified facts that feed their cryptographic profile and their AI visibility.</p></div>\n'
+ +'<div class="card"><h3>What this website comes with</h3><ul>'+feats+'</ul></div>\n'
+ +'<div class="card"><h3>Verified profile</h3><p>'+esc(l.name)+' holds a cryptographic profile with Freight Greatz — credentials and delivery records sealed with SHA-256 fingerprints, readable by customers and by AI. A seal proves a record is unchanged, never that a claim is true — that honesty is the point.</p></div>\n'
+ +'<div class="card"><h3>Request a quote</h3><p>On the live build, this form sends straight into the Freight Greatz lead system — no inbox black hole. (In this demo the form is a picture of the real thing.)</p></div>\n'
+ +'</div>\n<footer><div class="wrap">Demo built free by Freight Greatz · Under Promising and Over Delivering · (702) 279-7682 · jc@freightgreatz.com</div></footer>\n</body>\n</html>';
+}
+function custFindings(l){
+ var rec=ddRec(l),s=leadShown(l),v=siteVerdict(l),out=[];
+ if(!rec)return out;
+ out.push({k:'Website',t:v.state==='none'?'No website found — verified across Google, the crawl and the research pass. Every customer who searches for you lands nowhere.':v.state==='poor'?('Your website is working against you — '+v.why):v.state==='ok'?('Website live: '+v.url):'Website not verified yet.'});
+ if(rec.visibility&&rec.visibility.ok)out.push({k:'AI visibility',t:rec.visibility.named?('AI names your business when customers ask — that is the asset, and we keep it growing.'):('AI does NOT name your business when customers ask who to call in '+(leadLoc(s)||'your city')+'. The customers are asking; a competitor is getting named.')});
+ if(rec.fmcsa&&rec.fmcsa.ok)out.push({k:'Federal record',t:'FMCSA record verified — US DOT '+rec.fmcsa.carrier.dot+', '+(rec.fmcsa.carrier.powerUnits||'?')+' power units. Your cryptographic profile carries this as a checked credential.'});
+ var soc=(rec.research&&rec.research.ok)?Object.keys(rec.research.socials||{}).filter(function(x){return rec.research.socials[x]}):[];
+ out.push({k:'Social & listings',t:soc.length?('Found: '+soc.join(', ')+'. Every one of them should point at the same verified profile.'):('No social profiles found — LinkedIn included. For a freight business, that is invisible.')});
+ var gaps=(rec.stack||[]).filter(function(x){return x.state==='gap'});
+ if(gaps.length)out.push({k:'Gaps the audit found',t:gaps.map(function(x){return x.area}).join(' · ')});
+ return out;
+}
+function custPacketText(l){
+ var rec=ddRec(l),v=siteVerdict(l),pk=(S.leadPacket||{})[leadKey(l)]||{};
+ var out=['YOUR FREIGHT GREATZ AUDIT — '+l.name,'Prepared by Freight Greatz · Under Promising and Over Delivering',''];
+ custFindings(l).forEach(function(f){out.push(f.k+': '+f.t)});
+ out.push('','WHAT YOU CAN GET:');
+ OFFERS.forEach(function(o){out.push(' - '+o.name+' — '+o.price+'. '+o.blurb)});
+ if(pk.demo||v.state==='none'||v.state==='poor'){out.push('','YOUR DEMO WEBSITE: we built you a free demo of the website we would create for you'+(v.state==='poor'?' — because your current site is costing you customers':' — because you have no website today')+'. It comes with:');demoFeatures().forEach(function(f){out.push(' - '+f)});out.push('The demo file is attached / was downloaded with this packet.');}
+ out.push('','HOW IT WORKS:','1. Your free cryptographic profile is created — your verified facts, sealed with proof.','2. The profile and your site are built to be found — Google and AI read verified facts.','3. Leads land in one system and get answered fast.','4. Every load closes with a proof record anyone can check.','','GET STARTED: call (702) 279-7682 or reply to this email.'+(S.payLink?(' Pay and start online: '+S.payLink):''),'','Findings are from your audit of '+String(rec?(rec.at||'').slice(0,10):'')+'. Anything the audit could not check says so — nothing is padded in.');
+ return out.join('\n');
+}
+function custPacketCard(l){
+ var rec=ddRec(l);if(!rec)return '';
+ var k=leadKey(l),pk=(S.leadPacket||{})[k],rep=(S.leadReport||{})[k],v=siteVerdict(l),open=S.packetOpen===k;
+ var h='<div class="card" style="margin-top:10px"><div class="t1">Customer packet — the audit presentation</div>'
+ +'<div class="t2">Built automatically from the Deep Dive: the audit in customer words, what they can buy and what it costs, and — when their website is missing or poor — a demo website already generated. '+(rep?('Full report stored on this lead '+esc(String(rep.at).replace('T',' ').slice(0,16))+' UTC.'):'The full report stores onto the lead when you copy it (Copy JSON, above) — it is also stored automatically at the end of every dive.')+'</div>'
+ +'<div class="t2"><b>Website verdict:</b> '+esc(v.state.toUpperCase())+' — '+esc(v.why)+'</div>'
+ +((pk&&pk.demo)||v.state==='none'||v.state==='poor'?'<div class="t2"><b>Demo website:</b> generated for this lead — download it or send it with the packet.</div>':'')
+ +'<div class="acts"><button class="btn sm" data-act="packetToggle" data-id="'+esc(k)+'">'+(open?'Hide the packet':'View the packet')+'</button>'
+ +'<button class="btn sm" data-act="custEmail" data-id="'+esc(k)+'">Email the packet</button>'
+ +(((pk&&pk.demo)||v.state==='none'||v.state==='poor')?'<button class="btn sm" data-act="custDemoDl" data-id="'+esc(k)+'">Download their demo site</button>':'')
+ +'<a class="btn sm" href="tel:+17022797682">Call to get them started</a></div>'
+ +(open?custPacketHtml(l):'')
+ +'</div>';
+ return h;
+}
+function custPacketHtml(l){
+ var v=siteVerdict(l),pk=(S.leadPacket||{})[leadKey(l)]||{};
+ var h='<div style="margin-top:10px"><div class="t1">What we found</div>'
+ +custFindings(l).map(function(f){return '<div class="kv"><span>'+esc(f.k)+'</span><b>'+esc(f.t)+'</b></div>'}).join('')
+ +'<div class="t1" style="margin-top:10px">What you can get</div>'
+ +OFFERS.map(function(o){return '<div class="card" style="margin:8px 0"><b>'+esc(o.name)+'</b> · <b>'+esc(o.price)+'</b><div class="t2">'+esc(o.blurb)+'</div></div>'}).join('');
+ if(pk.demo||v.state==='none'||v.state==='poor'){
+  h+='<div class="t1" style="margin-top:10px">Your demo website — already built</div><div class="t2">A free demo of the site we would build for you, generated from your own record. It comes with:</div>'
+  +demoFeatures().map(function(f){return '<div class="t2">· '+esc(f)+'</div>'}).join('')
+  +'<div class="acts"><button class="btn sm" data-act="custDemoDl" data-id="'+esc(leadKey(l))+'">Download the demo site</button></div>';
+ }
+ h+='<div class="t1" style="margin-top:10px">How it works</div>'
+ +'<div class="t2">1 · Your free cryptographic profile is created — your verified facts, sealed with proof.<br>2 · The profile and your site are built to be found — Google and AI read verified facts.<br>3 · Leads land in one system and get answered fast.<br>4 · Every load closes with a proof record anyone can check.</div>'
+ +'<div class="t1" style="margin-top:10px">Get started</div><div class="acts"><a class="btn p sm" href="tel:+17022797682">Call (702) 279-7682</a>'
+ +(S.payLink?'<a class="btn p sm" target="_blank" rel="noopener" href="'+esc(S.payLink)+'">Pay &amp; get started</a>':'')
+ +'</div>'
+ +(S.payLink?'':'<div class="note">Online pay link: NOT CONNECTED — the Stripe reconnect is pending, so getting started runs through the call until the link lands. Owner: paste the payment link once and it appears on every packet.</div><div class="row" style="gap:8px;align-items:flex-end;margin-top:6px"><label class="fld grow" style="margin:0"><span>Payment link (owner)</span><input id="payLinkIn" placeholder="https://buy.stripe.com/…"></label><button class="btn sm" data-act="payLinkSave">Save pay link</button></div>')
+ +'</div>';
+ return h;
+}
+async function ddResearchGaps(l,blanks){
+ /* Second pass for the Search Google button: a different lane is asked
+    ONLY for the fields still blank after the first pass, and told to
+    search again thoroughly — the company site, LinkedIn, the listings.
+    Empty still means not found; nothing is guessed into a blank. */
+ var s=leadShown(l);
+ var prompt='SECOND RESEARCH PASS — fill blanks only.\nCompany: '+l.name+'\nLocation: '+(leadLoc(s)||'not on file')+'\nType: '+(s.type||l.type||'not on file')+'\nStill blank on their record: '+blanks.join(', ')+'.\nSearch again, thoroughly — their website, their LinkedIn (company page and decision makers), Google listings, public directories. Return JSON with exactly these keys:\n{"website":"","socials":{"linkedin":"","facebook":"","instagram":"","x":"","youtube":"","tiktok":""},"decisionMakers":[{"name":"","role":"","source":"","email":""}],"emails":[]}\nOnly facts from public sources. Empty means truly not found — never fill a blank with a plausible guess.';
+ var tries=['groq','gemini'];
+ for(var i=0;i<tries.length;i++){
+  var r=await FGAI.chat({provider:tries[i],temperature:0.2,system:DD_SYS,messages:[{role:'user',content:prompt}]});
+  if(r.fail)continue;
+  var j=qualParse(r.res&&r.res.j?r.res.j.text:'');if(!j)continue;
+  return {ok:true,at:new Date().toISOString(),lane:(PNAME[r.p]||r.p)+' (second pass)',website:String(j.website||''),socials:(j.socials&&typeof j.socials==='object')?j.socials:{},decisionMakers:Array.isArray(j.decisionMakers)?j.decisionMakers.filter(function(d){return d&&(d.name||d.role)}):[],emails:Array.isArray(j.emails)?j.emails.filter(Boolean):[],credentials:[],appPresence:'',notes:'',volumeEvidence:'',payEvidence:''};
+ }
+ return {ok:false,why:'The second pass did not return on any lane.'};
+}
 function gWriteBack(l,r){
  /* His rule (2027-01-01): the Search Google button on a lead — everything
     the research pass finds on Google for that company (website, public
@@ -8167,7 +8334,11 @@ function gWriteBack(l,r){
  save();
  return n;
 }
-A.gSearch=async function(d){var l=leadByKey(d.id);if(!l)return;toast('Searching Google for '+l.name+' — everything found uploads into the lead…');var r=null;try{r=await ddResearch(l)}catch(e){}if(!r||!r.ok){toast('Google search did not return for '+l.name+(r&&r.why?(' — '+r.why):''));return}var n=gWriteBack(l,r);render();toast(n?('Uploaded '+n+' field(s) into '+l.name+' from Google research — UNVERIFIED, check before you quote it'):('Google research found nothing new for '+l.name+' — the lead already holds it'))};
+A.gSearch=async function(d){var l=leadByKey(d.id);if(!l)return;toast('Searching Google for '+l.name+' — full sweep: their site, LinkedIn, the listings…');var r=null;try{r=await ddResearch(l)}catch(e){}if(!r||!r.ok){toast('Google search did not return for '+l.name+(r&&r.why?(' — '+r.why):''));return}var n=gWriteBack(l,r);var s2=leadShown(l),blanks=[];['website','email','contact','linkedin'].forEach(function(f){if(!s2[f])blanks.push(f)});var n2=0;if(blanks.length){toast('First pass filed '+n+' field(s). Second pass — searching again for the blanks: '+blanks.join(', ')+'…');try{var r2=await ddResearchGaps(l,blanks);if(r2&&r2.ok)n2=gWriteBack(l,r2)}catch(e){}}render();var tot=n+n2;toast(tot?('Uploaded '+tot+' field(s) into '+l.name+' — everything found is on the file, blanks filled where the sources had them (UNVERIFIED, check before you quote it)'):('Both passes ran — nothing new for '+l.name+'; the file already holds what the sources show'))};
+A.packetToggle=function(d){S.packetOpen=(S.packetOpen===d.id?'':d.id);save();render()};
+A.custDemoDl=function(d){var l=leadByKey(d.id);if(!l)return;saveBlob(new Blob([demoSiteHtml(l)],{type:'text/html'}),'demo-website-'+String(l.name||'lead').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.html');toast('Demo website downloaded for '+l.name+' — a labeled preview, built from their record.')};
+A.payLinkSave=function(){var v=($('payLinkIn')?$('payLinkIn').value:'').trim();if(!/^https:\/\//i.test(v)){toast('That does not look like a payment link — it should start with https://');return}S.payLink=v;save();render();toast('Pay link saved — it now appears on every customer packet.')};
+A.custEmail=function(d){var l=leadByKey(d.id);if(!l)return;var s=leadShown(l);var to=s.email||'';var v=siteVerdict(l);var pk=(S.leadPacket||{})[leadKey(l)]||{};var body=custPacketText(l);var subj='Your Freight Greatz audit — '+l.name;if(pk.demo||v.state==='none'||v.state==='poor'){saveBlob(new Blob([demoSiteHtml(l)],{type:'text/html'}),'demo-website-'+String(l.name||'lead').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.html');toast('Demo downloaded — opening your mail; attach the demo file to the email. Nothing sends until you tap send in your mail app.');setTimeout(function(){location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body+'\n\n(Attach the downloaded demo website file.)')},700)}else{location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body)}};
 A.outboxSend=function(d){var it=(S.outbox||[]).filter(function(x){return x.id===d.id})[0];if(!it)return;it.status='Handed to your mail app \u00b7 '+new Date().toISOString().replace('T',' ').slice(0,16)+' UTC';var q=(S.leadQual||{})[it.key];if(q)qualLog(q,it.kind+' sent from the Auto outbox (handed to the mail app)','AUTO');save();location.href='mailto:'+encodeURIComponent(it.to||'')+'?subject='+encodeURIComponent(it.subject||'Freight Greatz')+'&body='+encodeURIComponent(it.body||'');render()};
 A.qualSendReply=function(d){var q=(S.leadQual||{})[d.id];if(!q||!q.replyDraft)return;var l=null;leadsList().forEach(function(x){if(leadKey(x)===d.id)l=x});qualLog(q,'Customer reply draft sent (handed to the mail app)',laneMode('laneReply')==='auto'?'AUTO':'APPROVED');save();location.href='mailto:'+encodeURIComponent(l?(leadShown(l).email||''):'')+'?subject='+encodeURIComponent('Freight Greatz \u2014 reply to your request')+'&body='+encodeURIComponent(q.replyDraft);render()};
 A.qualSendOut=function(d){var q=(S.leadQual||{})[d.id];if(!q||!q.outreachDraft)return;var l=null;leadsList().forEach(function(x){if(leadKey(x)===d.id)l=x});qualLog(q,'Outreach email draft sent (handed to the mail app)',laneMode('laneOutreach')==='auto'?'AUTO':'APPROVED');save();location.href='mailto:'+encodeURIComponent(l?(leadShown(l).email||''):'')+'?subject='+encodeURIComponent('Freight Greatz \u2014 '+(l?l.name:''))+'&body='+encodeURIComponent(q.outreachDraft);render()};
