@@ -2,26 +2,9 @@
 (function (root) {
   'use strict';
 
-  function exceptions(loads, drivers) {
-    var flags = [];
-    (loads || []).forEach(function (l) {
-      if (l.status === 'delivered' && !l.podSealed) {
-        flags.push({ id: 'EX-POD-' + l.id, loadId: l.id, kind: 'missing_pod', confidence: 0.95, source: 'rules', text: 'Delivered load has no sealed POD.', action: 'Hold invoice until POD is sealed.' });
-      }
-      if (l.weightLb && l.podWeightLb && Number(l.weightLb) !== Number(l.podWeightLb)) {
-        flags.push({ id: 'EX-WT-' + l.id, loadId: l.id, kind: 'weight_mismatch', confidence: 0.9, source: 'rules', text: 'POD weight does not match the load weight.', action: 'Human review before billing.' });
-      }
-      if (!l.bolNumber) {
-        flags.push({ id: 'EX-BOL-' + l.id, loadId: l.id, kind: 'missing_bol', confidence: 0.99, source: 'rules', text: 'BOL number is missing.', action: 'Do not dispatch until a BOL is recorded.' });
-      }
-    });
-    (drivers || []).forEach(function (d) {
-      var days = root.FGDispatch ? FGDispatch.daysUntil(d.insuranceExpires) : null;
-      if (days != null && days < 0) {
-        flags.push({ id: 'EX-INS-' + d.id, kind: 'insurance_lapse', confidence: 0.99, source: 'rules', text: d.name + ' insurance is expired.', action: 'Block assignment until a current certificate is on file.' });
-      }
-    });
-    return flags;
+  function exceptions(loads, drivers, carriers) {
+    if (root.FGFraud) return FGFraud.flags(loads, drivers, carriers);
+    return [];
   }
 
   async function logOutput(store, vault, entry) {
@@ -33,6 +16,10 @@
       confidence: entry.confidence == null ? 0 : Number(entry.confidence),
       text: entry.text || '',
       proposedAction: entry.proposedAction || null,
+      model: entry.model || null,
+      promptHash: entry.promptHash || null,
+      fields: entry.fields || null,
+      corrections: [],
       approved: false,
       approvedBy: null,
       approvedAt: null
@@ -44,7 +31,7 @@
         role: entry.role || 'owner',
         action: 'ai.log',
         ref: row.id,
-        detail: { kind: row.kind, confidence: row.confidence, source: row.source }
+        detail: { kind: row.kind, confidence: row.confidence, source: row.source, model: row.model, promptHash: row.promptHash }
       });
     }
     return row;
@@ -69,7 +56,20 @@
     return row;
   }
 
-  var api = { exceptions: exceptions, logOutput: logOutput, approve: approve };
+  async function correct(store, vault, id, field, value, actor) {
+    var row = await store.get('ai', id);
+    if (!row) throw new Error('AI log entry not found.');
+    row.corrections = row.corrections || [];
+    row.corrections.push({ field: field, value: value, at: new Date().toISOString(), by: actor || 'owner' });
+    row.approved = false;
+    await store.put('ai', id, row);
+    if (vault) {
+      await vault.appendAudit({ actor: actor || 'owner', role: 'owner', action: 'ai.correct', ref: id, detail: { field: field } });
+    }
+    return row;
+  }
+
+  var api = { exceptions: exceptions, logOutput: logOutput, approve: approve, correct: correct };
   root.FGAi = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : (typeof global !== 'undefined' ? global : this));

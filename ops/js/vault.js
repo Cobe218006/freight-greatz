@@ -57,6 +57,8 @@
         if (!input.passphrase) throw new Error('Sensitive fields need the owner passphrase.');
         encrypted = await cryptoApi.encryptText(input.passphrase, cryptoApi.canon(sensitive));
       }
+      var version = input.version || 1;
+      var supersedes = input.supersedes || null;
       var hashInput = {
         id: id,
         type: type,
@@ -67,6 +69,10 @@
         encrypted: encrypted,
         fileHashes: input.fileHashes || []
       };
+      if (version !== 1 || supersedes) {
+        hashInput.version = version;
+        hashInput.supersedes = supersedes;
+      }
       var digest = await cryptoApi.digestOf(hashInput);
       var prev = await lastRecord();
       var prevHash = prev ? prev.chainHash : 'GENESIS';
@@ -85,6 +91,10 @@
         prevHash: prevHash,
         chainHash: chain,
         state: 'SEALED',
+        version: version,
+        supersedes: supersedes,
+        retention: input.retention || 'keep-7y',
+        worm: true,
         anchored: false,
         mintedOnChain: false
       };
@@ -117,6 +127,10 @@
         encrypted: rec.encrypted || null,
         fileHashes: rec.fileHashes || []
       };
+      if ((rec.version && rec.version !== 1) || rec.supersedes) {
+        hashInput.version = rec.version || 1;
+        hashInput.supersedes = rec.supersedes || null;
+      }
       var digest = await cryptoApi.digestOf(hashInput);
       var chain = await cryptoApi.chainHash(rec.prevHash || 'GENESIS', digest, rec.at, rec.type, rec.id);
       return {
@@ -165,6 +179,72 @@
       return JSON.parse(text);
     }
 
+    async function correct(originalId, input) {
+      var original = await store.get('vault', originalId);
+      if (!original) throw new Error('Original record not found. Corrections never overwrite a sealed record.');
+      var next = Object.assign({}, input, {
+        type: input.type || original.type,
+        loadId: input.loadId || original.loadId,
+        version: (original.version || 1) + 1,
+        supersedes: original.id
+      });
+      var rec = await seal(next);
+      await store.put('corrections', rec.id, {
+        id: rec.id,
+        originalId: original.id,
+        version: rec.version,
+        at: rec.at,
+        reason: input.reason || ''
+      });
+      await appendAudit({
+        actor: input.actor || 'owner',
+        role: input.role || 'owner',
+        action: 'vault.correct',
+        ref: rec.id,
+        detail: { supersedes: original.id, reason: input.reason || '' }
+      });
+      return rec;
+    }
+
+    async function refuseDelete(id) {
+      await appendAudit({
+        actor: 'system',
+        role: 'owner',
+        action: 'vault.delete_refused',
+        ref: id,
+        detail: { reason: 'WORM: sealed records are append-only. File a correction instead.' }
+      });
+      return { ok: false, error: 'worm', message: 'Sealed records cannot be deleted. File a correction that links to the original.' };
+    }
+
+    async function reencryptAll(oldPass, newPass) {
+      if (!oldPass || !newPass) throw new Error('Both the current and new passphrase are required.');
+      var rows = await store.all('vault');
+      var changed = 0;
+      for (var i = 0; i < rows.length; i++) {
+        var rec = rows[i];
+        if (!rec.encrypted) continue;
+        var plain = await openSensitive(rec, oldPass);
+        var encrypted = await cryptoApi.encryptText(newPass, cryptoApi.canon(plain));
+        var correction = await correct(rec.id, {
+          type: rec.type,
+          loadId: rec.loadId,
+          actor: 'owner',
+          role: 'owner',
+          passphrase: newPass,
+          publicPayload: rec.publicPayload,
+          sensitive: plain,
+          fileHashes: rec.fileHashes,
+          reason: 'Passphrase change re-encryption'
+        });
+        changed++;
+        void encrypted;
+        void correction;
+      }
+      await appendAudit({ actor: 'owner', role: 'owner', action: 'vault.reencrypt', ref: null, detail: { changed: changed } });
+      return { ok: true, changed: changed };
+    }
+
     async function evidencePack(loadId) {
       var records = (await store.all('vault')).filter(function (r) { return !loadId || r.loadId === loadId; });
       var audit = await store.all('audit');
@@ -185,6 +265,9 @@
     return {
       TYPES: TYPES,
       seal: seal,
+      correct: correct,
+      refuseDelete: refuseDelete,
+      reencryptAll: reencryptAll,
       verifyRecord: verifyRecord,
       verifyChain: verifyChain,
       verifyAudit: verifyAudit,

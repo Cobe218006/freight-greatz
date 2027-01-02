@@ -25,10 +25,16 @@
     return alerts;
   }
 
-  function match(load, drivers, rulesApi) {
+  function match(load, drivers, rulesApi, checks) {
     var rules = (rulesApi || root.FGRules).evaluate(load);
     if (!rules.ok) {
       return { ok: false, rejected: true, reasons: rules.reasons, warnings: rules.warnings, ranked: [] };
+    }
+    if (root.FGCompliance && FGCompliance.dispatchBlock) {
+      var block = FGCompliance.dispatchBlock(load, null, checks || []);
+      if (!block.ok) {
+        return { ok: false, rejected: true, reasons: block.reasons, warnings: rules.warnings, ranked: [] };
+      }
     }
     var ranked = (drivers || []).map(function (d) {
       var alerts = driverAlerts(d);

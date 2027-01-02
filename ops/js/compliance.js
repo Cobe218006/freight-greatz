@@ -21,6 +21,74 @@
     return BASE + 'carriers/' + q + '?webKey=' + k;
   }
 
+  function cacheKey(kind, value) {
+    return 'fmcsa:' + kind + ':' + String(value || '').trim();
+  }
+
+  async function fetchJson(url, fetchImpl) {
+    var fetchFn = fetchImpl || root.fetch;
+    var res = await fetchFn(url, { method: 'GET' });
+    var text = await res.text();
+    var json = null;
+    try { json = JSON.parse(text); } catch (e) { json = null; }
+    return { ok: res.ok, status: res.status, json: json };
+  }
+
+  async function lookupFull(kind, value, fetchImpl, store) {
+    var base = await lookup(kind, value, fetchImpl);
+    if (!base.ok) return base;
+    var key = webKey();
+    var dot = value;
+    if (kind === 'mc') {
+      var content = base.raw && (base.raw.content || base.raw);
+      var carrier = content && (content.carrier || (Array.isArray(content) ? content[0] : content));
+      dot = (carrier && (carrier.dotNumber || carrier.dot)) || value;
+    }
+    var extras = {};
+    var paths = [
+      ['authority', 'carriers/' + encodeURIComponent(dot) + '/authority'],
+      ['oos', 'carriers/' + encodeURIComponent(dot) + '/oos'],
+      ['basics', 'carriers/' + encodeURIComponent(dot) + '/basics']
+    ];
+    for (var i = 0; i < paths.length; i++) {
+      try {
+        extras[paths[i][0]] = await fetchJson(BASE + paths[i][1] + '?webKey=' + encodeURIComponent(key), fetchImpl);
+      } catch (e) {
+        extras[paths[i][0]] = { ok: false, status: 'UNREACHABLE', message: 'This FMCSA sub-check could not be reached. No result is invented.' };
+      }
+    }
+    var full = Object.assign({}, base, { extras: extras, dot: dot });
+    if (store) {
+      await store.put('kv', cacheKey(kind, value), { id: cacheKey(kind, value), at: full.at, result: full });
+    }
+    return full;
+  }
+
+  async function cached(store, kind, value) {
+    if (!store) return null;
+    return store.get('kv', cacheKey(kind, value));
+  }
+
+  function dispatchBlock(load, driver, checks) {
+    var reasons = [];
+    if (!load.bolNumber) reasons.push('BOL number is missing.');
+    if (driver && root.FGDispatch) {
+      var days = FGDispatch.daysUntil(driver.insuranceExpires);
+      if (days != null && days < 0) reasons.push('Driver insurance is expired.');
+      if (days == null) reasons.push('Driver insurance expiry is not on file.');
+    }
+    if (!load.insuranceCert && !(driver && driver.insuranceCertId)) reasons.push('Insurance certificate is not on file.');
+    (checks || []).forEach(function (c) {
+      if (c && c.ok && c.raw) {
+        var carrier = c.raw.content && c.raw.content.carrier ? c.raw.content.carrier : c.raw.carrier;
+        if (carrier && (carrier.allowedToOperate === 'N' || carrier.outOfService === 'Y')) {
+          reasons.push('FMCSA record shows the carrier is not allowed to operate or is out of service.');
+        }
+      }
+    });
+    return { ok: reasons.length === 0, reasons: reasons };
+  }
+
   async function lookup(kind, value, fetchImpl) {
     var key = webKey();
     var at = new Date().toISOString();
@@ -112,7 +180,7 @@
     return row;
   }
 
-  var api = { lookup: lookup, insuranceAlerts: insuranceAlerts, recordCheck: recordCheck, urlFor: urlFor, BASE: BASE };
+  var api = { lookup: lookup, lookupFull: lookupFull, cached: cached, dispatchBlock: dispatchBlock, insuranceAlerts: insuranceAlerts, recordCheck: recordCheck, urlFor: urlFor, BASE: BASE };
   root.FGCompliance = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : (typeof global !== 'undefined' ? global : this));
