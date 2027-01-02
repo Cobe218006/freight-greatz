@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Syntax check
+        run: |
+          node --check ops/js/app.js
+          node --check ops/js/vault.js
+          node --check ops/js/crypto.js
+          node --check ops/js/sync.js
+          node --check ops/js/auth.js
+          node --check ops/js/extract.js
+          node --check ops/js/fraud.js
+          node --check ops/js/eld.js
+          node --check ops/js/pack.js
+          node --check ops/js/webhooks.js
+          node --check ops/js/compliance.js
+          node --check config/brand.js
+          node --check config/runtime.js
+      - name: Ops tests
+        run: node ops/tests/run-tests.js
+      - name: Supabase client tests
+        run: node supabase/tests/run-tests.js
+      - name: Secret pattern scan
+        run: |
+          if grep -RInE 'AIza[0-9A-Za-z_-]{20,}|gsk_[A-Za-z0-9]{20,}|sb_secret_[A-Za-z0-9_-]+|sk_live_[A-Za-z0-9]+|BEGIN (RSA |OPENSSH )?PRIVATE KEY' --exclude-dir=node_modules --exclude-dir=.git .; then
+            echo 'Possible secret material found'
+            exit 1
+          fi
+          echo 'No matching secret patterns'

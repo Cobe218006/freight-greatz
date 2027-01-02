@@ -56,7 +56,12 @@ th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); v
 .banner.warn { border-color: var(--warn); }
 .banner.bad { border-color: var(--bad); }
 canvas.sig { width: 100%; height: 140px; background: #fff; border-radius: 8px; touch-action: none; }
-.driver-next { font-size: 20px; }
+.driver-next { font-size: 22px; font-weight: 700; }
+.btn.big { min-height: 56px; font-size: 18px; width: 100%; margin-top: 10px; }
+.lock { position: fixed; inset: 0; background: rgba(10,12,16,.96); z-index: 20; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.lock[hidden] { display: none !important; }
+.lock .card { width: min(420px, 100%); }
+video.cam { width: 100%; max-height: 240px; background: #000; border-radius: 8px; }
 footer { padding: 16px; color: var(--muted); font-size: 12px; text-align: center; }
 @media (max-width: 640px) {
   header.app { flex-direction: column; align-items: flex-start; }

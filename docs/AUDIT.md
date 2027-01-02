@@ -1,92 +1,71 @@
-# Freight Greatz audit — 2027-01-02
+# Freight Greatz audit — re-score after Phase 2 (2027-01-02)
 
-Honest scores against the owner's trust-first direction (`trust-first-10-of-10.md`) and the 10/10 plan. Scores describe the app **as found** (uploaded `current-app.html`, newer than the previous `greatz.html`, plus the rest of the repo). They are not claims that Phase 1 has already earned a 10.
+Honest scores after Phase 2 code landed. Scores describe what the software can do on a device today. They are not claims that pilots, live keys, SOC 2, a pen test, or uptime evidence exist.
 
-Scale: 0 = absent, 5 = partial / demo, 10 = production-grade for this business.
+Scale: 0 = absent, 5 = partial / usable locally, 10 = production-grade for this business.
 
-**As-found overall: 3.6 / 10.** No category is a 9 or 10.
+**Phase 2 overall: 5.6 / 10.** No category is a 9 or 10. Code alone cannot finish the remaining climb. See `docs/10-OUT-OF-10-GAPS.md`.
 
-The uploaded app differed from the repo mainly in capacity copy: Sequoia rated payload about 1,300 lb driver included, network trailer cap 15,000 lb, and one sample order renamed off a medical-lab client. The repo copy still used a 15,000 lb Sequoia cap. This branch takes the uploaded file as the source of truth for current features.
+Phase 1 as-found overall was 3.6 / 10. Phase 1 then added a local Proof Vault console. This re-score includes that work plus Phase 2.
 
 ---
 
 ## Trust-first categories
 
-| # | Category | Score | Evidence | Gaps |
+| # | Category | Score | Evidence | Still missing |
 |---|---|---|---|---|
-| 1 | Rebrand-ready configurable branding | 2 | Name, phone, colors, and logo paths are copied through `greatz.html` (about 248 `Freight Greatz` strings), `manifest.webmanifest`, `llms.txt`, workbenches, and JSON-LD. No single brand file existed. | A rename today is a multi-file hunt. Owner has not decided to rename. |
-| 2 | Proof Vault as the core product | 5 | Device SHA-256 chain in the app (`S.vault`, `addRec`, verify-the-chain). Standalone `proof-vault.html` ledger. POD capture with signature hash and optional photo hash. Honesty labels: seal proves integrity, not truth; NOT ANCHORED; NOT MINTED ON-CHAIN. | No field-level encryption. No owner-only plaintext. No public verify page for a pasted record. No WORM retention policy. Evidence pack is copy-JSON, not a dispute/factoring pack. localStorage, not IndexedDB, for the main app. Admin/role switch can see records. |
-| 3 | Live compliance and fraud prevention | 2 | Carrier Verify UI exists and calls `/api/fmcsa`. Deep Dive can attach FMCSA facts when that path works. SNPRM copy and chain-of-custody fields were added 2027-01-01. | Static hosting has no `/api/fmcsa`. No QCMobile client in the browser. Missing key is described as a host setting, but the live Pages app cannot run the check. Insurance expiry alerts and missing-BOL blocks are not a live compliance module. Sample orders included medical-adjacent clients in the repo copy. |
-| 4 | AI useful and auditable | 3 | Greatz AI, Cloud9 ISR, Deep Dive, device-key lanes, some write-back into leads. Copy says AI can be wrong. | No systematic output log with confidence. No required human approval before an AI-suggested action. Chat is the main AI surface. Extraction of BOL/POD/rate-con is not a scored pipeline. |
-| 5 | Driver-first mobile UX | 5 | Map-first phone layout, POD sheet, camera/file inputs, role demo switch, bottom nav. | Role switch is labeled demo, not access control. Offline capture is partial. Job inbox with one next action is not the driver home. Sync depends on Supabase when configured. |
-| 6 | Integrations | 2 | Supabase auth/vault/leads clients exist. HubSpot and AI Edge Functions exist. MapLibre / Valhalla / Traccar panels exist. | ELD (Samsara, Motive), TMS, accounting, factoring, Stripe, SSO, webhooks: not live. FMCSA on this hosting: not live. File storage buckets: not done. |
-| 7 | Security and reliability | 3 | Honesty about NOT CONNECTED. RLS on vault tables. `.gitignore` excludes `.env`. App copy claims no secret key in the client. | Publishable Supabase key was baked into `supabase/client/supabase-client.js`. Role is not server-enforced. No MFA proven on the owner's screen. No pen test, SOC 2, status page, or tested restore. Main app state sits in localStorage. |
-| 8 | Human support and trust ops | 3 | Phone and owner name are public. Help center exists. | No public changelog, terms/refund policy, status page, or verified testimonials in the repo. Pricing is unpublished in the brief; the in-app assistant still recites a proposed rate card. |
-| 9 | Prove with pilots | 1 | Sample loads, sample drivers, sample leads, clearly labeled in places. | No 10–20 pilot carriers, case studies, or WAU metrics. |
-| 10 | Scorecard: every category 9–10 | 2 | The 10/10 plan itself says the scores are targets, not current claims. | No category is at 9–10 today. |
+| 1 | Rebrand-ready configurable branding | 7 | `config/brand.js` holds name, domain, logo, colors, phone, support email. Public pages and the ops console read it. | `greatz.html` still contains many literal brand strings. Owner has not decided to rename. |
+| 2 | Proof Vault as the core product | 7 | SHA-256 chain, AES-GCM sensitive fields, public verify, WORM corrections, retention page, chain-of-custody page, ZIP/JSON/printable pack, encrypted backup and in-memory restore check. | Not a hosted WORM store. Timestamp authority is NEEDS KEY. No customer dispute desk in production. |
+| 3 | Live compliance and fraud prevention | 5 | QCMobile client covers carrier, authority, OOS, and BASICs. Cache + audit row per check. Dispatch blocks for missing BOL, missing insurance cert, expired insurance. Fraud flags for duplicate BOL, MC/DOT mismatch, new authority, changed payee/contact. | Live FMCSA results need the owner's webKey. Browser CORS may still block QCMobile. No insurer API. |
+| 4 | AI useful and auditable | 6 | Provider-agnostic extraction, local `127.0.0.1:8080` default, confidence per field, review queue, prompt hash, correction tracking, human approval required. | No local model was proven running in this environment. Cloud providers need keys. Extraction is not yet a field-tested BOL reader. |
+| 5 | Driver-first mobile UX | 7 | Installable ops PWA, offline cache, IndexedDB, big-button inbox, camera capture stored offline, role-locked driver view. | Not field-tested on the owner's phone in a low-signal cab. Map app remains a separate 1.5 MB file. |
+| 6 | Integrations | 5 | Samsara and Motive clients, accounting CSV, factoring packet, signed webhooks with retry log, `docs/API.md`. | Every live vendor call is NEEDS KEY. No TMS, Stripe, or SSO. |
+| 7 | Security and reliability | 6 | PIN, optional passkey, 15-minute timeout, role gates, CSP meta, CI tests and secret scan, SECURITY / DR / SOC2 roadmap docs, static status page. | No pen test, no SOC 2, no hosted MFA, no measured uptime. Device access is not server RBAC. |
+| 8 | Human support and trust ops | 6 | Trust, terms, privacy, refund, pricing, changelog, support intake, response-time targets. Pricing and refunds are marked OWNER TO FILL. | Targets are not measured. Counsel has not reviewed the policy drafts. |
+| 9 | Prove with pilots | 3 | Pilot page, case-study template, local weekly-active metrics and export. | No 10–20 pilots. No case studies. Metrics are this-device only. |
+| 10 | Scorecard: every category 9–10 | 3 | Scores are written down honestly. | No category is at 9–10. |
 
 ---
 
 ## 10/10 plan scorecard
 
-| Dimension | Score | Evidence | Gaps |
-|---|---|---|---|
-| Brand identity | 6 | Distinct dark command-center look, emblem, slogan, phone. | Branding scattered. Public copy mixes technology-platform and delivery-service positioning. |
-| UI/UX | 6 | Mobile-first shell, map, many working screens after the 2026-12-30 dead-tap sweep. | 1.5 MB single file. Role demo. Some sample simulation still present. |
-| Lead generation | 5 | Leads Bank, Deep Dive, CRM, daily leads. Backfill reported 527 leads in Supabase. | Not automated daily discovery. FMCSA census path depends on hosting. |
-| Load board | 6 | Load lifecycle, post-a-load, chain of custody, my loads. | Sequoia cap in the repo copy was wrong (15,000 lb). Medical sample client existed in the repo copy. |
-| Dispatch | 5 | Dispatch center, driver assignment, availability. | Matcher is not capacity/compliance gated end to end. Assignment is manual. |
-| TriHaul | 5 | In-app TriHaul chains 3–4 board loads and compares deadhead. | Profit, RPM, and driver cost are not the signature engine the plan describes. |
-| Driver network | 3 | Fleet list, carrier network, profile credentials. | No real onboarding, insurance expiry, or document-expiry alerts for a contractor network. Sample drivers. |
-| Proof of delivery | 6 | POD sheet, signature, photo hash, sealed record. | Not independently verifiable by a customer without the device. No evidence pack. |
-| Financial operations | 4 | Invoices, rate calculator, capital desk labeled not a lender. | Per-load margin, payout, fuel, and reconciliation are incomplete. Brief publishes no prices. |
-| Automation | 3 | Some auto-connect and Deep Dive write-back. | Most work is manual. Background jobs are not running. |
-| Security | 3 | See trust-first security row. | Baked publishable key. Demo roles. |
-| Analytics | 4 | Analytics view, Cloud9 KPI strip. | KPI strip was noted as counting local records, not the live bank. |
-| Scalability | 3 | Supabase schema started. | One-device localStorage app. No multi-operator RBAC. |
+| Dimension | Score | Notes |
+|---|---|---|
+| Brand identity | 7 | One config file; public pages use it. Legacy map app still has literals. |
+| UI/UX | 7 | Ops console is mobile-first and role-locked. Map app unchanged in structure. |
+| Lead generation | 5 | Unchanged from Phase 1 map app. |
+| Load board | 7 | Lifecycle, Sequoia reject rules, BOL and insurance fields. |
+| Dispatch | 6 | Matcher plus compliance blocks. Live FMCSA still needs a key. |
+| TriHaul | 6 | 3–4 load routes with deadhead, RPM, profit. |
+| Driver network | 5 | Driver records, expiry alerts, certificate upload. No real contractor onboarding. |
+| Proof of delivery | 7 | Seal, verify, pack, camera, signature. |
+| Financial operations | 6 | Per-load P&L, CSV export. No published prices. |
+| Automation | 5 | Outbox, exception flags, webhook retry log. No background worker host. |
+| Security | 6 | See trust-first row 7. |
+| Analytics | 5 | Local metrics. Not a live operations warehouse. |
+| Scalability | 4 | Still one-device first. Conflict-safe peer pack exists; hosted multi-user sync is not live. |
 
 ---
 
 ## Eight systems
 
-| System | Score | What exists | What is missing |
-|---|---|---|---|
-| 01 Lead Intelligence | 5 | Leads Bank, Deep Dive, gate temperatures. | Daily qualified-lead engine with emergency/downtime scoring. |
-| 02 Load Management | 6 | Board, statuses, events, post-a-load. | One lifecycle that cannot lose a record; capacity reject on the Sequoia. |
-| 03 Intelligent Dispatch | 4 | Manual assign, driver list. | Matcher using capacity, equipment, area, documents, compliance. |
-| 04 TriHaul | 5 | 3–4 load loops, deadhead vs solo. | RPM, driver cost, delivery windows, gross profit as first-class outputs. |
-| 05 Proof of Delivery | 6 | POD + SHA-256 chain. | Encryption, public verify, evidence pack, chain of custody language. |
-| 06 Financial Intelligence | 4 | Invoices, rates. | Per-load P&L. |
-| 07 Driver Network | 3 | Sample fleet, profiles. | Verified contractors, expiry alerts. |
-| 08 Command Center | 4 | Home, analytics, map. | One screen: active, delayed, unassigned, drivers, revenue, exceptions, compliance. |
+| System | Score | Phase 2 state |
+|---|---|---|
+| 01 Lead Intelligence | 5 | Map-app leads unchanged. |
+| 02 Load Management | 7 | Local lifecycle board with reject rules. |
+| 03 Intelligent Dispatch | 6 | Matcher + compliance blocks. |
+| 04 TriHaul | 6 | 3–4 load profit routes. |
+| 05 Proof of Delivery | 7 | Vault, verify, pack, offline capture. |
+| 06 Financial Intelligence | 6 | Per-load P&L and CSV. |
+| 07 Driver Network | 5 | Records, certs, expiry alerts. |
+| 08 Command Center | 6 | Open loads, vault, profit, exceptions, outbox, conflicts. |
 
 ---
 
-## Security issues found
+## What Phase 2 did not do
 
-1. **Hard-coded Supabase publishable key** in `supabase/client/supabase-client.js`. Public by Supabase design and RLS-gated, still a committed credential. Removed on this branch. See `docs/SECRETS-TO-ROTATE.md`.
-2. **Hard-coded Supabase project URL** next to that key, and prefilled on the gate fallback in `greatz.html`.
-3. **Role switch is not access control.** Profile says so. Any person on the device can switch to admin.
-4. **Device AI keys live in localStorage** (`c9_gemini`, app key vault fields). Expected for this static app; still readable by any script on the origin.
-5. **FMCSA checks call `/api/fmcsa`**, which does not exist on GitHub Pages. Failure is shown, but the live compliance promise is not met.
-6. **Sample medical-adjacent work** in the repo copy (`Summerlin Medical Lab`, `St George Dental Lab` / dental models). The uploaded app already renamed the medical lab sample. Medical courier remains out of scope.
-7. **Capacity rule drift.** Repo `greatz.html` capped Sequoia loads at 15,000 lb. Uploaded app corrected own-vehicle payload to about 1,300 lb.
-8. **No field encryption** on POD, insurance, or signature payloads.
-9. **Git history still holds the previously baked publishable key** after this branch removes it from the tree.
-
-No `sb_secret`, `service_role`, Gemini, Groq, Grok, OpenAI, Stripe, or HubSpot secret values were found in the repo or the uploaded HTML.
-
----
-
-## Architecture notes
-
-- The product is still one large static HTML app plus workbenches, with a Supabase foundation that is only partly live.
-- Proof infrastructure is correctly described as integrity-only. That honesty should stay.
-- Phase 1 on this branch adds a local-first ops console (`ops/`) so Proof Vault, compliance, and dispatch rules can work offline without outside accounts. The existing map app remains the current feature surface.
-
-## What this audit did not do
-
-- No live login to the owner's Supabase project.
-- No FMCSA call with a real webKey (none is in the repo).
-- No penetration test.
-- Scores are from source inspection, not a timed field trial on the owner's phone.
+- Did not deploy or change DNS/hosting.
+- Did not rename the brand.
+- Did not invent FMCSA, ELD, AI, or timestamp results.
+- Did not run pilots, a pen test, or SOC 2.
+- Did not claim 99.9% uptime.

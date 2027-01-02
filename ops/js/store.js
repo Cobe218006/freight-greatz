@@ -3,7 +3,8 @@
   'use strict';
 
   var DB_NAME = 'fg-ops-v1';
-  var STORES = ['kv', 'loads', 'drivers', 'vault', 'audit', 'blobs', 'compliance', 'ai', 'finance'];
+  var DB_VERSION = 2;
+  var STORES = ['kv', 'loads', 'drivers', 'vault', 'audit', 'blobs', 'compliance', 'ai', 'finance', 'outbox', 'conflicts', 'metrics', 'webhooks', 'certs', 'corrections'];
 
   function memoryStore() {
     var data = {};
@@ -23,7 +24,7 @@
     function open() {
       if (dbp) return dbp;
       dbp = new Promise(function (resolve, reject) {
-        var req = indexedDB.open(DB_NAME, 1);
+        var req = indexedDB.open(DB_NAME, DB_VERSION);
         req.onupgradeneeded = function () {
           var db = req.result;
           STORES.forEach(function (s) {

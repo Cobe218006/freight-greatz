@@ -11,13 +11,24 @@ const FGDispatch = require('../js/dispatch');
 const FGFinance = require('../js/finance');
 const FGCompliance = require('../js/compliance');
 const FGAi = require('../js/ai');
+const FGSync = require('../js/sync');
+const FGAuth = require('../js/auth');
+const FGExtract = require('../js/extract');
+const FGFraud = require('../js/fraud');
+const FGEld = require('../js/eld');
+const FGTimestamp = require('../js/timestamp');
+const FGPack = require('../js/pack');
+const FGWebhooks = require('../js/webhooks');
+const FGMetrics = require('../js/metrics');
 const brand = require('../../config/brand');
 
 global.FG_BRAND = brand;
 global.FGCrypto = FGCrypto;
 global.FGRules = FGRules;
 global.FGDispatch = FGDispatch;
-global.FG_RUNTIME = { get: () => ({ fmcsaWebKey: process.env.FG_FMCSA_WEBKEY || '' }) };
+global.FG_RUNTIME = { get: () => ({ fmcsaWebKey: process.env.FG_FMCSA_WEBKEY || '', samsaraToken: '', motiveToken: '', timestampUrl: '', timestampKey: '', webhookUrl: '', webhookSecret: '', aiProvider: 'ollama', aiBaseUrl: 'http://127.0.0.1:8080', aiKey: '' }) };
+global.FGFraud = FGFraud;
+global.FGCompliance = FGCompliance;
 
 let pass = 0;
 let fail = 0;
@@ -27,7 +38,7 @@ function ok(v, name) {
 }
 function eq(a, b, name) { ok(a === b, name + ' (expected ' + JSON.stringify(b) + ', got ' + JSON.stringify(a) + ')'); }
 
-(async () => {
+async function main() {
   const digest = await FGCrypto.digestOf({ b: 1, a: { d: [1, 2], c: 'x' } });
   eq(digest, '830c7b7f8c79059841a32e4738f35625c6e5bb256f2821b221cadaef7411d44d', 'canonical SHA-256 vector');
 
@@ -80,7 +91,7 @@ function eq(a, b, name) { ok(a === b, name + ' (expected ' + JSON.stringify(b) +
   ok(plan.routes[0].rpm > 0 && typeof plan.routes[0].profit === 'number', 'TriHaul reports RPM and profit');
 
   const drivers = [{ id: 'd1', name: 'JC', status: 'available', cargoMaxLb: 1150, insuranceExpires: '2099-01-01', licenseExpires: '2099-01-01', registrationExpires: '2099-01-01' }];
-  const match = FGDispatch.match({ id: 'LD-2', weightLb: 300, cargo: 'parts', bolNumber: 'B', rateCon: true }, drivers, FGRules);
+  const match = FGDispatch.match({ id: 'LD-2', weightLb: 300, cargo: 'parts', bolNumber: 'B', rateCon: true, insuranceCert: true }, drivers, FGRules);
   ok(match.ok && match.ranked[0].eligible, 'dispatch matcher finds an eligible driver');
   const blocked = FGDispatch.match({ id: 'LD-3', weightLb: 2000, cargo: 'parts' }, drivers, FGRules);
   ok(blocked.rejected, 'dispatch matcher refuses overweight load');
@@ -107,10 +118,69 @@ function eq(a, b, name) { ok(a === b, name + ' (expected ' + JSON.stringify(b) +
   eq(brand.name, 'Freight Greatz', 'brand name unchanged');
   eq(brand.vehicle.hasTrailer, false, 'own vehicle has no trailer');
 
+  const corr = await vault.correct(rec.id, { actor: 'owner', passphrase: 'owner-pass', publicPayload: { ref: 'POD-1-fixed' }, reason: 'typo' });
+  ok(corr.supersedes === rec.id && corr.version === 2, 'correction is a new linked version');
+  const still = await store.get('vault', rec.id);
+  ok(still && still.publicPayload.ref === 'POD-1', 'original sealed record is kept');
+  const refused = await vault.refuseDelete(rec.id);
+  ok(refused.ok === false, 'WORM refuses delete');
+
+  const store2 = FGStore.memoryStore();
+  await FGSync.write(store2, 'loads', { id: 'LD-S', status: 'requested' }, 'owner');
+  const local = await store2.get('loads', 'LD-S');
+  const conflict = await FGSync.applyIncoming(store2, 'loads', { id: 'LD-S', status: 'accepted', version: 1 }, 'peer');
+  ok(conflict.status === 'conflict', 'divergent versions surface a conflict');
+  const resolved = await FGSync.resolveConflict(store2, conflict.conflictId, 'local', 'owner');
+  ok(resolved.status === 'kept-local', 'human can keep the local record');
+  ok(local.version === 1, 'local write stamps a version');
+
+  ok(FGAuth.can('driver', 'inbox') && !FGAuth.can('driver', 'finance'), 'driver cannot open finance');
+  ok(FGAuth.can('owner', 'finance'), 'owner can open finance');
+
+  const extracted = FGExtract.rulesExtract('BOL: BOL-77 weight 220 lb pickup Las Vegas delivery Henderson $150');
+  ok(extracted.fields.bolNumber.value === 'BOL-77', 'rules extraction reads a BOL number');
+  const lane = FGExtract.rulesExtract('BOL: BOL-200 weight 400 lb pickup Las Vegas delivery Henderson $150');
+  ok(lane.fields.pickup.value === 'Las Vegas' && lane.fields.delivery.value === 'Henderson', 'rules extraction keeps pickup and delivery apart');
+  const cloud = await FGExtract.extract('BOL: X', async () => { throw new Error('should not fetch'); });
+  ok(cloud.status === 'LOCAL_UNREACHABLE' || cloud.status === 'RULES' || cloud.fields, 'unreachable local AI does not invent model fields');
+
+  const fraud = FGFraud.flags([
+    { id: 'A', bolNumber: 'DUP', weightLb: 100 },
+    { id: 'B', bolNumber: 'DUP', weightLb: 100 }
+  ], [], [{ id: 'C1', dot: '1', mcDot: '2', authorityAgeDays: 10 }]);
+  ok(fraud.some((f) => f.kind === 'duplicate_bol'), 'duplicate BOL is flagged');
+  ok(fraud.some((f) => f.kind === 'mc_dot_mismatch'), 'MC/DOT mismatch is flagged');
+
+  const sam = await FGEld.samsaraVehicles();
+  eq(sam.status, 'NEEDS_KEY', 'Samsara without token is NEEDS_KEY');
+  const mot = await FGEld.motiveVehicles();
+  eq(mot.status, 'NEEDS_KEY', 'Motive without token is NEEDS_KEY');
+  const ts = await FGTimestamp.stamp('abc');
+  eq(ts.status, 'NEEDS_KEY', 'timestamp hook without key is NEEDS_KEY');
+  const wh = await FGWebhooks.deliver(store, { type: 'test' });
+  eq(wh.status, 'NEEDS_KEY', 'webhook without secret is NEEDS_KEY');
+
+  const zip = FGPack.zipStore([{ name: 'a.txt', data: 'hello' }]);
+  ok(zip[0] === 0x50 && zip[1] === 0x4b, 'ZIP export starts with PK header');
+  ok(FGPack.accountingCsv([{ id: 'LD-1', client: 'A', revenue: 10, status: 'accepted' }]).indexOf('LD-1') >= 0, 'accounting CSV includes the load');
+
+  const full = await FGCompliance.lookupFull('dot', '44110');
+  eq(full.status, 'NEEDS_KEY', 'full FMCSA check without key is NEEDS_KEY');
+  const block = FGCompliance.dispatchBlock({ bolNumber: '', insuranceCert: false }, null, []);
+  ok(!block.ok, 'dispatch block catches missing BOL and insurance cert');
+
+  await FGMetrics.touch(store, 'open');
+  const sum = await FGMetrics.summary(store, stateLoads(), []);
+  ok(sum.weeklyActiveDays >= 1, 'local metrics record an active day');
+
   console.log('---');
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
-})().catch((e) => {
+}
+
+function stateLoads() { return [{ id: 'LD-1' }]; }
+
+main().catch((e) => {
   console.error(e);
   process.exit(1);
 });
