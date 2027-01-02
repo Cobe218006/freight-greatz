@@ -27,13 +27,15 @@ proof honesty always — a hash proves integrity only, records stay
 - **Nothing is deployed.** This folder has not been pushed to GitHub and is
   not live on GitHub Pages or anywhere else. The live app today is still the
   existing build (see `~/workspace/anchor-merge-v2/REPORT.md`).
-- **The project config is baked in** (owner's order, 2026-12-30). The
-  client ships with the freight-greatz project's URL + publishable key as
-  its default config — publishable keys are public by design and all data
-  is RLS-gated — so a fresh device goes straight to sign-in, with no
-  connect step. A per-device override can still be saved in Profile →
-  "Supabase project — device setup" (localStorage `fg_supabase_cfg`) and
-  wins over the baked defaults. Only if the supabase-js library itself
+- **The project config is no longer baked in** (secrets pass, 2027-01-02).
+  `supabase/client/supabase-client.js` ships with empty placeholders.
+  A device connects by saving the project URL and publishable key in
+  Profile or on the gate card (`localStorage fg_supabase_cfg`), or by
+  saving the same values in ops Settings (`FG_RUNTIME`). Until then
+  sign-in and server Vault stay **NOT CONNECTED**. The Phase 1 ops
+  console (`ops/`) works offline without Supabase. See
+  `docs/SECRETS-TO-ROTATE.md`. The previous baked-key behavior is
+  historical. Only if the supabase-js library itself
   fails to load does the app fall back to its **on-device mode** as in v2:
   the Vault center shows the SERVER STORAGE NOT CONNECTED banner, profiles
   and seals live in the on-device model with the same labels and hash

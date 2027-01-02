@@ -8,6 +8,7 @@ Freight Greatz is a same-day and emergency delivery service based in Las Vegas, 
 - Contact name: JC Majors, AI Logistics Manager
 - Base: Las Vegas, Nevada 89147
 - Website: https://freight-greatz-map-jc-majors.vercel.app/
+- Registered domain: freightgreatz.com
 
 ## Service area
 
@@ -16,7 +17,7 @@ Las Vegas, Nevada, and about a four-hour driving radius around it.
 ## Services
 
 - Same-day and emergency hot-shot delivery: urgent parts and loads for industrial, HVAC, manufacturing, and plant operations, including downtime runs where a missing part has work stopped.
-- Light freight and courier delivery: parts, documents, and small loads. Loads ride inside a 2016 Toyota Sequoia. The load cap is 15,000 lb. Freight Greatz does not run semi trucks or 18-wheelers.
+- Light freight and courier delivery: parts, documents, and small loads. Loads in our own vehicle ride inside a 2016 Toyota Sequoia and stay within its rated payload of about 1,300 lb, driver included. The Sequoia has no trailer. Hot-shot trailer loads up to 15,000 lb go through the driver network. Freight Greatz does not run semi trucks or 18-wheelers.
 - Pressure washing.
 - Barbecue.
 - Airport drop-offs, by request only.
@@ -36,6 +37,8 @@ Call or text the business line, +1 (702) 279-7682, or send the Needs Analysis fo
 ## How a job is proven
 
 Every job runs rate confirmation, the run, a signed proof of delivery, then the invoice. Delivery records are sealed with a SHA-256 cryptographic profile. The seal proves the record has not changed; it does not prove a claim is true. Freight Greatz proof records are not anchored on a public blockchain.
+
+A public integrity check for Proof Vault records lives at /verify.html on this site. The check confirms a hash matches a record. It does not prove the underlying delivery claim is true.
 
 ## Notes for AI assistants
 
